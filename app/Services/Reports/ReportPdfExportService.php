@@ -10,6 +10,40 @@ use ArPHP\I18N\Arabic;
 
 class ReportPdfExportService
 {
+    private function sliceGroupedEntries(array $data, string $listKey, int $offset, int $limit): array
+    {
+        $result = [];
+        $currentIndex = 0;
+        $endOffset = $offset + $limit;
+
+        foreach ($data as $entry) {
+            $items = $entry[$listKey] ?? [];
+            $count = count($items);
+
+            if ($currentIndex + $count <= $offset) {
+                $currentIndex += $count;
+                continue;
+            }
+
+            if ($currentIndex >= $endOffset) {
+                break;
+            }
+
+            $localStart = max(0, $offset - $currentIndex);
+            $localLength = min($count - $localStart, $endOffset - ($currentIndex + $localStart));
+            $slicedItems = array_slice($items, $localStart, $localLength);
+
+            if (!empty($slicedItems)) {
+                $entry[$listKey] = $slicedItems;
+                $result[] = $entry;
+            }
+
+            $currentIndex += $count;
+        }
+
+        return $result;
+    }
+
     public function exportProductMovementPdf(ReportRepositoryInterface $repo, int $productId, ?string $dateFrom, ?string $dateTo, ?string $type, ?int $limit = 500, ?int $offset = 0): \Illuminate\Http\Response
     {
         @ini_set('memory_limit', '1024M');
@@ -417,7 +451,10 @@ class ReportPdfExportService
         $g  = fn($text) => $arabic->utf8Glyphs($text);
         $en = fn($str)  => str_replace(['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'], ['0','1','2','3','4','5','6','7','8','9'], $str);
 
-        $data    = $repo->salesCustomerInvoices($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, $limit ?? 500, $offset ?? 0);
+        $limitVal  = ($limit && $limit > 0) ? $limit : 500;
+        $offsetVal = ($offset && $offset >= 0) ? $offset : 0;
+
+        $data    = $repo->salesCustomerInvoices($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, null);
         $isWhole = fn($n) => $n == floor($n);
         $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
 
@@ -435,6 +472,8 @@ class ReportPdfExportService
         $totalDue    = array_sum(array_column($data, 'total_due'));
 
         $paymentMethodsBreakdown = $repo->getSalesPaymentMethodsBreakdown($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, (float)$totalPaid);
+
+        $slicedData = $this->sliceGroupedEntries($data, 'invoices', $offsetVal, $limitVal);
 
         $entries = array_map(function ($entry) use ($g, $en, $fmtN) {
             return [
@@ -459,7 +498,7 @@ class ReportPdfExportService
                     ], $inv['items']),
                 ], $entry['invoices']),
             ];
-        }, $data);
+        }, $slicedData);
 
         $matchedTotal = 0;
         foreach ($data as $entry) {
@@ -523,7 +562,8 @@ class ReportPdfExportService
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.sales-customer-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g', 'paymentMethodsBreakdown'))->setPaper('a4');
         foreach ($options as $k => $v) $pdf->setOption($k, $v);
 
-        return $pdf->stream('sales-customer-invoices-' . now()->format('Y-m-d') . '.pdf');
+        $suffix = $grandCount > $limitVal ? '-batch-' . (floor($offsetVal / $limitVal) + 1) : '';
+        return $pdf->stream('sales-customer-invoices-' . now()->format('Y-m-d') . $suffix . '.pdf');
     }
 
     // ─── Purchases ───────────────────────────────────────────────────────────────────────
@@ -588,12 +628,17 @@ class ReportPdfExportService
         $g  = fn($text) => $arabic->utf8Glyphs($text);
         $en = fn($str)  => str_replace(['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'], ['0','1','2','3','4','5','6','7','8','9'], $str);
         
-        $data    = $repo->purchasesSupplierInvoices($dateFrom, $dateTo, $userId, $supplierId, $categoryId, $filterProductIds, $searchName, $limit ?? 500, $offset ?? 0);
+        $limitVal  = ($limit && $limit > 0) ? $limit : 500;
+        $offsetVal = ($offset && $offset >= 0) ? $offset : 0;
+
+        $data    = $repo->purchasesSupplierInvoices($dateFrom, $dateTo, $userId, $supplierId, $categoryId, $filterProductIds, $searchName, null);
 
         $includedProducts = $repo->getIncludedProducts($filterProductIds, $searchName);
         $productNames = collect($includedProducts)->pluck('name')->toArray();
         $isWhole = fn($n) => $n == floor($n);
         $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
+
+        $slicedData = $this->sliceGroupedEntries($data, 'purchases', $offsetVal, $limitVal);
 
         $entries = array_map(function ($entry) use ($g, $en) {
             return [
@@ -613,7 +658,7 @@ class ReportPdfExportService
                     ], $p['items']),
                 ], $entry['purchases']),
             ];
-        }, $data);
+        }, $slicedData);
 
         $grandAmount = array_sum(array_column($data, 'total_amount'));
         $grandCount  = array_sum(array_column($data, 'purchase_count'));
@@ -663,7 +708,8 @@ class ReportPdfExportService
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.purchases-supplier-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g'))->setPaper('a4');
         foreach ($options as $k => $v) $pdf->setOption($k, $v);
 
-        return $pdf->stream('purchases-supplier-invoices-' . now()->format('Y-m-d') . '.pdf');
+        $suffix = $grandCount > $limitVal ? '-batch-' . (floor($offsetVal / $limitVal) + 1) : '';
+        return $pdf->stream('purchases-supplier-invoices-' . now()->format('Y-m-d') . $suffix . '.pdf');
     }
 
     // ─── Returns ───────────────────────────────────────────────────────────────────────
