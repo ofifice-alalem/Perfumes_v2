@@ -270,7 +270,7 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
         return $product->invoiceItems()->exists() || $product->purchaseItems()->exists();
     }
 
-    public function exportCatalogExcel(?array $productIds = null): void
+    public function exportCatalogExcel(?array $productIds = null): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -340,7 +340,7 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
         $sheetProducts->getRowDimension(1)->setRowHeight(28);
 
         $query = $this->model->with(['category', 'priceTier', 'productPrice', 'originalPerfumeDetail'])->orderBy('name');
-        if (!empty($productIds)) {
+        if ($productIds !== null) {
             $query->whereIn('id', $productIds);
         }
         $products = $query->get();
@@ -551,14 +551,16 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
         // Set active sheet to Products
         $spreadsheet->setActiveSheetIndex(0);
 
-        $filename = (!empty($productIds) && count($productIds) < $this->model->count())
+        $filename = ($productIds !== null && count($productIds) < $this->model->count())
             ? 'perfumes-filtered-' . count($productIds) . '-' . now()->format('Y-m-d') . '.xlsx'
             : 'perfumes-catalog-' . now()->format('Y-m-d') . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
-        (new Xlsx($spreadsheet))->save('php://output');
-        exit;
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
     }
 
     public function importCatalogExcel(\Illuminate\Http\UploadedFile $file, string $mode = 'add_only'): array

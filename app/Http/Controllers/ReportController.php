@@ -73,7 +73,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportProfitAnalysisExcel(
+        return $this->reports->exportProfitAnalysisExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $productIds,
@@ -148,7 +148,7 @@ class ReportController extends Controller
         $productId = $request->integer('product_id');
         if (!$productId) abort(400);
 
-        $this->reports->exportProductMovementExcel(
+        return $this->reports->exportProductMovementExcel(
             $productId,
             $request->input('date_from'),
             $request->input('date_to'),
@@ -204,7 +204,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportStockStatusExcel(
+        return $this->reports->exportStockStatusExcel(
             $request->integer('category_id') ?: null,
             $request->input('selling_type'),
             $request->boolean('low_stock_only'),
@@ -257,7 +257,7 @@ class ReportController extends Controller
 
     public function inventoryCountExcel(Request $request)
     {
-        $this->reports->exportInventoryCountExcel(
+        return $this->reports->exportInventoryCountExcel(
             $request->integer('category_id') ?: null,
             $request->input('selling_type'),
             $request->boolean('low_stock_only'),
@@ -404,7 +404,7 @@ class ReportController extends Controller
 
     public function customerAgingExcel(Request $request)
     {
-        $this->reports->exportCustomerAgingExcel(
+        return $this->reports->exportCustomerAgingExcel(
             $request->integer('customer_id') ?: null,
             $request->input('date_from'),
             $request->input('date_to'),
@@ -459,7 +459,7 @@ class ReportController extends Controller
 
     public function supplierAgingExcel(Request $request)
     {
-        $this->reports->exportSupplierAgingExcel(
+        return $this->reports->exportSupplierAgingExcel(
             $request->integer('supplier_id') ?: null,
             $request->input('date_from'),
             $request->input('date_to'),
@@ -509,7 +509,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportSalesExcel(
+        return $this->reports->exportSalesExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,
@@ -608,7 +608,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportSalesCustomerInvoicesExcel(
+        return $this->reports->exportSalesCustomerInvoicesExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,
@@ -673,7 +673,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportPurchasesExcel(
+        return $this->reports->exportPurchasesExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,
@@ -763,7 +763,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportPurchasesSupplierInvoicesExcel(
+        return $this->reports->exportPurchasesSupplierInvoicesExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,
@@ -826,7 +826,7 @@ class ReportController extends Controller
         if (is_string($productIds)) $productIds = explode(',', $productIds);
         $productIds = array_filter(array_map('intval', (array)$productIds));
 
-        $this->reports->exportReturnsExcel(
+        return $this->reports->exportReturnsExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,
@@ -879,7 +879,7 @@ class ReportController extends Controller
 
     public function returnsDetailsExcel(Request $request)
     {
-        $this->reports->exportReturnsDetailsExcel(
+        return $this->reports->exportReturnsDetailsExcel(
             $request->input('date_from'),
             $request->input('date_to'),
             $request->integer('user_id') ?: null,

@@ -16,7 +16,7 @@ interface ProductRepositoryInterface extends Repository
     public function createWithRelations(array $data);
     public function updateWithRelations(int $id, array $data);
     public function isUsed(int $id): bool;
-    public function exportCatalogExcel(?array $productIds = null): void;
+    public function exportCatalogExcel(?array $productIds = null): \Symfony\Component\HttpFoundation\StreamedResponse;
     public function importCatalogExcel(\Illuminate\Http\UploadedFile $file, string $mode = 'add_only'): array;
     public function generateMissingQrcodes(): int;
 }

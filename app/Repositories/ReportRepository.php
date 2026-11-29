@@ -278,9 +278,9 @@ class ReportRepository implements ReportRepositoryInterface
     // ─── Excel ───────────────────────────────────────────────────────────────
 
 
-    public function exportProductMovementExcel(int $productId, ?string $dateFrom, ?string $dateTo, ?string $type): void
+    public function exportProductMovementExcel(int $productId, ?string $dateFrom, ?string $dateTo, ?string $type): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportProductMovementExcel($this, $productId, $dateFrom, $dateTo, $type);
+        return $this->excelExporter->exportProductMovementExcel($this, $productId, $dateFrom, $dateTo, $type);
     }
 
     public function exportProductMovementPdf(int $productId, ?string $dateFrom, ?string $dateTo, ?string $type, ?int $limit = 500, ?int $offset = 0): \Illuminate\Http\Response
@@ -584,9 +584,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName);
+        return $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName);
     }
 
     public function exportStockStatusPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response
@@ -594,9 +594,9 @@ class ReportRepository implements ReportRepositoryInterface
         return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName);
     }
 
-    public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly): void
+    public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportInventoryCountExcel($this, $categoryId, $sellingType, $lowStockOnly);
+        return $this->excelExporter->exportInventoryCountExcel($this, $categoryId, $sellingType, $lowStockOnly);
     }
 
     public function exportInventoryCountPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Illuminate\Http\Response
@@ -896,9 +896,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportCustomerAgingExcel(?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): void
+    public function exportCustomerAgingExcel(?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportCustomerAgingExcel($this, $customerId, $dateFrom, $dateTo, $showAllHistory);
+        return $this->excelExporter->exportCustomerAgingExcel($this, $customerId, $dateFrom, $dateTo, $showAllHistory);
     }
 
     public function exportCustomerAgingPdf(?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): \Illuminate\Http\Response
@@ -1194,9 +1194,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportSupplierAgingExcel(?int $supplierId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): void
+    public function exportSupplierAgingExcel(?int $supplierId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportSupplierAgingExcel($this, $supplierId, $dateFrom, $dateTo, $showAllHistory);
+        return $this->excelExporter->exportSupplierAgingExcel($this, $supplierId, $dateFrom, $dateTo, $showAllHistory);
     }
 
     public function exportSupplierAgingPdf(?int $supplierId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): \Illuminate\Http\Response
@@ -1387,9 +1387,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportSalesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportSalesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportSalesExcel($this, $dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
+        return $this->excelExporter->exportSalesExcel($this, $dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
     }
 
     public function exportSalesPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response
@@ -1733,9 +1733,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportSalesCustomerInvoicesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportSalesCustomerInvoicesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportSalesCustomerInvoicesExcel($this, $dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
+        return $this->excelExporter->exportSalesCustomerInvoicesExcel($this, $dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
     }
 
     public function exportSalesCustomerInvoicesPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null, ?int $limit = 500, ?int $offset = 0): \Illuminate\Http\Response
@@ -1895,9 +1895,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportPurchasesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $paymentMethodId = null, ?int $categoryId = null, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportPurchasesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $paymentMethodId = null, ?int $categoryId = null, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportPurchasesExcel($this, $dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
+        return $this->excelExporter->exportPurchasesExcel($this, $dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
     }
 
     public function exportPurchasesPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $paymentMethodId = null, ?int $categoryId = null, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response
@@ -2166,9 +2166,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportPurchasesSupplierInvoicesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportPurchasesSupplierInvoicesExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportPurchasesSupplierInvoicesExcel($this, $dateFrom, $dateTo, $userId, $supplierId, $categoryId, $filterProductIds, $searchName);
+        return $this->excelExporter->exportPurchasesSupplierInvoicesExcel($this, $dateFrom, $dateTo, $userId, $supplierId, $categoryId, $filterProductIds, $searchName);
     }
 
     public function exportPurchasesSupplierInvoicesPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null, ?int $limit = 500, ?int $offset = 0): \Illuminate\Http\Response
@@ -2326,9 +2326,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportReturnsExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportReturnsExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportReturnsExcel($this, $dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $filterProductIds, $searchName);
+        return $this->excelExporter->exportReturnsExcel($this, $dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $filterProductIds, $searchName);
     }
 
     public function exportReturnsPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response
@@ -2496,9 +2496,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportReturnsDetailsExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, string $type, ?string $searchName = null): void
+    public function exportReturnsDetailsExcel(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, string $type, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportReturnsDetailsExcel($this, $dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $type, $searchName);
+        return $this->excelExporter->exportReturnsDetailsExcel($this, $dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $type, $searchName);
     }
 
     public function exportReturnsDetailsPdf(?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, string $type, ?string $searchName = null): \Illuminate\Http\Response
@@ -2844,9 +2844,9 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportProfitAnalysisExcel(?string $dateFrom, ?string $dateTo, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportProfitAnalysisExcel(?string $dateFrom, ?string $dateTo, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
     {
-        $this->excelExporter->exportProfitAnalysisExcel($this, $dateFrom, $dateTo, $filterProductIds, $searchName);
+        return $this->excelExporter->exportProfitAnalysisExcel($this, $dateFrom, $dateTo, $filterProductIds, $searchName);
     }
 
     public function exportProfitAnalysisPdf(?string $dateFrom, ?string $dateTo, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response

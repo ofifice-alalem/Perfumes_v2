@@ -17,13 +17,40 @@ use OpenSpout\Common\Entity\Style\Border as SpoutBorder;
 use OpenSpout\Common\Entity\Style\BorderBuilder;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportExcelExportService
 {
-    private function tryCppExport(string $title, string $dateFrom, string $dateTo, string $productsStr, string $entityLabel, string $mode, array $lines, string $filename): bool
+    private function streamOpenSpout(string $filename, callable $setupOptions, callable $writeRows): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($setupOptions, $writeRows) {
+            $writer = new Writer();
+            $setupOptions($writer->getOptions());
+            $writer->openToFile('php://output');
+            $writer->getCurrentSheet()->setSheetView((new SheetView())->withRightToLeft(true));
+            $writeRows($writer);
+            $writer->close();
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    private function streamSpreadsheet(Spreadsheet $spreadsheet, string $filename): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    private function tryCppExport(string $title, string $dateFrom, string $dateTo, string $productsStr, string $entityLabel, string $mode, array $lines, string $filename): ?Response
     {
         $cppExe = PHP_OS_FAMILY === 'Windows' ? base_path('bin' . DIRECTORY_SEPARATOR . 'export_xlsx.exe') : base_path('bin' . DIRECTORY_SEPARATOR . 'export_xlsx');
-        if (!file_exists($cppExe)) return false;
+        if (!file_exists($cppExe)) return null;
 
         $storageDir = storage_path('app');
         if (!file_exists($storageDir)) { @mkdir($storageDir, 0777, true); }
@@ -43,23 +70,20 @@ class ReportExcelExportService
         exec($cmdCpp, $out, $code);
 
         if ($code === 0 && file_exists($tmpXlsx) && filesize($tmpXlsx) > 0) {
-            header('X-Export-Engine: C++ Static Binary Exporter');
-            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename="' . $filename . '"');
-            header('Content-Length: ' . filesize($tmpXlsx));
-            readfile($tmpXlsx);
             @unlink($tmpTsv);
-            @unlink($tmpXlsx);
-            exit;
+            return response()->download($tmpXlsx, $filename, [
+                'X-Export-Engine' => 'C++ Static Binary Exporter',
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])->deleteFileAfterSend(true);
         }
 
         @unlink($tmpTsv);
         @unlink($tmpXlsx);
-        return false;
+        return null;
     }
 
 
-    public function exportProductMovementExcel(ReportRepositoryInterface $repo, int $productId, ?string $dateFrom, ?string $dateTo, ?string $type): void
+    public function exportProductMovementExcel(ReportRepositoryInterface $repo, int $productId, ?string $dateFrom, ?string $dateTo, ?string $type): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -82,75 +106,70 @@ class ReportExcelExportService
         ];
 
         $filename = 'product-movement-' . now()->format('Y-m-d') . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(10, 1);
-        $options->setColumnWidth(25, 2);
-        $options->setColumnWidth(25, 3);
-        $options->setColumnWidth(25, 4);
-        $options->setColumnWidth(25, 5);
-        $options->setColumnWidth(25, 6);
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(10, 1);
+                $options->setColumnWidth(25, 2);
+                $options->setColumnWidth(25, 3);
+                $options->setColumnWidth(25, 4);
+                $options->setColumnWidth(25, 5);
+                $options->setColumnWidth(25, 6);
+            },
+            function ($writer) use ($product, $dateFrom, $dateTo, $data, $typeLabels) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير حركة الصنف والمنتج'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتج', $product->name ?? ''], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['رصيد أول الفترة', $data['opening_stock'] . ' ' . ($product->unit ?? '')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['رصيد آخر الفترة', $data['closing_stock'] . ' ' . ($product->unit ?? '')], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
+                $headers = ['#', 'التاريخ', 'النوع', 'الكمية', 'السعر (د.ل)', 'المرجع', 'الرصيد'];
+                $writer->addRow(Row::fromValuesWithStyle($headers, $tblHeaderStyle));
 
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير حركة الصنف والمنتج'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتج', $product->name ?? ''], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['رصيد أول الفترة', $data['opening_stock'] . ' ' . ($product->unit ?? '')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['رصيد آخر الفترة', $data['closing_stock'] . ' ' . ($product->unit ?? '')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
+                foreach ($data['movements'] as $i => $m) {
+                    $isIn = $m['quantity'] > 0;
+                    $qty  = ($isIn ? '+' : '') . $m['quantity'];
 
-        $headers = ['#', 'التاريخ', 'النوع', 'الكمية', 'السعر (د.ل)', 'المرجع', 'الرصيد'];
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle($headers, $tblHeaderStyle));
+                    $writer->addRow(Row::fromValuesWithStyle([
+                        $i + 1,
+                        \Carbon\Carbon::parse($m['date'])->format('Y-m-d'),
+                        $typeLabels[$m['type']] ?? $m['type'],
+                        $qty,
+                        $m['unit_price'] ?? '—',
+                        $m['reference'],
+                        $m['balance'],
+                    ], $rowStyle));
+                }
 
-        foreach ($data['movements'] as $i => $m) {
-            $isIn = $m['quantity'] > 0;
-            $qty  = ($isIn ? '+' : '') . $m['quantity'];
-
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                $i + 1,
-                \Carbon\Carbon::parse($m['date'])->format('Y-m-d'),
-                $typeLabels[$m['type']] ?? $m['type'],
-                $qty,
-                $m['unit_price'] ?? '—',
-                $m['reference'],
-                $m['balance'],
-            ], $rowStyle));
-        }
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['رصيد آخر الفترة', '', '', '', '', '', $data['closing_stock'] . ' ' . ($product->unit ?? '')], $titleStyle));
-
-        $writer->close();
-        exit;
+                $writer->addRow(Row::fromValuesWithStyle(['رصيد آخر الفترة', '', '', '', '', '', $data['closing_stock'] . ' ' . ($product->unit ?? '')], $titleStyle));
+            }
+        );
     }
 
     // ─── PDF ─────────────────────────────────────────────────────────────────
 
 
-    public function exportStockStatusExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportStockStatusExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -218,99 +237,93 @@ class ReportExcelExportService
 
         $filename = ($showPurchased ? 'profit-report-' : 'stock-status-') . now()->format('Y-m-d') . '.xlsx';
 
-        if ($this->tryCppExport($showPurchased ? 'تقرير أرباح المنتجات' : 'تقرير المخزون الحالي', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المخزون', 'table', $cppLines, $filename)) {
-            return;
+        if ($cppResponse = $this->tryCppExport($showPurchased ? 'تقرير أرباح المنتجات' : 'تقرير المخزون الحالي', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المخزون', 'table', $cppLines, $filename)) {
+            return $cppResponse;
         }
 
         // OpenSpout Stream Fallback
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(10, 1);
+                $options->setColumnWidth(40, 2);
+                $options->setColumnWidth(25, 3);
+                $options->setColumnWidth(25, 4);
+                $options->setColumnWidth(25, 5);
+            },
+            function ($writer) use ($showPurchased, $dateFrom, $dateTo, $productNames, $categoryName, $data, $fmtN, $headers, $compactView, $statusLabels, $showSold, $showWasted) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(10, 1);
-        $options->setColumnWidth(40, 2);
-        $options->setColumnWidth(25, 3);
-        $options->setColumnWidth(25, 4);
-        $options->setColumnWidth(25, 5);
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $writer->addRow(Row::fromValuesWithStyle([$showPurchased ? 'تقرير أرباح المنتجات' : 'تقرير المخزون الحالي'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['التصنيف', $categoryName ?: 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
-
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$showPurchased ? 'تقرير أرباح المنتجات' : 'تقرير المخزون الحالي'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['التصنيف', $categoryName ?: 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-
-        if ($showPurchased) {
-            $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي الربح الكلي', $fmtN($totalProfit) . ' د.ل'], $grandTotalStyle));
-        }
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle($headers, $tblHeaderStyle));
-
-        foreach ($data as $i => $p) {
-            if ($showPurchased) {
-                if ($compactView) {
-                    $rowData = [
-                        $i + 1, $p['name'], $fmtN($p['avg_purchase_cost']), $fmtN($p['avg_sale_price']),
-                        $fmtN($p['net_sale_qty']) . ' ' . $p['unit'], $fmtN($p['profit'])
-                    ];
-                } else {
-                    $rowData = [
-                        $i + 1, $p['name'], $fmtN($p['total_purchased']) . ' ' . $p['unit'], $fmtN($p['stock']) . ' ' . $p['unit'],
-                        $fmtN($p['total_sold']) . ' ' . $p['unit'], $fmtN($p['total_wasted']) . ' ' . $p['unit'],
-                        $fmtN($p['total_return_out']) . ' ' . $p['unit'], $fmtN($p['avg_return_out_price']),
-                        $fmtN($p['total_return_in']) . ' ' . $p['unit'], $fmtN($p['avg_return_in_price']),
-                        $fmtN($p['avg_purchase_cost']), $fmtN($p['avg_sale_price']), $fmtN($p['profit'])
-                    ];
+                if ($showPurchased) {
+                    $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
+                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي الربح الكلي', $fmtN($totalProfit) . ' د.ل'], $grandTotalStyle));
                 }
-            } else {
-                $rowData = [
-                    $i + 1, $p['name'], $p['category'], $fmtN($p['stock']) . ' ' . $p['unit'],
-                    $fmtN($p['min_stock']) . ' ' . $p['unit'], $statusLabels[$p['status']] ?? $p['status'],
-                    $fmtN($p['last_purchase_cost']), $fmtN($p['avg_purchase_cost']),
-                    $fmtN($p['last_sale_price']), $fmtN($p['avg_sale_price'])
-                ];
-                if ($showSold)   $rowData[] = $fmtN($p['total_sold'])   . ' ' . $p['unit'];
-                if ($showWasted) $rowData[] = $fmtN($p['total_wasted']) . ' ' . $p['unit'];
+                $writer->addRow(new Row([]));
+
+                $writer->addRow(Row::fromValuesWithStyle($headers, $tblHeaderStyle));
+
+                foreach ($data as $i => $p) {
+                    if ($showPurchased) {
+                        if ($compactView) {
+                            $rowData = [
+                                $i + 1, $p['name'], $fmtN($p['avg_purchase_cost']), $fmtN($p['avg_sale_price']),
+                                $fmtN($p['net_sale_qty']) . ' ' . $p['unit'], $fmtN($p['profit'])
+                            ];
+                        } else {
+                            $rowData = [
+                                $i + 1, $p['name'], $fmtN($p['total_purchased']) . ' ' . $p['unit'], $fmtN($p['stock']) . ' ' . $p['unit'],
+                                $fmtN($p['total_sold']) . ' ' . $p['unit'], $fmtN($p['total_wasted']) . ' ' . $p['unit'],
+                                $fmtN($p['total_return_out']) . ' ' . $p['unit'], $fmtN($p['avg_return_out_price']),
+                                $fmtN($p['total_return_in']) . ' ' . $p['unit'], $fmtN($p['avg_return_in_price']),
+                                $fmtN($p['avg_purchase_cost']), $fmtN($p['avg_sale_price']), $fmtN($p['profit'])
+                            ];
+                        }
+                    } else {
+                        $rowData = [
+                            $i + 1, $p['name'], $p['category'], $fmtN($p['stock']) . ' ' . $p['unit'],
+                            $fmtN($p['min_stock']) . ' ' . $p['unit'], $statusLabels[$p['status']] ?? $p['status'],
+                            $fmtN($p['last_purchase_cost']), $fmtN($p['avg_purchase_cost']),
+                            $fmtN($p['last_sale_price']), $fmtN($p['avg_sale_price'])
+                        ];
+                        if ($showSold)   $rowData[] = $fmtN($p['total_sold'])   . ' ' . $p['unit'];
+                        if ($showWasted) $rowData[] = $fmtN($p['total_wasted']) . ' ' . $p['unit'];
+                    }
+
+                    $writer->addRow(Row::fromValuesWithStyle($rowData, $rowStyle));
+                }
             }
-
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle($rowData, $rowStyle));
-        }
-
-        $writer->close();
-        exit;
+        );
     }
 
 
-    public function exportInventoryCountExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly): void
+    public function exportInventoryCountExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly): Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -367,15 +380,11 @@ class ReportExcelExportService
         $sheet->getColumnDimension('F')->setWidth(30);
 
         $filename = 'inventory-count-' . now()->format('Y-m-d') . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
-        (new Xlsx($spreadsheet))->save('php://output');
-        exit;
+        return $this->streamSpreadsheet($spreadsheet, $filename);
     }
 
 
-    public function exportCustomerAgingExcel(ReportRepositoryInterface $repo, ?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): void
+    public function exportCustomerAgingExcel(ReportRepositoryInterface $repo, ?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -404,88 +413,82 @@ class ReportExcelExportService
         $totalDebt = array_sum(array_column($data, 'total_debt'));
         $cppLines[] = ["#SUMMARY", "الإجمالي الكلي", "إجمالي الديون: " . $fmtN($totalDebt) . " د.ل"];
 
-        if ($this->tryCppExport('تقرير ديون العملاء', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d'), $customerName, 'العميل', 'aging', $cppLines, $filename)) {
-            return;
+        if ($cppResponse = $this->tryCppExport('تقرير ديون العملاء', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d'), $customerName, 'العميل', 'aging', $cppLines, $filename)) {
+            return $cppResponse;
         }
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(10, 1);
-        $options->setColumnWidth(40, 2);
-        $options->setColumnWidth(25, 3);
-        $options->setColumnWidth(25, 4);
-        $options->setColumnWidth(25, 5);
-        $options->setColumnWidth(25, 6);
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(10, 1);
+                $options->setColumnWidth(40, 2);
+                $options->setColumnWidth(25, 3);
+                $options->setColumnWidth(25, 4);
+                $options->setColumnWidth(25, 5);
+                $options->setColumnWidth(25, 6);
+            },
+            function ($writer) use ($customerName, $dateFrom, $dateTo, $data, $fmtN, $typeLabels, $totalDebt) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $custHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $movHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
+                    ->withBackgroundColor('BBDEFB');
 
-        $custHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $movHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
-            ->withBackgroundColor('BBDEFB');
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير ديون العملاء'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['العميل', $customerName], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                foreach ($data as $c) {
+                    $writer->addRow(Row::fromValuesWithStyle([
+                        'العميل: ' . $c['customer_name'] . ' — إجمالي الدين: ' . $fmtN($c['total_debt']) . ' د.ل'
+                    ], $custHeaderStyle));
 
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير ديون العملاء'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['العميل', $customerName], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
+                    $writer->addRow(Row::fromValuesWithStyle(['', 'المرجع', 'النوع', 'التاريخ', 'المبلغ (د.ل)', 'الرصيد (د.ل)'], $movHeaderStyle));
 
-        foreach ($data as $i => $c) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                'العميل: ' . $c['customer_name'] . ' — إجمالي الدين: ' . $fmtN($c['total_debt']) . ' د.ل'
-            ], $custHeaderStyle));
+                    foreach ($c['movements'] as $m) {
+                        $amountFmt = ($m['amount'] > 0 ? '+' : '') . $fmtN($m['amount']);
+                        $dateFmt   = $m['date'] ? \Carbon\Carbon::parse($m['date'])->format('Y-m-d') : '--';
+                        $writer->addRow(Row::fromValuesWithStyle([
+                            '',
+                            $m['ref'],
+                            $typeLabels[$m['type']] ?? $m['type'],
+                            $dateFmt,
+                            $amountFmt,
+                            $fmtN($m['balance'])
+                        ], $rowStyle));
+                    }
+                    $writer->addRow(new Row([]));
+                }
 
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['', 'المرجع', 'النوع', 'التاريخ', 'المبلغ (د.ل)', 'الرصيد (د.ل)'], $movHeaderStyle));
-
-            foreach ($c['movements'] as $m) {
-                $amountFmt = ($m['amount'] > 0 ? '+' : '') . $fmtN($m['amount']);
-                $dateFmt   = $m['date'] ? \Carbon\Carbon::parse($m['date'])->format('Y-m-d') : '--';
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                    '',
-                    $m['ref'],
-                    $typeLabels[$m['type']] ?? $m['type'],
-                    $dateFmt,
-                    $amountFmt,
-                    $fmtN($m['balance'])
-                ], $rowStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', 'إجمالي الديون: ' . $fmtN($totalDebt) . ' د.ل'], $grandTotalStyle));
             }
-            $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-        }
-
-        $totalDebt = array_sum(array_column($data, 'total_debt'));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', 'إجمالي الديون: ' . $fmtN($totalDebt) . ' د.ل'], $grandTotalStyle));
-
-        $writer->close();
-        exit;
+        );
     }
 
 
-    public function exportSupplierAgingExcel(ReportRepositoryInterface $repo, ?int $supplierId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): void
+    public function exportSupplierAgingExcel(ReportRepositoryInterface $repo, ?int $supplierId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -514,88 +517,82 @@ class ReportExcelExportService
         $totalDebt = array_sum(array_column($data, 'total_debt'));
         $cppLines[] = ["#SUMMARY", "الإجمالي الكلي", "إجمالي الديون: " . $fmtN($totalDebt) . " د.ل"];
 
-        if ($this->tryCppExport('تقرير ديون الموردين', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d'), $supplierName, 'المورد', 'aging', $cppLines, $filename)) {
-            return;
+        if ($cppResponse = $this->tryCppExport('تقرير ديون الموردين', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d'), $supplierName, 'المورد', 'aging', $cppLines, $filename)) {
+            return $cppResponse;
         }
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(10, 1);
-        $options->setColumnWidth(40, 2);
-        $options->setColumnWidth(25, 3);
-        $options->setColumnWidth(25, 4);
-        $options->setColumnWidth(25, 5);
-        $options->setColumnWidth(25, 6);
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(10, 1);
+                $options->setColumnWidth(40, 2);
+                $options->setColumnWidth(25, 3);
+                $options->setColumnWidth(25, 4);
+                $options->setColumnWidth(25, 5);
+                $options->setColumnWidth(25, 6);
+            },
+            function ($writer) use ($supplierName, $dateFrom, $dateTo, $data, $fmtN, $typeLabels, $totalDebt) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $suppHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $movHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
+                    ->withBackgroundColor('BBDEFB');
 
-        $suppHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $movHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
-            ->withBackgroundColor('BBDEFB');
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير ديون الموردين'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المورد', $supplierName], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                foreach ($data as $s) {
+                    $writer->addRow(Row::fromValuesWithStyle([
+                        'المورد: ' . $s['supplier_name'] . ' — إجمالي الدين: ' . $fmtN($s['total_debt']) . ' د.ل'
+                    ], $suppHeaderStyle));
 
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير ديون الموردين'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المورد', $supplierName], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ? substr($dateFrom, 0, 10) : 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ? substr($dateTo, 0, 10) : now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
+                    $writer->addRow(Row::fromValuesWithStyle(['', 'المرجع', 'النوع', 'التاريخ', 'المبلغ (د.ل)', 'الرصيد (د.ل)'], $movHeaderStyle));
 
-        foreach ($data as $i => $s) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                'المورد: ' . $s['supplier_name'] . ' — إجمالي الدين: ' . $fmtN($s['total_debt']) . ' د.ل'
-            ], $suppHeaderStyle));
+                    foreach ($s['movements'] as $m) {
+                        $amountFmt = ($m['amount'] > 0 ? '+' : '') . $fmtN($m['amount']);
+                        $dateFmt   = $m['date'] ? \Carbon\Carbon::parse($m['date'])->format('Y-m-d') : '--';
+                        $writer->addRow(Row::fromValuesWithStyle([
+                            '',
+                            $m['ref'],
+                            $typeLabels[$m['type']] ?? $m['type'],
+                            $dateFmt,
+                            $amountFmt,
+                            $fmtN($m['balance'])
+                        ], $rowStyle));
+                    }
+                    $writer->addRow(new Row([]));
+                }
 
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['', 'المرجع', 'النوع', 'التاريخ', 'المبلغ (د.ل)', 'الرصيد (د.ل)'], $movHeaderStyle));
-
-            foreach ($s['movements'] as $m) {
-                $amountFmt = ($m['amount'] > 0 ? '+' : '') . $fmtN($m['amount']);
-                $dateFmt   = $m['date'] ? \Carbon\Carbon::parse($m['date'])->format('Y-m-d') : '--';
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                    '',
-                    $m['ref'],
-                    $typeLabels[$m['type']] ?? $m['type'],
-                    $dateFmt,
-                    $amountFmt,
-                    $fmtN($m['balance'])
-                ], $rowStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', 'إجمالي الديون: ' . $fmtN($totalDebt) . ' د.ل'], $grandTotalStyle));
             }
-            $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-        }
-
-        $totalDebt = array_sum(array_column($data, 'total_debt'));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', 'إجمالي الديون: ' . $fmtN($totalDebt) . ' د.ل'], $grandTotalStyle));
-
-        $writer->close();
-        exit;
+        );
     }
 
 
-    public function exportSalesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportSalesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -626,105 +623,102 @@ class ReportExcelExportService
                 $cppLines[] = ["#TABLE_ROW", "  " . $d['date'], $d['count'], $fmtN($d['total']) . " د.ل"];
             }
         }
-        $this->tryCppExport('تقرير المبيعات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المبيعات', 'summary', $cppLines, $filename);
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
-
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(30, 1);
-        $options->setColumnWidth(25, 2);
-        $options->setColumnWidth(30, 3);
-        $options->setColumnWidth(25, 4);
-
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
-
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
-
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $sectionHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('2E7D32')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $monthHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('BBDEFB');
-
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
-
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        // ترويسة التقرير ومعلومات الفلاتر المحددة
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير المبيعات العامة'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['البائع', $userName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['العميل', $customerName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['وسيلة الدفع', $paymentMethodName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['التصنيف', $categoryName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : ($searchName ? $searchName : 'الكل')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        // كروت الملخص المالي
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($data['totalSales']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['عدد الفواتير', $data['invoicesCount'] . ' فاتورة'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['متوسط الفاتورة', $fmtN($data['avgInvoice']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المدفوع (المحصل)', $fmtN($data['totalPaid']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المتبقي (الآجل)', $fmtN($data['totalDue']) . ' د.ل'], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        // جدول تفصيل وسائل الدفع والتحصيل
-        if (!empty($data['paymentMethodsBreakdown'])) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تفصيل وسائل الدفع والتحصيل'], $sectionHeaderStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['وسيلة الدفع', 'عدد العمليات', 'إجمالي المبلغ (د.ل)', 'النسبة المئوية'], $tblHeaderStyle));
-            foreach ($data['paymentMethodsBreakdown'] as $pm) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                    $pm['name'],
-                    $pm['count'] . ' عملية',
-                    $fmtN($pm['total_amount']) . ' د.ل',
-                    $pm['percentage'] . '%'
-                ], $rowStyle));
-            }
-            $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
+        if ($cppResponse = $this->tryCppExport('تقرير المبيعات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المبيعات', 'summary', $cppLines, $filename)) {
+            return $cppResponse;
         }
 
-        // جدول الحركة الشهرية واليومية
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الشهر / التاريخ', 'عدد الفواتير', 'إجمالي المبيعات (د.ل)'], $tblHeaderStyle));
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(30, 1);
+                $options->setColumnWidth(25, 2);
+                $options->setColumnWidth(30, 3);
+                $options->setColumnWidth(25, 4);
+            },
+            function ($writer) use ($dateFrom, $dateTo, $userName, $customerName, $paymentMethodName, $categoryName, $productNames, $searchName, $data, $fmtN) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        foreach ($data['monthly'] as $m) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $monthHeaderStyle));
-            foreach ($m['days'] as $d) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['  ' . $d['date'], $d['count'], $fmtN($d['total']) . ' د.ل'], $rowStyle));
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
+
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+
+                $sectionHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('2E7D32')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+
+                $monthHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('BBDEFB');
+
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
+
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+
+                // ترويسة التقرير ومعلومات الفلاتر المحددة
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير المبيعات العامة'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['البائع', $userName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['العميل', $customerName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['وسيلة الدفع', $paymentMethodName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['التصنيف', $categoryName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : ($searchName ? $searchName : 'الكل')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
+
+                // كروت الملخص المالي
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($data['totalSales']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['عدد الفواتير', $data['invoicesCount'] . ' فاتورة'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['متوسط الفاتورة', $fmtN($data['avgInvoice']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المدفوع (المحصل)', $fmtN($data['totalPaid']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المتبقي (الآجل)', $fmtN($data['totalDue']) . ' د.ل'], $infoStyle));
+                $writer->addRow(new Row([]));
+
+                // جدول تفصيل وسائل الدفع والتحصيل
+                if (!empty($data['paymentMethodsBreakdown'])) {
+                    $writer->addRow(Row::fromValuesWithStyle(['تفصيل وسائل الدفع والتحصيل'], $sectionHeaderStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['وسيلة الدفع', 'عدد العمليات', 'إجمالي المبلغ (د.ل)', 'النسبة المئوية'], $tblHeaderStyle));
+                    foreach ($data['paymentMethodsBreakdown'] as $pm) {
+                        $writer->addRow(Row::fromValuesWithStyle([
+                            $pm['name'],
+                            $pm['count'] . ' عملية',
+                            $fmtN($pm['total_amount']) . ' د.ل',
+                            $pm['percentage'] . '%'
+                        ], $rowStyle));
+                    }
+                    $writer->addRow(new Row([]));
+                }
+
+                // جدول الحركة الشهرية واليومية
+                $writer->addRow(Row::fromValuesWithStyle(['الشهر / التاريخ', 'عدد الفواتير', 'إجمالي المبيعات (د.ل)'], $tblHeaderStyle));
+
+                foreach ($data['monthly'] as $m) {
+                    $writer->addRow(Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $monthHeaderStyle));
+                    foreach ($m['days'] as $d) {
+                        $writer->addRow(Row::fromValuesWithStyle(['  ' . $d['date'], $d['count'], $fmtN($d['total']) . ' د.ل'], $rowStyle));
+                    }
+                }
+
+                $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', $data['invoicesCount'] . ' فاتورة', $fmtN($data['totalSales']) . ' د.ل'], $grandTotalStyle));
             }
-        }
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', $data['invoicesCount'] . ' فاتورة', $fmtN($data['totalSales']) . ' د.ل'], $grandTotalStyle));
-
-        $writer->close();
-        exit;
+        );
     }
 
 
-    public function exportSalesCustomerInvoicesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportSalesCustomerInvoicesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $paymentMethodId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '2048M');
         @set_time_limit(600);
@@ -746,131 +740,125 @@ class ReportExcelExportService
         $paymentMethodsBreakdown = $repo->getSalesPaymentMethodsBreakdown($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, (float)$totalPaid);
 
         $filename = 'sales-customer-invoices-' . now()->format('Y-m-d') . '.xlsx';
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        
-        $options = $writer->getOptions();
-        $options->setColumnWidth(48, 1);
-        $options->setColumnWidth(42, 2);
-        $options->setColumnWidth(22, 3);
-        $options->setColumnWidth(22, 4);
-        $options->setColumnWidth(26, 5);
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(48, 1);
+                $options->setColumnWidth(42, 2);
+                $options->setColumnWidth(22, 3);
+                $options->setColumnWidth(22, 4);
+                $options->setColumnWidth(26, 5);
+            },
+            function ($writer) use ($dateFrom, $dateTo, $userName, $customerName, $paymentMethodName, $categoryName, $productNames, $searchName, $grandAmount, $totalPaid, $totalDue, $totalInvoices, $data, $paymentMethodsBreakdown) {
+                $isWhole = fn($n) => $n == floor($n);
+                $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $isWhole = fn($n) => $n == floor($n);
-        $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $sectionHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('2E7D32')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $customerStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
 
-        $sectionHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('2E7D32')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $invHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('BBDEFB');
 
-        $customerStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
+                    ->withBackgroundColor('F5F5F5')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $invHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('BBDEFB');
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
-            ->withBackgroundColor('F5F5F5')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $subtotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                    ->withBackgroundColor('E8EAF6');
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $subtotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-            ->withBackgroundColor('E8EAF6');
+                // ترويسة التقرير ومعلومات الفلاتر
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير فواتير المبيعات حسب العملاء'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['البائع', $userName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['العميل', $customerName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['وسيلة الدفع', $paymentMethodName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['التصنيف', $categoryName ?? 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : ($searchName ? $searchName : 'الكل')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                // كروت الملخص المالي
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($grandAmount) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المدفوع (المحصل)', $fmtN($totalPaid) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المتبقي (الآجل)', $fmtN($totalDue) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['عدد الفواتير', $totalInvoices . ' فاتورة'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['عدد العملاء', count($data) . ' عميل'], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        // ترويسة التقرير ومعلومات الفلاتر
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير فواتير المبيعات حسب العملاء'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['البائع', $userName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['العميل', $customerName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['وسيلة الدفع', $paymentMethodName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['التصنيف', $categoryName ?? 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : ($searchName ? $searchName : 'الكل')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        // كروت الملخص المالي
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($grandAmount) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المدفوع (المحصل)', $fmtN($totalPaid) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المتبقي (الآجل)', $fmtN($totalDue) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['عدد الفواتير', $totalInvoices . ' فاتورة'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['عدد العملاء', count($data) . ' عميل'], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        // جدول تفصيل وسائل الدفع والتحصيل
-        if (!empty($paymentMethodsBreakdown)) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تفصيل وسائل الدفع والتحصيل'], $sectionHeaderStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['وسيلة الدفع', 'عدد العمليات', 'إجمالي المبلغ (د.ل)', 'النسبة المئوية'], $tblHeaderStyle));
-            foreach ($paymentMethodsBreakdown as $pm) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                    $pm['name'],
-                    $pm['count'] . ' عملية',
-                    $fmtN($pm['total_amount']) . ' د.ل',
-                    $pm['percentage'] . '%'
-                ], $rowStyle));
-            }
-            $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-        }
-
-        // تفاصيل فواتير العملاء
-        foreach ($data as $entry) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$entry['customer_name'] . ' — ' . $entry['invoice_count'] . ' فاتورة — ' . $fmtN($entry['total_amount']) . ' د.ل (مدفوع: ' . $fmtN($entry['total_paid'] ?? 0) . ' / متبقي: ' . $fmtN($entry['total_due'] ?? 0) . ')'], $customerStyle));
-            
-            foreach ($entry['invoices'] as $inv) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['INV#' . $inv['id'], substr($inv['date'], 0, 10), 'الإجمالي: ' . $fmtN($inv['total']) . ' د.ل', 'المدفوع: ' . $fmtN($inv['paid_amount'] ?? 0), 'المتبقي: ' . $fmtN($inv['due_amount'] ?? 0)], $invHeaderStyle));
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['العدد', 'المنتج', 'الحجم', 'السعر', 'الإجمالي'], $tblHeaderStyle));
-
-                foreach ($inv['items'] as $item) {
-                    $item = (array) $item;
-                    $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                        $item['count'] > 1 ? $item['count'] : '',
-                        (!empty($item['is_matched']) ? '★ ' : '') . $item['product_name'],
-                        $fmtN($item['quantity']),
-                        $fmtN($item['unit_price']),
-                        $fmtN($item['line_total']),
-                    ], $rowStyle));
+                // جدول تفصيل وسائل الدفع والتحصيل
+                if (!empty($paymentMethodsBreakdown)) {
+                    $writer->addRow(Row::fromValuesWithStyle(['تفصيل وسائل الدفع والتحصيل'], $sectionHeaderStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['وسيلة الدفع', 'عدد العمليات', 'إجمالي المبلغ (د.ل)', 'النسبة المئوية'], $tblHeaderStyle));
+                    foreach ($paymentMethodsBreakdown as $pm) {
+                        $writer->addRow(Row::fromValuesWithStyle([
+                            $pm['name'],
+                            $pm['count'] . ' عملية',
+                            $fmtN($pm['total_amount']) . ' د.ل',
+                            $pm['percentage'] . '%'
+                        ], $rowStyle));
+                    }
+                    $writer->addRow(new Row([]));
                 }
+
+                // تفاصيل فواتير العملاء
+                foreach ($data as $entry) {
+                    $writer->addRow(Row::fromValuesWithStyle([$entry['customer_name'] . ' — ' . $entry['invoice_count'] . ' فاتورة — ' . $fmtN($entry['total_amount']) . ' د.ل (مدفوع: ' . $fmtN($entry['total_paid'] ?? 0) . ' / متبقي: ' . $fmtN($entry['total_due'] ?? 0) . ')'], $customerStyle));
+
+                    foreach ($entry['invoices'] as $inv) {
+                        $writer->addRow(Row::fromValuesWithStyle(['INV#' . $inv['id'], substr($inv['date'], 0, 10), 'الإجمالي: ' . $fmtN($inv['total']) . ' د.ل', 'المدفوع: ' . $fmtN($inv['paid_amount'] ?? 0), 'المتبقي: ' . $fmtN($inv['due_amount'] ?? 0)], $invHeaderStyle));
+                        $writer->addRow(Row::fromValuesWithStyle(['العدد', 'المنتج', 'الحجم', 'السعر', 'الإجمالي'], $tblHeaderStyle));
+
+                        foreach ($inv['items'] as $item) {
+                            $item = (array) $item;
+                            $writer->addRow(Row::fromValuesWithStyle([
+                                $item['count'] > 1 ? $item['count'] : '',
+                                (!empty($item['is_matched']) ? '★ ' : '') . $item['product_name'],
+                                $fmtN($item['quantity']),
+                                $fmtN($item['unit_price']),
+                                $fmtN($item['line_total']),
+                            ], $rowStyle));
+                        }
+                    }
+
+                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي العميل', '', '', '', $fmtN($entry['total_amount']) . ' د.ل'], $subtotalStyle));
+                    $writer->addRow(new Row([]));
+                }
+
+                $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', '', '', '', $fmtN($grandAmount) . ' د.ل'], $grandTotalStyle));
             }
-
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي العميل', '', '', '', $fmtN($entry['total_amount']) . ' د.ل'], $subtotalStyle));
-            $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-        }
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', '', '', '', $fmtN($grandAmount) . ' د.ل'], $grandTotalStyle));
-
-        $writer->close();
-        exit;
+        );
     }
 
 
-    public function exportPurchasesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $paymentMethodId = null, ?int $categoryId = null, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportPurchasesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $paymentMethodId = null, ?int $categoryId = null, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -896,127 +884,77 @@ class ReportExcelExportService
                 $cppLines[] = ["#TABLE_ROW", "  " . $d['date'], $d['count'], $fmtN($d['total']) . " د.ل"];
             }
         }
-        $this->tryCppExport('تقرير المشتريات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المشتريات', 'summary', $cppLines, $filename);
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
-
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(30, 1);
-        $options->setColumnWidth(25, 2);
-        $options->setColumnWidth(30, 3);
-
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
-
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
-
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $monthHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('BBDEFB');
-
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
-
-        $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير المشتريات العامة'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المشتريات', $fmtN($data['totalPurchases']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['عدد الفواتير', $data['purchasesCount']], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['متوسط الفاتورة', $fmtN($data['avgPurchase']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المدفوع', $fmtN($data['totalPaid']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المتبقي', $fmtN($data['totalDue']) . ' د.ل'], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الشهر / التاريخ', 'عدد الفواتير', 'إجمالي المشتريات (د.ل)'], $tblHeaderStyle));
-
-        foreach ($data['monthly'] as $m) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $monthHeaderStyle));
-            foreach ($m['days'] as $d) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['  ' . $d['date'], $d['count'], $fmtN($d['total']) . ' د.ل'], $rowStyle));
-            }
+        if ($cppResponse = $this->tryCppExport('تقرير المشتريات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المشتريات', 'summary', $cppLines, $filename)) {
+            return $cppResponse;
         }
 
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', $data['purchasesCount'] . ' فاتورة', $fmtN($data['totalPurchases']) . ' د.ل'], $grandTotalStyle));
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(30, 1);
+                $options->setColumnWidth(25, 2);
+                $options->setColumnWidth(30, 3);
+            },
+            function ($writer) use ($dateFrom, $dateTo, $productNames, $data, $fmtN) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer->close();
-        exit;
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
+
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+
+                $monthHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('BBDEFB');
+
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
+
+                $grandTotalStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير المشتريات العامة'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
+
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المشتريات', $fmtN($data['totalPurchases']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['عدد الفواتير', $data['purchasesCount']], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['متوسط الفاتورة', $fmtN($data['avgPurchase']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المدفوع', $fmtN($data['totalPaid']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المتبقي', $fmtN($data['totalDue']) . ' د.ل'], $infoStyle));
+                $writer->addRow(new Row([]));
+
+                $writer->addRow(Row::fromValuesWithStyle(['الشهر / التاريخ', 'عدد الفواتير', 'إجمالي المشتريات (د.ل)'], $tblHeaderStyle));
+
+                foreach ($data['monthly'] as $m) {
+                    $writer->addRow(Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $monthHeaderStyle));
+                    foreach ($m['days'] as $d) {
+                        $writer->addRow(Row::fromValuesWithStyle(['  ' . $d['date'], $d['count'], $fmtN($d['total']) . ' د.ل'], $rowStyle));
+                    }
+                }
+
+                $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', $data['purchasesCount'] . ' فاتورة', $fmtN($data['totalPurchases']) . ' د.ل'], $grandTotalStyle));
+            }
+        );
     }
 
 
-    public function exportPurchasesSupplierInvoicesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportPurchasesSupplierInvoicesExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '2048M');
         @set_time_limit(600);
-
-        $cppExe = PHP_OS_FAMILY === 'Windows' ? base_path('bin' . DIRECTORY_SEPARATOR . 'export_xlsx.exe') : base_path('bin' . DIRECTORY_SEPARATOR . 'export_xlsx');
-        if (file_exists($cppExe)) {
-            $storageDir = storage_path('app');
-            if (!file_exists($storageDir)) { @mkdir($storageDir, 0777, true); }
-
-            $tmpTsv  = $storageDir . DIRECTORY_SEPARATOR . 'cpp_db_' . uniqid() . '.tsv';
-            $tmpXlsx = $storageDir . DIRECTORY_SEPARATOR . 'cpp_exp_' . uniqid() . '.xlsx';
-
-            $dfStr = $dateFrom ? $dateFrom . ' 00:00:00' : '1970-01-01 00:00:00';
-            $dtStr = $dateTo   ? $dateTo   . ' 23:59:59' : '2099-12-31 23:59:59';
-
-            $sql = "SELECT COALESCE(sp.name, 'مورد عام'), p.id, DATE_FORMAT(p.created_at, '%Y-%m-%d'), p.total, COUNT(pi.id) AS item_count, COALESCE(pr.name, 'منتج'), '-', SUM(pi.quantity), pi.unit_cost, SUM(pi.line_total) FROM purchases p LEFT JOIN suppliers sp ON sp.id = p.supplier_id LEFT JOIN purchase_items pi ON pi.purchase_id = p.id LEFT JOIN products pr ON pr.id = pi.product_id WHERE p.deleted_at IS NULL AND p.created_at >= '{$dfStr}' AND p.created_at <= '{$dtStr}' GROUP BY p.id, sp.name, p.created_at, p.total, pi.product_id, pi.unit_cost, pr.name ORDER BY sp.name ASC, p.id DESC";
-
-            $includedProducts = $repo->getIncludedProducts($filterProductIds, $searchName);
-            $productNames = collect($includedProducts)->pluck('name')->toArray();
-            $productNamesStr = !empty($productNames) ? implode(', ', $productNames) : 'الكل';
-            $createdAtStr = now()->format('Y-m-d H:i');
-
-            $pdo = \Illuminate\Support\Facades\DB::connection()->getPdo();
-            $f = fopen($tmpTsv, 'w');
-
-            fwrite($f, "#META\t" . ($dateFrom ?? 'البداية') . "\t" . ($dateTo ?? now()->format('Y-m-d')) . "\t" . $productNamesStr . "\t" . $createdAtStr . "\tتقرير فواتير المشتريات حسب الموردين\tالمورد\n");
-
-            $stmt = $pdo->query($sql);
-            while ($row = $stmt->fetch(\PDO::FETCH_NUM)) {
-                fwrite($f, implode("\t", $row) . "\n");
-            }
-            fclose($f);
-
-            $cmdCpp = '"' . $cppExe . '" "' . $tmpXlsx . '" "' . $tmpTsv . '"';
-            exec($cmdCpp, $out, $code);
-
-            if ($code === 0 && file_exists($tmpXlsx) && filesize($tmpXlsx) > 0) {
-                $filename = 'فواتير_الموردين_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx';
-                header('X-Export-Engine: C++ Static Binary Exporter');
-                header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-                header('Content-Disposition: attachment; filename="' . $filename . '"');
-                header('Content-Length: ' . filesize($tmpXlsx));
-                readfile($tmpXlsx);
-                @unlink($tmpTsv);
-                @unlink($tmpXlsx);
-                exit;
-            }
-            @unlink($tmpTsv);
-            @unlink($tmpXlsx);
-        }
 
         $data = $repo->purchasesSupplierInvoices($dateFrom, $dateTo, $userId, $supplierId, $categoryId, $filterProductIds, $searchName, null);
         $includedProducts = $repo->getIncludedProducts($filterProductIds, $searchName);
@@ -1029,95 +967,85 @@ class ReportExcelExportService
         // Use OpenSpout Ultra-Fast Streamed XLSX Writer for large datasets to prevent memory exhaustion and browser timeouts
         if ($totalPurchases > 2000) {
             $filename = 'فواتير_الموردين_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx';
-            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename="' . $filename . '"');
-            header('Cache-Control: max-age=0');
 
-            $writer = new \OpenSpout\Writer\XLSX\Writer();
+            return $this->streamOpenSpout(
+                $filename,
+                function ($options) {
+                    $options->setColumnWidth(48, 1);
+                    $options->setColumnWidth(42, 2);
+                    $options->setColumnWidth(22, 3);
+                    $options->setColumnWidth(22, 4);
+                    $options->setColumnWidth(26, 5);
+                },
+                function ($writer) use ($dateFrom, $dateTo, $productNames, $data, $fmtN) {
+                    $titleStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                        ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                        ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-            // Set Natural Wide Column Widths to prevent text compression
-            $options = $writer->getOptions();
-            $options->setColumnWidth(48, 1); // Column A: Supplier / Title
-            $options->setColumnWidth(42, 2); // Column B: Product Name / Date
-            $options->setColumnWidth(22, 3); // Column C: Size / Quantity
-            $options->setColumnWidth(22, 4); // Column D: Cost
-            $options->setColumnWidth(26, 5); // Column E: Line Total
+                    $infoStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                        ->withBackgroundColor('E3F2FD');
 
-            $writer->openToFile('php://output');
+                    $supplierStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                        ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
 
-            // Set Sheet Orientation Right-To-Left (RTL) for Arabic Excel layout
-            $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                    $invHeaderStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                        ->withBackgroundColor('BBDEFB');
 
-            // Style definitions with Tajawal font, colors, bolding, and alignment
-            $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-                ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-                ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                    $tblHeaderStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
+                        ->withBackgroundColor('F5F5F5')
+                        ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-            $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-                ->withBackgroundColor('E3F2FD');
+                    $rowStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(12);
 
-            $supplierStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-                ->withFontColor('FFFFFF')->withBackgroundColor('1565C0');
+                    $subtotalStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
+                        ->withBackgroundColor('E8EAF6');
 
-            $invHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-                ->withBackgroundColor('BBDEFB');
+                    $grandTotalStyle = (new Style())
+                        ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                        ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                        ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-            $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(12)->withFontBold(true)
-                ->withBackgroundColor('F5F5F5')
-                ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                    $writer->addRow(Row::fromValuesWithStyle(['تقرير فواتير الموردين'], $titleStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                    $writer->addRow(Row::fromValues([]));
 
-            $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(12);
+                    foreach ($data as $entry) {
+                        $writer->addRow(Row::fromValuesWithStyle([$entry['supplier_name'] . ' — ' . $entry['purchase_count'] . ' فاتورة — ' . $fmtN($entry['total_amount'])], $supplierStyle));
 
-            $subtotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(14)->withFontBold(true)
-                ->withBackgroundColor('E8EAF6');
+                        foreach ($entry['purchases'] as $inv) {
+                            $writer->addRow(Row::fromValuesWithStyle(['INV#' . $inv['id'], substr($inv['date'], 0, 10), $fmtN($inv['total'])], $invHeaderStyle));
+                            $writer->addRow(Row::fromValuesWithStyle(['العدد', 'المنتج', 'الحجم', 'السعر', 'الإجمالي'], $tblHeaderStyle));
 
-            $grandTotalStyle = (new \OpenSpout\Common\Entity\Style\Style())
-                ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-                ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-                ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                            foreach ($inv['items'] as $item) {
+                                $item = (array) $item;
+                                $writer->addRow(Row::fromValuesWithStyle([
+                                    $item['count'] > 1 ? $item['count'] : '',
+                                    (!empty($item['is_matched']) ? '★ ' : '') . $item['product_name'],
+                                    $fmtN($item['quantity']),
+                                    $fmtN($item['unit_cost']),
+                                    $fmtN($item['quantity'] * $item['count'] * $item['unit_cost']),
+                                ], $rowStyle));
+                            }
+                        }
 
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير فواتير الموردين'], $titleStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([]));
-
-            foreach ($data as $entry) {
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$entry['supplier_name'] . ' — ' . $entry['purchase_count'] . ' فاتورة — ' . $fmtN($entry['total_amount'])], $supplierStyle));
-                
-                foreach ($entry['purchases'] as $inv) {
-                    $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['INV#' . $inv['id'], substr($inv['date'], 0, 10), $fmtN($inv['total'])], $invHeaderStyle));
-                    $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['العدد', 'المنتج', 'الحجم', 'السعر', 'الإجمالي'], $tblHeaderStyle));
-
-                    foreach ($inv['items'] as $item) {
-                        $item = (array) $item;
-                        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([
-                            $item['count'] > 1 ? $item['count'] : '',
-                            (!empty($item['is_matched']) ? '★ ' : '') . $item['product_name'],
-                            $fmtN($item['quantity']),
-                            $fmtN($item['unit_cost']),
-                            $fmtN($item['quantity'] * $item['count'] * $item['unit_cost']),
-                        ], $rowStyle));
+                        $writer->addRow(Row::fromValuesWithStyle(['الإجمالي', '', '', '', $fmtN($entry['total_amount'])], $subtotalStyle));
+                        $writer->addRow(Row::fromValues([]));
                     }
+
+                    $grandAmount = array_sum(array_column($data, 'total_amount'));
+                    $writer->addRow(Row::fromValuesWithStyle(['الإجمالي الكلي', '', '', '', $fmtN($grandAmount)], $grandTotalStyle));
                 }
-
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي', '', '', '', $fmtN($entry['total_amount'])], $subtotalStyle));
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([]));
-            }
-
-            $grandAmount = array_sum(array_column($data, 'total_amount'));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الإجمالي الكلي', '', '', '', $fmtN($grandAmount)], $grandTotalStyle));
-
-            $writer->close();
-            exit;
+            );
         }
 
         $spreadsheet = new Spreadsheet();
@@ -1238,15 +1166,11 @@ class ReportExcelExportService
 
         foreach (range('A', 'E') as $col) $sheet->getColumnDimension($col)->setAutoSize(true);
 
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="فواتير_الموردين_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx"');
-        header('Cache-Control: max-age=0');
-        (new Xlsx($spreadsheet))->save('php://output');
-        exit;
+        return $this->streamSpreadsheet($spreadsheet, 'فواتير_الموردين_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx');
     }
 
 
-    public function exportReturnsExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportReturnsExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
@@ -1279,74 +1203,68 @@ class ReportExcelExportService
             $cppLines[] = ["#TABLE_ROW", $m['month'], $m['count'], $fmtN($m['total']) . " د.ل"];
         }
 
-        if ($this->tryCppExport('تقرير المرتجعات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المرتجعات', 'summary', $cppLines, $filename)) {
-            return;
+        if ($cppResponse = $this->tryCppExport('تقرير المرتجعات العامة', $dateFrom ?? 'البداية', $dateTo ?? now()->format('Y-m-d'), !empty($productNames) ? implode(', ', $productNames) : 'الكل', 'المرتجعات', 'summary', $cppLines, $filename)) {
+            return $cppResponse;
         }
 
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0');
+        return $this->streamOpenSpout(
+            $filename,
+            function ($options) {
+                $options->setColumnWidth(30, 1);
+                $options->setColumnWidth(25, 2);
+                $options->setColumnWidth(30, 3);
+            },
+            function ($writer) use ($dateFrom, $dateTo, $productNames, $data, $fmtN) {
+                $titleStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
-        $options = $writer->getOptions();
-        $options->setColumnWidth(30, 1);
-        $options->setColumnWidth(25, 2);
-        $options->setColumnWidth(30, 3);
+                $infoStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withBackgroundColor('E3F2FD');
 
-        $writer->openToFile('php://output');
-        $writer->getCurrentSheet()->setSheetView((new \OpenSpout\Writer\XLSX\Entity\SheetView())->withRightToLeft(true));
+                $tblHeaderStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
+                    ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
+                    ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
 
-        $titleStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $rowStyle = (new Style())
+                    ->withFontName('Tajawal')->withFontSize(12);
 
-        $infoStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withBackgroundColor('E3F2FD');
+                $writer->addRow(Row::fromValuesWithStyle(['تقرير المرتجعات'], $titleStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $tblHeaderStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(13)->withFontBold(true)
-            ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
-            ->withCellAlignment(\OpenSpout\Common\Entity\Style\CellAlignment::CENTER);
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات العملاء (إجمالي)', $fmtN($data['customerReturnsTotal']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات العملاء (عدد)', $data['customerReturnsCount']], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات الموردين (إجمالي)', $fmtN($data['supplierReturnsTotal']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات الموردين (عدد)', $data['supplierReturnsCount']], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($data['totalSales']) . ' د.ل'], $infoStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['نسبة المرتجعات', $data['returnRate'] !== null ? $data['returnRate'] . '%' : '—'], $infoStyle));
+                $writer->addRow(new Row([]));
 
-        $rowStyle = (new \OpenSpout\Common\Entity\Style\Style())
-            ->withFontName('Tajawal')->withFontSize(12);
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات العملاء'], $tblHeaderStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['الشهر', 'عدد الفواتير', 'الإجمالي (د.ل)'], $tblHeaderStyle));
+                foreach ($data['customerMonthly'] as $m) {
+                    $writer->addRow(Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $rowStyle));
+                }
 
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تقرير المرتجعات'], $titleStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['من تاريخ', $dateFrom ?? 'البداية'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إلى تاريخ', $dateTo ?? now()->format('Y-m-d')], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['المنتجات المشمولة في الحساب', !empty($productNames) ? implode(', ', $productNames) : 'الكل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات العملاء (إجمالي)', $fmtN($data['customerReturnsTotal']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات العملاء (عدد)', $data['customerReturnsCount']], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات الموردين (إجمالي)', $fmtN($data['supplierReturnsTotal']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات الموردين (عدد)', $data['supplierReturnsCount']], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['إجمالي المبيعات', $fmtN($data['totalSales']) . ' د.ل'], $infoStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['نسبة المرتجعات', $data['returnRate'] !== null ? $data['returnRate'] . '%' : '—'], $infoStyle));
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات العملاء'], $tblHeaderStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الشهر', 'عدد الفواتير', 'الإجمالي (د.ل)'], $tblHeaderStyle));
-        foreach ($data['customerMonthly'] as $m) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $rowStyle));
-        }
-
-        $writer->addRow(new \OpenSpout\Common\Entity\Row([]));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['مرتجعات الموردين'], $tblHeaderStyle));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle(['الشهر', 'عدد الفواتير', 'الإجمالي (د.ل)'], $tblHeaderStyle));
-        foreach ($data['supplierMonthly'] as $m) {
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $rowStyle));
-        }
-
-        $writer->close();
-        exit;
+                $writer->addRow(new Row([]));
+                $writer->addRow(Row::fromValuesWithStyle(['مرتجعات الموردين'], $tblHeaderStyle));
+                $writer->addRow(Row::fromValuesWithStyle(['الشهر', 'عدد الفواتير', 'الإجمالي (د.ل)'], $tblHeaderStyle));
+                foreach ($data['supplierMonthly'] as $m) {
+                    $writer->addRow(Row::fromValuesWithStyle([$m['month'], $m['count'], $fmtN($m['total']) . ' د.ل'], $rowStyle));
+                }
+            }
+        );
     }
 
 
-    public function exportReturnsDetailsExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, string $type, ?string $searchName = null): void
+    public function exportReturnsDetailsExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?int $userId, ?int $customerId, ?int $supplierId, ?int $categoryId, string $type, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -1443,15 +1361,11 @@ class ReportExcelExportService
 
         foreach (range('A', 'E') as $col) $sheet->getColumnDimension($col)->setAutoSize(true);
 
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="تفاصيل_المرتجعات_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx"');
-        header('Cache-Control: max-age=0');
-        (new Xlsx($spreadsheet))->save('php://output');
-        exit;
+        return $this->streamSpreadsheet($spreadsheet, 'تفاصيل_المرتجعات_' . ($dateFrom ?? 'all') . '_' . ($dateTo ?? now()->format('Y-m-d')) . '.xlsx');
     }
 
 
-    public function exportProfitAnalysisExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?array $filterProductIds = null, ?string $searchName = null): void
+    public function exportProfitAnalysisExcel(ReportRepositoryInterface $repo, ?string $dateFrom, ?string $dateTo, ?array $filterProductIds = null, ?string $searchName = null): Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -1542,12 +1456,7 @@ class ReportExcelExportService
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="profit-analysis-' . now()->format('Y-m-d') . '.xlsx"');
-        header('Cache-Control: max-age=0');
-        $writer->save('php://output');
-        exit;
+        return $this->streamSpreadsheet($spreadsheet, 'profit-analysis-' . now()->format('Y-m-d') . '.xlsx');
     }
 
 }

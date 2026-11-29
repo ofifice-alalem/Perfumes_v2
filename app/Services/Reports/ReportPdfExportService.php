@@ -522,11 +522,6 @@ class ReportPdfExportService
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.sales-customer-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g', 'paymentMethodsBreakdown'))->setPaper('a4');
         foreach ($options as $k => $v) $pdf->setOption($k, $v);
-        $pdf->render();
-        $labels['totalPages'] = $pdf->getDomPDF()->getCanvas()->get_page_count();
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.sales-customer-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g', 'paymentMethodsBreakdown'))->setPaper('a4');
-        foreach ($options as $k => $v) $pdf->setOption($k, $v);
 
         return $pdf->stream('sales-customer-invoices-' . now()->format('Y-m-d') . '.pdf');
     }
@@ -667,11 +662,6 @@ class ReportPdfExportService
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.purchases-supplier-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g'))->setPaper('a4');
         foreach ($options as $k => $v) $pdf->setOption($k, $v);
-        $pdf->render();
-        $labels['totalPages'] = $pdf->getDomPDF()->getCanvas()->get_page_count();
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.purchases-supplier-invoices-pdf', compact('entries', 'labels', 'fmtN', 'g'))->setPaper('a4');
-        foreach ($options as $k => $v) $pdf->setOption($k, $v);
 
         return $pdf->stream('purchases-supplier-invoices-' . now()->format('Y-m-d') . '.pdf');
     }
@@ -794,11 +784,6 @@ class ReportPdfExportService
         ];
 
         $options = ['isRemoteEnabled' => false, 'isHtml5ParserEnabled' => true, 'isFontSubsettingEnabled' => true, 'compress' => 1, 'dpi' => 96];
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.returns-details-pdf', compact('entries', 'labels', 'fmtN'))->setPaper('a4');
-        foreach ($options as $k => $v) $pdf->setOption($k, $v);
-        $pdf->render();
-        $labels['totalPages'] = $pdf->getDomPDF()->getCanvas()->get_page_count();
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.returns-details-pdf', compact('entries', 'labels', 'fmtN'))->setPaper('a4');
         foreach ($options as $k => $v) $pdf->setOption($k, $v);

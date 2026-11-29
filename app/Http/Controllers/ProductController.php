@@ -119,7 +119,7 @@ class ProductController extends Controller
             $productIds = $filtered->pluck('id')->all();
         }
 
-        $this->products->exportCatalogExcel($productIds);
+        return $this->products->exportCatalogExcel($productIds);
     }
 
     public function importExcel(\Illuminate\Http\Request $request)
