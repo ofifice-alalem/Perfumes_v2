@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Download, AlertTriangle, FileSpreadsheet, X, Layers } from 'lucide-react';
+import { Download, AlertTriangle, FileSpreadsheet, X, Layers, Loader2 } from 'lucide-react';
+import { downloadExport } from '@/lib/exportDownload';
 
 interface PdfExportButtonProps {
     href: string;
@@ -13,17 +14,19 @@ interface PdfExportButtonProps {
 export function PdfExportButton({ href, excelHref, className, title = "تصدير PDF", totalCount, itemName = "فاتورة" }: PdfExportButtonProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [selectedBatch, setSelectedBatch] = useState<number>(1);
+    const [downloading, setDownloading] = useState(false);
 
     const batchSize = 500;
     const totalBatches = totalCount && totalCount > 0 ? Math.ceil(totalCount / batchSize) : 1;
 
-    const triggerDownload = (url: string) => {
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', '');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+    const triggerDownload = async (url: string, format: 'pdf' | 'excel') => {
+        if (downloading) return;
+        setDownloading(true);
+        try {
+            await downloadExport(url, { format });
+        } finally {
+            setDownloading(false);
+        }
     };
 
     const handleConfirm = () => {
@@ -34,7 +37,7 @@ export function PdfExportButton({ href, excelHref, className, title = "تصدي�
             const separator = href.includes('?') ? '&' : '?';
             finalUrl = `${href}${separator}offset=${offset}&limit=${batchSize}`;
         }
-        triggerDownload(finalUrl);
+        void triggerDownload(finalUrl, 'pdf');
     };
 
     return (
@@ -42,11 +45,12 @@ export function PdfExportButton({ href, excelHref, className, title = "تصدي�
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className={className || "h-12 px-5 rounded-[16px] bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500 hover:text-white border-2 border-rose-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"}
+                disabled={downloading}
+                className={className || "h-12 px-5 rounded-[16px] bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500 hover:text-white border-2 border-rose-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 disabled:pointer-events-none"}
                 title={title}
             >
-                <Download className="w-5 h-5" />
-                <span className="hidden sm:inline">{title}</span>
+                {downloading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                <span className="hidden sm:inline">{downloading ? 'جاري التصدير...' : title}</span>
             </button>
 
             {isOpen && (
@@ -133,7 +137,7 @@ export function PdfExportButton({ href, excelHref, className, title = "تصدي�
                                     type="button"
                                     onClick={() => {
                                         setIsOpen(false);
-                                        triggerDownload(excelHref);
+                                        void triggerDownload(excelHref, 'excel');
                                     }}
                                     className="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 cursor-pointer"
                                 >

@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { ExportButton } from '@/components/ui/ExportButton';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AppShell } from '@/components/layout/AppShell';
@@ -412,19 +413,20 @@ export default function Returns({ users, customers, suppliers, categories, produ
                 {/* Export & Details Bar */}
                 <div className="spatial-card p-4 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-3 flex-wrap">
-                        <a
-                            href={buildExportUrl('excel')}className="h-12 px-6 rounded-[16px] bg-emerald-500/10 border-2 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-black text-sm flex items-center gap-2.5 active:scale-95"
-                        >
-                            <FileSpreadsheet className="w-5 h-5" /> تصدير Excel
-                        </a>
-                        <a
+                        <ExportButton
+                            href={buildExportUrl('excel')}
+                            format="excel"
+                            label="تصدير Excel"
+                            hideLabelOnMobile={false}
+                            className="h-12 px-6 rounded-[16px] bg-emerald-500/10 border-2 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-black text-sm flex items-center gap-2.5 active:scale-95 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                        />
+                        <ExportButton
                             href={buildExportUrl('pdf')}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="h-12 px-6 rounded-[16px] bg-red-500/10 border-2 border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white transition-all font-black text-sm flex items-center gap-2.5 active:scale-95"
-                        >
-                            <FileText className="w-5 h-5" /> تصدير PDF
-                        </a>
+                            format="pdf"
+                            label="تصدير PDF"
+                            hideLabelOnMobile={false}
+                            className="h-12 px-6 rounded-[16px] bg-red-500/10 border-2 border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white transition-all font-black text-sm flex items-center gap-2.5 active:scale-95 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                        />
                     </div>
 
                     <a

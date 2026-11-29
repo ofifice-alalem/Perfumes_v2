@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
+import { ExportButton } from '@/components/ui/ExportButton';
 import { createPortal } from 'react-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect, ModernMultiSelect } from '@/components/ui/SpatialComponents';
@@ -552,23 +553,8 @@ export default function ProfitAnalysis({
                                     icon={<TrendingUp className="w-7 h-7 text-primary" />}
                                     action={
                                         <div className="flex items-center gap-3">
-                                            <a
-                                                href={buildDailyExportUrl('excel')}className="h-12 px-5 rounded-[16px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white border-2 border-emerald-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                                                title="تصدير إكسيل"
-                                            >
-                                                <FileSpreadsheet className="w-5 h-5" />
-                                                <span className="hidden sm:inline">تصدير إكسيل</span>
-                                            </a>
-                                            <a
-                                                href={buildDailyExportUrl('pdf')}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="h-12 px-5 rounded-[16px] bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500 hover:text-white border-2 border-rose-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                                                title="تصدير PDF"
-                                            >
-                                                <Download className="w-5 h-5" />
-                                                <span className="hidden sm:inline">تصدير PDF</span>
-                                            </a>
+                                            <ExportButton href={buildDailyExportUrl('excel')} format="excel" />
+                                            <ExportButton href={buildDailyExportUrl('pdf')} format="pdf" />
                                         </div>
                                     }
                                 >
@@ -698,23 +684,8 @@ export default function ProfitAnalysis({
                                     icon={<FileText className="w-7 h-7 text-primary" />}
                                     action={
                                         <div className="flex items-center gap-3">
-                                            <a
-                                                href={buildStockExportUrl('excel')}className="h-12 px-5 rounded-[16px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white border-2 border-emerald-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                                                title="تصدير إكسيل"
-                                            >
-                                                <FileSpreadsheet className="w-5 h-5" />
-                                                <span className="hidden sm:inline">تصدير إكسيل</span>
-                                            </a>
-                                            <a
-                                                href={buildStockExportUrl('pdf')}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="h-12 px-5 rounded-[16px] bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500 hover:text-white border-2 border-rose-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                                                title="تصدير PDF"
-                                            >
-                                                <Download className="w-5 h-5" />
-                                                <span className="hidden sm:inline">تصدير PDF</span>
-                                            </a>
+                                            <ExportButton href={buildStockExportUrl('excel')} format="excel" />
+                                            <ExportButton href={buildStockExportUrl('pdf')} format="pdf" />
                                         </div>
                                     }
                                 >

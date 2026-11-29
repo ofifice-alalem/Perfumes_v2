@@ -21,6 +21,7 @@ import {
 import { Product, ProductsIndexProps, fmt, unitLabels, generateQrCode } from './types';
 import { QrModal } from './components/QrModal';
 import { ExcelCatalogModal } from './components/ExcelCatalogModal';
+import { downloadExport } from '@/lib/exportDownload';
 import { ProductFilterDrawer } from './components/ProductFilterDrawer';
 import { ProductFormDrawer } from './components/ProductFormDrawer';
 
@@ -160,10 +161,18 @@ export default function ProductsIndex({ products, catalogNames = [], categories,
         }
     };
 
+    const [exportingExcel, setExportingExcel] = useState(false);
+
     // Excel Export: Respects active filters
-    const handleExportExcel = () => {
-        const query = typeof window !== 'undefined' ? window.location.search : '';
-        window.location.href = `/products/export/excel${query}`;
+    const handleExportExcel = async () => {
+        if (exportingExcel) return;
+        setExportingExcel(true);
+        try {
+            const query = typeof window !== 'undefined' ? window.location.search : '';
+            await downloadExport(`/products/export/excel${query}`, { format: 'excel' });
+        } finally {
+            setExportingExcel(false);
+        }
     };
 
     const deleteProduct = (id: number) => {
@@ -215,12 +224,16 @@ export default function ProductsIndex({ products, catalogNames = [], categories,
                         <button
                             type="button"
                             onClick={handleExportExcel}
-                            disabled={products.total === 0}
+                            disabled={products.total === 0 || exportingExcel}
                             className="flex items-center justify-center gap-2.5 px-5 h-14 rounded-[20px] bg-emerald-500/15 border-2 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white active:scale-95 transition-all font-black text-base shrink-0 shadow-sm touch-manipulation select-none disabled:opacity-40 disabled:cursor-not-allowed group cursor-pointer"
                             title="تصدير شيت إكسل للمنتجات المفلترة حالياً"
                         >
-                            <Download className="w-5 h-5 text-emerald-600 dark:text-emerald-400 group-hover:text-white transition-colors" />
-                            <span>تصدير Excel</span>
+                            {exportingExcel ? (
+                                <RefreshCw className="w-5 h-5 animate-spin text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                                <Download className="w-5 h-5 text-emerald-600 dark:text-emerald-400 group-hover:text-white transition-colors" />
+                            )}
+                            <span>{exportingExcel ? 'جاري التصدير...' : 'تصدير Excel'}</span>
                         </button>
 
                         {/* زر طباعة جماعية يجلب بيانات كل المنتجات المفلترة للطباعة فقط */}

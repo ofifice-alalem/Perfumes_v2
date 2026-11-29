@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { ExportButton } from '@/components/ui/ExportButton';
 import { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
@@ -219,13 +220,20 @@ export default function InventoryCount({ categories, filters, data }: Props) {
                         {activeTab === 'paper' && (
                             <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                                 <div className="flex items-center gap-2">
-                                    <a href={buildExportUrl('excel')}className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-bold text-sm">
-                                        <FileSpreadsheet className="w-4 h-4" /> تصدير Excel
-                                    </a>
-                                    <a href={buildExportUrl('pdf')} target="_blank"
-                                        className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-sm">
-                                        <FileText className="w-4 h-4" /> تصدير PDF
-                                    </a>
+                                    <ExportButton
+                                        href={buildExportUrl('excel')}
+                                        format="excel"
+                                        label="تصدير Excel"
+                                        hideLabelOnMobile={false}
+                                        className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-bold text-sm cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                                    />
+                                    <ExportButton
+                                        href={buildExportUrl('pdf')}
+                                        format="pdf"
+                                        label="تصدير PDF"
+                                        hideLabelOnMobile={false}
+                                        className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-sm cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                                    />
                                 </div>
                                 
                                 <SpatialCard title={`المنتجات (${data.length})`} icon={<BarChart2 className="w-4 h-4" />}>

@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { PdfExportButton } from '@/components/ui/PdfExportButton';
+import { ExportButton } from '@/components/ui/ExportButton';
 import {
     Users,
     SlidersHorizontal,
@@ -423,13 +424,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
                     icon={<Users className="w-7 h-7 text-primary" />}
                     action={
                         <div className="flex items-center gap-3">
-                            <a
-                                href={buildExportUrl('excel')}className="h-12 px-5 rounded-[16px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white border-2 border-emerald-500/30 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
-                                title="تصدير إكسيل"
-                            >
-                                <FileSpreadsheet className="w-5 h-5" />
-                                <span className="hidden sm:inline">تصدير إكسيل</span>
-                            </a>
+                            <ExportButton href={buildExportUrl('excel')} format="excel" />
                             <PdfExportButton href={buildExportUrl('pdf')} excelHref={buildExportUrl('excel')} />
                         </div>
                     }

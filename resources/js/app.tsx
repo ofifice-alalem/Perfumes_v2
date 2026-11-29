@@ -1,5 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
+import { ExportToastContainer } from '@/components/ui/ExportToastContainer';
 import '../css/app.css';
 
 // اعتراض الأخطاء الشبكية، وتضارب الأصول (Asset Version Mismatch)،
@@ -40,7 +41,12 @@ createInertiaApp({
     return pages[`./pages/${name}.tsx`];
   },
   setup({ el, App, props }) {
-    createRoot(el).render(<App {...props} />);
+    createRoot(el).render(
+      <>
+        <App {...props} />
+        <ExportToastContainer />
+      </>
+    );
   },
   progress: {
     delay: 250,
