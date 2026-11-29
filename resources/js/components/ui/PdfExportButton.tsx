@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, AlertTriangle, FileSpreadsheet, X, Layers, Loader2 } from 'lucide-react';
 import { downloadExport } from '@/lib/exportDownload';
 
@@ -53,9 +54,15 @@ export function PdfExportButton({ href, excelHref, className, title = "تصدي�
                 <span className="hidden sm:inline">{downloading ? 'جاري التصدير...' : title}</span>
             </button>
 
-            {isOpen && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-in fade-in duration-200 dir-rtl">
-                    <div className="bg-white dark:bg-slate-900 border-2 border-rose-500/30 rounded-[28px] p-6 max-w-lg w-full shadow-2xl flex flex-col gap-5">
+            {isOpen && typeof document !== 'undefined' && createPortal(
+                <div
+                    onClick={() => setIsOpen(false)}
+                    className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-in fade-in duration-200 dir-rtl"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white dark:bg-slate-900 border-2 border-rose-500/30 rounded-[28px] p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col gap-5"
+                    >
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
                                 <div className="w-12 h-12 rounded-2xl bg-rose-500/15 flex items-center justify-center shrink-0 border border-rose-500/30">
@@ -147,7 +154,8 @@ export function PdfExportButton({ href, excelHref, className, title = "تصدي�
                             )}
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </>
     );

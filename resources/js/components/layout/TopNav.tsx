@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Moon, Sun, Plus, LogOut, X, Check, Wallet } from 'lucide-react';
 import { Link, usePage } from '@inertiajs/react';
 import { ZoomControl } from '@/components/ui/ZoomControl';
@@ -83,39 +84,40 @@ export function TopNav({ isDark, onToggleTheme, pageTitle }: TopNavProps) {
         </button>
 
         {/* Payment Selection Modal */}
-        {showPaymentModal && (
+        {showPaymentModal && typeof document !== 'undefined' && createPortal(
           <div 
             onClick={() => setShowPaymentModal(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fadeIn cursor-pointer"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn cursor-pointer dir-rtl"
           >
             <div 
               onClick={e => e.stopPropagation()}
-              className="bg-white/95 dark:bg-[#181824]/95 backdrop-blur-2xl rounded-[32px] border-2 border-black/10 dark:border-white/10 p-6 sm:p-8 w-full max-w-xl shadow-2xl flex flex-col gap-6 cursor-default"
+              className="bg-white dark:bg-[#181824] rounded-[32px] border border-slate-200 dark:border-white/10 p-6 sm:p-8 w-full max-w-xl shadow-2xl flex flex-col gap-6 cursor-default"
             >
               
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-5">
+              <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-5">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-14 h-14 rounded-[22px] bg-primary/15 border border-primary/20 flex items-center justify-center text-primary shrink-0 shadow-inner">
+                  <div className="w-14 h-14 rounded-[22px] bg-primary/10 dark:bg-primary/15 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                     <Wallet className="w-7 h-7" />
                   </div>
                   <div className="flex flex-col">
-                    <h3 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">طريقة الدفع الافتراضية</h3>
-                    <p className="text-xs sm:text-sm font-bold text-slate-400 dark:text-white/40">اختر طريقة الدفع التي ترغب بتطبيقها تلقائياً</p>
+                    <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">طريقة الدفع الافتراضية</h3>
+                    <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-white/50">اختر طريقة الدفع التي ترغب بتطبيقها تلقائياً</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setShowPaymentModal(false)}
-                  className="w-12 h-12 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 flex items-center justify-center text-slate-500 dark:text-white/60 transition-all cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center justify-center text-slate-600 dark:text-white/70 transition-all cursor-pointer active:scale-95"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Options Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {globalPaymentMethods.map((m: any) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {globalPaymentMethods.map((m: any, idx: number) => {
                   const isSelected = defaultPaymentId === String(m.id);
+                  const isOddLast = globalPaymentMethods.length % 2 === 1 && idx === globalPaymentMethods.length - 1;
                   return (
                     <button
                       key={m.id}
@@ -123,26 +125,29 @@ export function TopNav({ isDark, onToggleTheme, pageTitle }: TopNavProps) {
                         setDefaultPaymentId(String(m.id));
                         setShowPaymentModal(false);
                       }}
-                      className={`flex items-center justify-between h-20 sm:h-24 px-6 rounded-[24px] border-2 font-black text-lg sm:text-xl transition-all cursor-pointer active:scale-95 shadow-md ${
+                      className={`flex items-center justify-between h-20 px-6 rounded-[22px] border-2 font-black text-lg transition-all cursor-pointer active:scale-95 ${
+                        isOddLast ? 'sm:col-span-2' : ''
+                      } ${
                         isSelected
-                          ? 'border-primary bg-primary text-white shadow-xl shadow-primary/30 ring-4 ring-primary/20'
-                          : 'border-black/10 dark:border-white/10 bg-black/3 dark:bg-white/5 text-slate-800 dark:text-white hover:border-primary/50 hover:bg-primary/5'
+                          ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25 ring-4 ring-primary/15'
+                          : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white hover:border-primary/50 hover:bg-primary/5 shadow-sm'
                       }`}
                     >
                       <span className="truncate">{m.name}</span>
                       {isSelected ? (
-                        <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                          <Check className="w-6 h-6 text-white stroke-[3]" />
+                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                          <Check className="w-5 h-5 text-white stroke-[3]" />
                         </div>
                       ) : (
-                        <div className="w-9 h-9 rounded-full border-2 border-black/10 dark:border-white/20 shrink-0" />
+                        <div className="w-8 h-8 rounded-full border-2 border-slate-300 dark:border-white/20 bg-white dark:bg-transparent shrink-0" />
                       )}
                     </button>
                   );
                 })}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Quick Actions */}
