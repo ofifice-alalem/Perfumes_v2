@@ -7,6 +7,8 @@ export interface ExportToastItem {
     status: ExportStatus;
     title: string;
     detail?: string;
+    blobUrl?: string;
+    filename?: string;
 }
 
 type Listener = (items: ExportToastItem[]) => void;
@@ -29,8 +31,39 @@ export function subscribeExportToasts(listener: Listener): () => void {
 }
 
 export function dismissExportToast(id: string) {
+    const target = items.find((item) => item.id === id);
+    if (target?.blobUrl) {
+        URL.revokeObjectURL(target.blobUrl);
+    }
     items = items.filter((item) => item.id !== id);
     notify();
+}
+
+export function openExportToastFile(toast: ExportToastItem) {
+    if (!toast.blobUrl) return;
+
+    if (toast.format === 'pdf') {
+        const win = window.open(toast.blobUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+            const link = document.createElement('a');
+            link.href = toast.blobUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        return;
+    }
+
+    const link = document.createElement('a');
+    link.href = toast.blobUrl;
+    link.setAttribute('download', toast.filename || 'export.xlsx');
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 }
 
 function upsertToast(item: ExportToastItem) {
@@ -120,7 +153,11 @@ export async function downloadExport(
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+
+        const keepBlobForOpen = format === 'pdf';
+        if (!keepBlobForOpen) {
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        }
 
         upsertToast({
             id,
@@ -128,11 +165,13 @@ export async function downloadExport(
             status: 'success',
             title: `تم تصدير ملف ${formatLabel} بنجاح`,
             detail: filename,
+            blobUrl: keepBlobForOpen ? blobUrl : undefined,
+            filename,
         });
 
         setTimeout(() => {
             dismissExportToast(id);
-        }, 5000);
+        }, 12000);
 
         return true;
     } catch (err) {
