@@ -324,6 +324,7 @@ class ReportRepository implements ReportRepositoryInterface
                 'products.min_stock',
                 'products.selling_type',
                 'categories.name as category_name',
+                'categories.is_operational',
                 'categories.unit',
                 'price_tiers.name as tier_name',
             )
@@ -560,6 +561,7 @@ class ReportRepository implements ReportRepositoryInterface
                 'id'                 => $p->id,
                 'name'               => $p->name,
                 'category'           => $p->category_name,
+                'is_operational'     => (bool) $p->is_operational,
                 'unit'               => $p->unit,
                 'selling_type'       => $p->selling_type,
                 'tier'               => $p->tier_name,
@@ -2522,6 +2524,7 @@ class ReportRepository implements ReportRepositoryInterface
                 'products.name',
                 'products.stock',
                 'categories.name as category_name',
+                'categories.is_operational',
                 'categories.unit',
             )
             ->orderBy('products.name')

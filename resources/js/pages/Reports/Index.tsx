@@ -16,6 +16,7 @@ const reports = [
     { href: '/reports/purchases',        icon: <ShoppingCart className="w-8 h-8" />,  label: 'تقارير المشتريات',              desc: 'تحليل المشتريات والمدفوعات والمستندات للموردين' },
     { href: '/reports/returns',          icon: <RotateCcw className="w-8 h-8" />,     label: 'تقارير المرتجعات',               desc: 'مرتجعات العملاء والموردين مقارنةً بالمبيعات' },
     { href: '/reports/inventory-count',  icon: <ClipboardList className="w-8 h-8" />, label: 'نموذج الجرد',                   desc: 'تصدير وإقفال الجرد الفعلي للمخزون' },
+    { href: '/reports/operational-stock',icon: <Package className="w-8 h-8" />,       label: 'المواد التشغيلية',              desc: 'جرد المواد التشغيلية واحتساب الكميات المستهلكة' },
     { href: '/inventory-logs',           icon: <ClipboardList className="w-8 h-8" />, label: 'أرشيف الجرد',                   desc: 'عرض تاريخ عمليات الجرد السابقة وطباعتها' },
 ];
 

@@ -132,6 +132,10 @@ Route::middleware('auth')->group(function () {
         Route::get('reports/inventory-count/excel', [ReportController::class, 'inventoryCountExcel'])->name('reports.inventory-count.excel');
         Route::get('reports/inventory-count/pdf', [ReportController::class, 'inventoryCountPdf'])->name('reports.inventory-count.pdf');
         Route::post('reports/inventory-count/apply', [ReportController::class, 'applyInventoryCount'])->name('reports.inventory-count.apply');
+
+        Route::get('reports/operational-stock', [ReportController::class, 'operationalStock'])->name('reports.operational-stock');
+        Route::post('reports/operational-stock/apply', [ReportController::class, 'applyOperationalStock'])->name('reports.operational-stock.apply');
+        Route::get('reports/operational-consumption', [ReportController::class, 'operationalConsumption'])->name('reports.operational-consumption');
         
         Route::get('inventory-logs', [\App\Http\Controllers\InventoryLogController::class, 'index'])->name('inventory-logs.index');
         Route::get('inventory-logs/{id}', [\App\Http\Controllers\InventoryLogController::class, 'show'])->name('inventory-logs.show');

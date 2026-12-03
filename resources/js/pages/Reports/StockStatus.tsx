@@ -28,6 +28,7 @@ interface ProductStock {
     id: number;
     name: string;
     category: string;
+    is_operational?: boolean;
     unit: string;
     selling_type: string;
     tier: string | null;
@@ -319,14 +320,14 @@ export default function StockStatus({ categories, products, filters, data }: Pro
     const criticalCount = data.filter(p => p.status === 'critical').length;
     
     const storeCapital = data.reduce((sum, p) => {
-        if (p.category === 'منتجات تشغيلية') return sum;
+        if (p.is_operational) return sum;
         const qty = Math.max(0, Number(p.stock) || 0);
         const cost = p.avg_purchase_cost ?? p.last_purchase_cost ?? 0;
         return sum + (qty * Number(cost));
     }, 0);
 
     const operationalCapital = data.reduce((sum, p) => {
-        if (p.category !== 'منتجات تشغيلية') return sum;
+        if (!p.is_operational) return sum;
         const qty = Math.max(0, Number(p.stock) || 0);
         const cost = p.avg_purchase_cost ?? p.last_purchase_cost ?? 0;
         return sum + (qty * Number(cost));
