@@ -136,6 +136,8 @@ Route::middleware('auth')->group(function () {
         Route::get('consumption-logs', [\App\Http\Controllers\ConsumptionLogController::class, 'index'])->name('consumption-logs.index');
         Route::get('consumption-logs/create', [\App\Http\Controllers\ConsumptionLogController::class, 'create'])->name('consumption-logs.create');
         Route::post('consumption-logs', [\App\Http\Controllers\ConsumptionLogController::class, 'store'])->name('consumption-logs.store');
+        Route::get('consumption-logs/{id}', [\App\Http\Controllers\ConsumptionLogController::class, 'show'])->name('consumption-logs.show');
+        Route::delete('consumption-logs/{id}', [\App\Http\Controllers\ConsumptionLogController::class, 'destroy'])->name('consumption-logs.destroy');
         
         Route::get('inventory-logs', [\App\Http\Controllers\InventoryLogController::class, 'index'])->name('inventory-logs.index');
         Route::get('inventory-logs/{id}', [\App\Http\Controllers\InventoryLogController::class, 'show'])->name('inventory-logs.show');

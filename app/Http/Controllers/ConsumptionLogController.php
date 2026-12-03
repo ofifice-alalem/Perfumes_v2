@@ -59,6 +59,7 @@ class ConsumptionLogController extends Controller
                 ->when($dateTo, fn($q) => $q->where('waste_logs.created_at', '<=', $dateTo . ' 23:59:59'))
                 ->select(
                     'waste_items.id',
+                    'waste_items.waste_log_id',
                     'waste_items.product_id',
                     'waste_items.quantity',
                     'products.name as product_name',
@@ -70,6 +71,7 @@ class ConsumptionLogController extends Controller
                 ->orderByDesc('waste_logs.created_at')
                 ->get();
 
+            $groupedLogs = [];
             foreach ($rows as $row) {
                 $qty = (float) $row->quantity;
                 $unitCost = $costMap[$row->product_id] ?? 0.0;
@@ -77,25 +79,35 @@ class ConsumptionLogController extends Controller
                 $totalConsumedQty += $qty;
                 $totalConsumedValue += $value;
 
-                $logs[] = [
-                    'id'           => $row->id,
-                    'product_name' => $row->product_name,
-                    'unit'         => $row->unit,
-                    'quantity'     => $qty,
-                    'unit_cost'    => $unitCost,
-                    'total_cost'   => $value,
-                    'notes'        => $row->notes,
-                    'user_name'    => $row->user_name ?? '—',
-                    'created_at'   => $row->created_at,
-                ];
+                $logId = $row->waste_log_id;
+                if (!isset($groupedLogs[$logId])) {
+                    $groupedLogs[$logId] = [
+                        'id'          => $logId,
+                        'items_count' => 0,
+                        'total_qty'   => 0.0,
+                        'total_cost'  => 0.0,
+                        'notes'       => $row->notes,
+                        'user_name'   => $row->user_name ?? '—',
+                        'created_at'  => $row->created_at,
+                    ];
+                }
+                $groupedLogs[$logId]['items_count'] += 1;
+                $groupedLogs[$logId]['total_qty']   += $qty;
+                $groupedLogs[$logId]['total_cost']  += $value;
             }
+            $logs = array_values($groupedLogs);
         }
 
         $totalOperationalValue = $remainingOperationalValue + $totalConsumedValue;
 
+        $operationalProducts = !empty($operationalCategoryIds)
+            ? Product::whereIn('category_id', $operationalCategoryIds)->orderBy('name')->get(['id', 'name'])
+            : collect();
+
         return Inertia::render('ConsumptionLogs/Index', [
-            'filters' => compact('searchName', 'dateFrom', 'dateTo'),
-            'summary' => [
+            'filters'  => compact('searchName', 'dateFrom', 'dateTo'),
+            'products' => $operationalProducts,
+            'summary'  => [
                 'totalOperationalValue'     => round($totalOperationalValue, 2),
                 'totalConsumedValue'        => round($totalConsumedValue, 2),
                 'remainingOperationalValue' => round($remainingOperationalValue, 2),
@@ -141,16 +153,37 @@ class ConsumptionLogController extends Controller
                     'quantity'     => $item['quantity'],
                     'reason'       => 'consumed',
                     'notes'        => $item['notes'] ?? null,
+                    'created_at'   => now(),
                 ]);
-
-                $product = Product::lockForUpdate()->find($item['product_id']);
-                if ($product) {
-                    $newStock = max(0, (float) $product->stock - (float) $item['quantity']);
-                    $product->update(['stock' => $newStock]);
-                }
             }
         });
 
         return redirect()->route('consumption-logs.index')->with('success', 'تم تسجيل الاستهلاك التشغيلي بنجاح.');
+    }
+
+    public function show(int $id): Response
+    {
+        $log = WasteLog::with(['user:id,name', 'items' => fn($q) => $q->where('reason', 'consumed')->with('product.category:id,name,unit')])
+            ->findOrFail($id);
+
+        return Inertia::render('ConsumptionLogs/Show', [
+            'log' => $log,
+        ]);
+    }
+
+    public function destroy(int $id): RedirectResponse
+    {
+        $log = WasteLog::with(['items' => fn($q) => $q->where('reason', 'consumed')])->findOrFail($id);
+
+        DB::transaction(function () use ($log) {
+            // Delete each item individually via Eloquent so WasteItemObserver::deleted fires
+            // and restores stock for each product automatically
+            foreach ($log->items as $item) {
+                $item->delete();
+            }
+            $log->delete();
+        });
+
+        return redirect()->route('consumption-logs.index')->with('success', "تم حذف سجل الاستهلاك #{$id} واستعادة المخزون بنجاح.");
     }
 }
