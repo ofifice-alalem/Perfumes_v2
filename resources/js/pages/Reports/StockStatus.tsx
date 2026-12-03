@@ -16,7 +16,9 @@ import {
     XCircle,
     X,
     RotateCcw,
-    Download
+    Download,
+    Wallet,
+    Package
 } from 'lucide-react';
 
 interface Category { id: number; name: string; }
@@ -317,6 +319,14 @@ export default function StockStatus({ categories, products, filters, data }: Pro
     const criticalCount = data.filter(p => p.status === 'critical').length;
     
     const storeCapital = data.reduce((sum, p) => {
+        if (p.category === 'منتجات تشغيلية') return sum;
+        const qty = Math.max(0, Number(p.stock) || 0);
+        const cost = p.avg_purchase_cost ?? p.last_purchase_cost ?? 0;
+        return sum + (qty * Number(cost));
+    }, 0);
+
+    const operationalCapital = data.reduce((sum, p) => {
+        if (p.category !== 'منتجات تشغيلية') return sum;
         const qty = Math.max(0, Number(p.stock) || 0);
         const cost = p.avg_purchase_cost ?? p.last_purchase_cost ?? 0;
         return sum + (qty * Number(cost));
@@ -399,31 +409,138 @@ export default function StockStatus({ categories, products, filters, data }: Pro
                 <div className="flex flex-col gap-6">
 
                     {/* Summary Metric Cards */}
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-                        <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-slate-200 dark:border-slate-700">
-                            <span className="text-sm font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">إجمالي المنتجات</span>
-                            <span className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white">{data.length}</span>
-                        </SpatialCard>
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-                        <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-emerald-500/30 bg-emerald-500/5">
-                            <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">حالة جيد</span>
-                            <span className="text-3xl sm:text-5xl font-black text-emerald-600 dark:text-emerald-400">{okCount}</span>
-                        </SpatialCard>
+                        {/* 1. Unified Financial Stock Overview Card (7 cols) */}
+                        <div className="lg:col-span-7 flex flex-col">
+                            <SpatialCard
+                                headerDot={false}
+                                className="p-6 sm:p-8 flex flex-col justify-between gap-6 border-2 border-slate-200/80 dark:border-slate-700/80 h-full"
+                                title="الملخص المالي للمخزون"
+                                icon={<Wallet className="w-7 h-7 text-primary" />}
+                            >
+                                <div className="flex flex-col gap-6">
+                                    {/* Store Capital Hero Section */}
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-[24px] bg-primary/10 dark:bg-primary/15 border-2 border-primary/25 shadow-sm">
+                                        <div className="flex flex-col gap-1">
+                                            <span className="text-sm sm:text-base font-black text-primary uppercase tracking-wider">
+                                                رأس مال المتجر (القابل للبيع)
+                                            </span>
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
+                                                    {fmt(storeCapital)}
+                                                </span>
+                                                <span className="text-xl font-black text-primary">د.ل</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 border-t sm:border-t-0 sm:border-r-2 border-primary/20 pt-3 sm:pt-0 sm:pr-6">
+                                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي المنتجات</span>
+                                            <span className="text-2xl font-black text-slate-900 dark:text-white">{data.length} منتج</span>
+                                        </div>
+                                    </div>
 
-                        <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-amber-500/30 bg-amber-500/5">
-                            <span className="text-sm font-black text-amber-500 uppercase tracking-wider">تحذير (قريب)</span>
-                            <span className="text-3xl sm:text-5xl font-black text-amber-500">{warningCount}</span>
-                        </SpatialCard>
+                                    {/* Operational vs Total Capital Grid */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        {/* Operational Products Pill */}
+                                        <div className="p-5 rounded-[22px] bg-amber-500/10 dark:bg-amber-500/15 border-2 border-amber-500/30 flex flex-col justify-between gap-3 shadow-sm">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-sm font-black text-amber-700 dark:text-amber-400">إجمالي المنتجات التشغيلية</span>
+                                                <div className="w-9 h-9 rounded-[14px] bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+                                                    <Package className="w-5 h-5" />
+                                                </div>
+                                            </div>
+                                            <div className="flex items-baseline justify-between">
+                                                <span className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
+                                                    {fmt(operationalCapital)} <span className="text-sm font-bold">د.ل</span>
+                                                </span>
+                                                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-black">
+                                                    {(storeCapital + operationalCapital) > 0 ? ((operationalCapital / (storeCapital + operationalCapital)) * 100).toFixed(1) : 0}%
+                                                </span>
+                                            </div>
+                                        </div>
 
-                        <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-rose-500/30 bg-rose-500/5">
-                            <span className="text-sm font-black text-rose-500 uppercase tracking-wider">حرج (منتهي)</span>
-                            <span className="text-3xl sm:text-5xl font-black text-rose-500">{criticalCount}</span>
-                        </SpatialCard>
+                                        {/* Total Inventory Value Pill */}
+                                        <div className="p-5 rounded-[22px] bg-slate-100/80 dark:bg-slate-800/60 border-2 border-slate-200/80 dark:border-slate-700/80 flex flex-col justify-between gap-3 shadow-sm">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-sm font-black text-slate-700 dark:text-slate-300">القيمة الكلية للمخزون</span>
+                                                <div className="w-9 h-9 rounded-[14px] bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold">
+                                                    <BarChart2 className="w-5 h-5" />
+                                                </div>
+                                            </div>
+                                            <div className="flex items-baseline justify-between">
+                                                <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                                                    {fmt(storeCapital + operationalCapital)} <span className="text-sm font-bold">د.ل</span>
+                                                </span>
+                                                <span className="px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-black">
+                                                    100%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </SpatialCard>
+                        </div>
 
-                        <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 col-span-2 md:col-span-1 border-2 border-primary/40 bg-primary/5">
-                            <span className="text-sm font-black text-primary uppercase tracking-wider">رأس مال المتجر</span>
-                            <span className="text-3xl sm:text-4xl font-black text-primary">{fmt(storeCapital)} <span className="text-base">د.ل</span></span>
-                        </SpatialCard>
+                        {/* 2. Stock Status Breakdown Card (5 cols) */}
+                        <div className="lg:col-span-5 flex flex-col">
+                            <SpatialCard
+                                headerDot={false}
+                                className="p-6 sm:p-8 flex flex-col justify-between gap-4 border-2 border-slate-200/80 dark:border-slate-700/80 h-full"
+                                title="حالة توفر الأصناف"
+                                icon={<BarChart2 className="w-7 h-7 text-primary" />}
+                            >
+                                <div className="flex flex-col gap-3.5 justify-center flex-1">
+                                    {/* OK Status */}
+                                    <div className="p-4 rounded-[20px] bg-emerald-500/10 dark:bg-emerald-500/15 border-2 border-emerald-500/30 flex items-center justify-between shadow-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-[14px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                                <CheckCircle className="w-5 h-5" />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-black text-emerald-700 dark:text-emerald-400">حالة جيد</span>
+                                                <span className="text-xs font-bold text-emerald-600/80 dark:text-emerald-400/80">
+                                                    {data.length > 0 ? ((okCount / data.length) * 100).toFixed(1) : 0}% من الأصناف
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{okCount}</span>
+                                    </div>
+
+                                    {/* Warning Status */}
+                                    <div className="p-4 rounded-[20px] bg-amber-500/10 dark:bg-amber-500/15 border-2 border-amber-500/30 flex items-center justify-between shadow-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-[14px] bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                                <AlertTriangle className="w-5 h-5" />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-black text-amber-700 dark:text-amber-400">تحذير (قريب)</span>
+                                                <span className="text-xs font-bold text-amber-600/80 dark:text-amber-400/80">
+                                                    {data.length > 0 ? ((warningCount / data.length) * 100).toFixed(1) : 0}% من الأصناف
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <span className="text-3xl font-black text-amber-500">{warningCount}</span>
+                                    </div>
+
+                                    {/* Critical Status */}
+                                    <div className="p-4 rounded-[20px] bg-rose-500/10 dark:bg-rose-500/15 border-2 border-rose-500/30 flex items-center justify-between shadow-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-[14px] bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                                <XCircle className="w-5 h-5" />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-black text-rose-700 dark:text-rose-400">حرج (منتهي)</span>
+                                                <span className="text-xs font-bold text-rose-600/80 dark:text-rose-400/80">
+                                                    {data.length > 0 ? ((criticalCount / data.length) * 100).toFixed(1) : 0}% من الأصناف
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <span className="text-3xl font-black text-rose-500">{criticalCount}</span>
+                                    </div>
+                                </div>
+                            </SpatialCard>
+                        </div>
+
                     </div>
 
                     {/* Table Card */}
