@@ -59,6 +59,7 @@ const navSections: NavSection[] = [
     roles: ['super-admin', 'admin', 'saler'],
     items: [
       { icon: <AlertTriangle className="w-5 h-5" />, label: 'التالف والخسائر', href: '/waste-logs' },
+      { icon: <Package className="w-5 h-5" />, label: 'سجل الاستهلاك', href: '/consumption-logs' },
     ],
   },
   {
