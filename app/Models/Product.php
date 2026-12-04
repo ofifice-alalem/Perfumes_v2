@@ -49,6 +49,26 @@ class Product extends Model
         return $this->hasMany(PurchaseItem::class);
     }
 
+    public function wasteItems(): HasMany
+    {
+        return $this->hasMany(WasteItem::class);
+    }
+
+    public function invoiceReturnItems(): HasMany
+    {
+        return $this->hasMany(InvoiceReturnItem::class);
+    }
+
+    public function purchaseReturnItems(): HasMany
+    {
+        return $this->hasMany(PurchaseReturnItem::class);
+    }
+
+    public function inventoryLogItems(): HasMany
+    {
+        return $this->hasMany(InventoryLogItem::class);
+    }
+
     public function isLowStock(): bool
     {
         return $this->stock <= $this->min_stock;

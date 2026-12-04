@@ -109,8 +109,8 @@ Route::middleware('auth')->group(function () {
         Route::post('products/generate-all-qrcodes', [ProductController::class, 'generateAllQrcodes'])->name('products.generate-all-qrcodes');
         Route::get('products/print-list', [ProductController::class, 'printList'])->name('products.print-list');
         Route::get('products/search-suggestions', [ProductController::class, 'searchSuggestions'])->name('products.search-suggestions');
-        Route::resource('products', ProductController::class)->except(['create', 'edit', 'show']);
-        Route::patch('products/{id}/qrcode', [ProductController::class, 'updateQrcode'])->name('products.qrcode');
+        Route::resource('products', ProductController::class)->except(['create', 'edit', 'show'])->whereNumber('product');
+        Route::patch('products/{id}/qrcode', [ProductController::class, 'updateQrcode'])->whereNumber('id')->name('products.qrcode');
         Route::resource('payment-methods', PaymentMethodController::class)->except(['create', 'edit', 'show']);
         Route::resource('users', UserController::class)->except(['create', 'edit', 'show']);
 

@@ -17,6 +17,13 @@ class ProductRequest extends FormRequest
                 'name' => trim(preg_replace('/\s+/u', ' ', $this->name)),
             ]);
         }
+
+        if ($this->has('qrcode')) {
+            $trimmedQr = trim((string) $this->input('qrcode'));
+            $this->merge([
+                'qrcode' => $trimmedQr === '' ? null : $trimmedQr,
+            ]);
+        }
     }
 
     public function rules(): array
@@ -58,13 +65,13 @@ class ProductRequest extends FormRequest
 
             if (isset($data['price_per_unit_vip'], $data['price_per_unit_regular'])) {
                 if ($data['price_per_unit_vip'] > $data['price_per_unit_regular']) {
-                    $v->errors()->add('price_per_unit_vip', 'سعر VIP يجب أن يكون أقل من أو يساوي السعر العادي');
+                    $v->errors()->add('price_per_unit_vip', 'أقل سعر (VIP) يجب أن يكون أقل من أو يساوي السعر العادي');
                 }
             }
 
             if (isset($data['full_bottle_vip'], $data['full_bottle_regular'])) {
                 if ($data['full_bottle_vip'] > $data['full_bottle_regular']) {
-                    $v->errors()->add('full_bottle_vip', 'سعر VIP للعبوة يجب أن يكون أقل من أو يساوي السعر العادي');
+                    $v->errors()->add('full_bottle_vip', 'أقل سعر للعبوة (VIP) يجب أن يكون أقل من أو يساوي السعر العادي');
                 }
             }
         });

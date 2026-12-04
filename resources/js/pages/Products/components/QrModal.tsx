@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Barcode from 'react-barcode';
 import {
-    Printer, RefreshCw, X, RotateCcw, AlertTriangle, Check, SlidersHorizontal, Eye, ChevronRight, ChevronLeft, QrCode
+    Printer, RefreshCw, X, RotateCcw, AlertTriangle, Check, SlidersHorizontal, Eye, ChevronRight, ChevronLeft, QrCode, Dices
 } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Product } from '../types';
 // ─── Modal عرض وطباعة ملصق المنتج (Thermal Label Printer Engine) ───
 interface QrModalProps {
@@ -379,6 +381,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
             Math.round(Math.min((innerH - (showName ? 5.5 : 2)) * 0.65, innerW * 0.28) * 10) / 10
         ));
         const qrBoxSizeMm = qrSizeCustom !== null ? qrSizeCustom : autoQrSizeForPrint;
+        const availableBarH = Math.max(7, innerH - (showName ? 5.5 : 0) - (showPrice ? 4 : 0) - 2);
 
         const labelsHtml = items.map(p => {
             const pPrice = getProductPrice(p);
@@ -404,7 +407,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
 
             const isLongTitle = p.name && p.name.length > 18;
             const titleAllocatedH = showName ? (isLongTitle ? 6.5 : 4) : 0;
-            const availableBarH = Math.max(7, innerH - titleAllocatedH - (showPrice ? 4 : 0) - 2);
+            const itemBarH = Math.max(7, innerH - titleAllocatedH - (showPrice ? 4 : 0) - 2);
 
             const singleHtml = (tab === 'classic' ? `
                 <div class="label-page">
@@ -430,7 +433,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                     <div class="label-content bar-layout">
                         ${showName ? `<div class="p-name">${p.name}</div>` : ''}
 
-                        <div class="graphic-wrap bar-wrap">
+                        <div class="graphic-wrap bar-wrap" style="max-height: ${itemBarH}mm !important;">
                             ${graphicSvgHtml}
                         </div>
 
@@ -716,38 +719,49 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
         }, 200);
     }
 
+    useEffect(() => {
+        const handleEsc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [onClose]);
+
     return createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-            {/* الخلفية المعتمة ببلور ناعم وتعتيم كامل */}
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200 dir-rtl">
+            {/* الخلفية المعتمة */}
             <div
-                className="fixed inset-0 bg-black/80 backdrop-blur-md cursor-pointer transition-opacity"
+                className="fixed inset-0 bg-foreground/45 dark:bg-background/80 backdrop-blur-sm cursor-pointer transition-opacity"
                 onClick={onClose}
             />
 
-            {/* نافذة الموديل بنمط Spatial UI العصري */}
-            <div className="relative z-10 w-full max-w-4xl bg-white dark:bg-slate-900 rounded-[32px] shadow-[0_25px_70px_rgba(0,0,0,0.6)] border-2 border-slate-200/80 dark:border-white/10 flex flex-col max-h-[92vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* نافذة المودال وفق نظام التصميم */}
+            <div
+                data-drawer-panel
+                className="relative z-10 w-full max-w-4xl spatial-drawer rounded-card shadow-2xl border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex flex-col max-h-[92vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
+            >
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-black/5 dark:border-white/8 bg-slate-50/80 dark:bg-slate-800/40 backdrop-blur-sm shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-borderSubtle bg-transparent modern:bg-surface-subtle shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-[16px] bg-primary/15 text-primary flex items-center justify-center border border-primary/20 shadow-sm">
+                        <div className="w-10 h-10 rounded-control bg-primary/15 text-primary flex items-center justify-center border border-primary/25 shrink-0">
                             <QrCode className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className="font-black text-slate-900 dark:text-white text-base">
+                            <h3 className="font-black text-foreground text-base">
                                 {isBulk ? 'طباعة جماعية لملصقات الباركود والـ QR' : 'طباعة ملصق الباركود والـ QR'}
                             </h3>
                             <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-[320px]">
+                                <span className="text-xs font-bold text-muted-foreground truncate max-w-[200px] sm:max-w-[320px]">
                                     {isBulk ? `طباعة دفعة واحدة لـ ${items.length} منتج في نتائج البحث` : activeProduct.name}
                                 </span>
                                 {isBulk ? (
-                                    <span className="font-mono text-[11px] font-black px-2 py-0.5 rounded-md bg-primary/15 text-primary border border-primary/20">
+                                    <span className="font-number text-[11px] font-black px-2 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25">
                                         {items.length} عنصر
                                     </span>
                                 ) : (
                                     activeProduct.qrcode && (
-                                        <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                        <span className="font-number text-[11px] font-bold px-2 py-0.5 rounded-badge bg-surface-subtle border border-borderSubtle text-foreground">
                                             {activeProduct.qrcode}
                                         </span>
                                     )
@@ -756,50 +770,50 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800/80 hover:bg-red-500 hover:text-white text-slate-400 hover:text-white transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-95"
+                        className="w-9 h-9 rounded-control bg-surface-subtle hover:bg-destructive/15 hover:text-destructive border border-borderSubtle text-muted-foreground transition-colors flex items-center justify-center cursor-pointer"
                         title="إغلاق"
+                        aria-label="إغلاق"
                     >
                         <X className="w-4 h-4" />
                     </button>
                 </div>
 
-                {/* Body Content: شبكة مقسمة لعمودين (معاينة حية على جانب، والإعدادات على الجانب الآخر) */}
+                {/* Body Content */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
 
-                        {/* العمود 1 (اليمين في RTL): المعاينة الحية للملصق وخيارات الإظهار */}
+                        {/* العمود 1: المعاينة الحية للملصق وخيارات الإظهار */}
                         <div className="md:col-span-5 flex flex-col gap-4">
-                            {/* صندوق المعاينة الفضائي */}
-                            <div className="flex flex-col items-center justify-center p-4 rounded-[24px] bg-slate-100/80 dark:bg-slate-800/40 border-2 border-dashed border-slate-300/80 dark:border-slate-700/80">
-                                <div className="text-[11px] font-black text-slate-600 dark:text-slate-300 mb-2 flex items-center justify-between w-full">
+                            <div className="flex flex-col items-center justify-center p-4 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border-2 border-dashed border-borderSubtle">
+                                <div className="text-[11px] font-black text-foreground mb-2 flex items-center justify-between w-full">
                                     <span className="flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                        <span className="w-2 h-2 rounded-badge bg-success animate-pulse" />
                                         {isBulk ? `معاينة نموذجية (${previewIndex + 1} من ${items.length})` : 'معاينة الملصق المباشرة'}
                                     </span>
                                     <div className="flex items-center gap-1">
-                                        <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-mono font-bold border border-primary/20">
+                                        <span className="px-2 py-0.5 rounded-badge bg-primary/15 text-primary text-[10px] font-number font-bold border border-primary/25">
                                             {widthMm} × {heightMm} مم
                                         </span>
                                         {rotation !== 0 && (
-                                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-black border border-amber-500/30">
+                                            <span className="px-1.5 py-0.5 rounded-badge bg-warning/15 text-warning text-[10px] font-black border border-warning/25">
                                                 {rotation}°
                                             </span>
                                         )}
                                     </div>
                                 </div>
 
-                                {/* شريط التنقل بين المنتجات لمعاينة أي منتج في حالة الطباعة الجماعية */}
                                 {isBulk && items.length > 1 && (
-                                    <div className="flex items-center justify-between w-full px-1 mb-2.5 bg-white/70 dark:bg-slate-900/60 p-1.5 rounded-[12px] border border-slate-200 dark:border-slate-700">
-                                        <span className="text-[11px] font-black text-slate-700 dark:text-slate-200 truncate max-w-[150px]" title={activeProduct.name}>
+                                    <div className="flex items-center justify-between w-full mb-2.5 bg-card p-1.5 rounded-control border border-borderSubtle gap-2">
+                                        <span className="text-[11px] font-black text-foreground truncate max-w-[140px]" title={activeProduct.name}>
                                             {activeProduct.name}
                                         </span>
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center gap-1 shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => setPreviewIndex(prev => (prev > 0 ? prev - 1 : items.length - 1))}
-                                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 hover:bg-primary hover:text-white text-[10px] font-black cursor-pointer border border-slate-200 dark:border-slate-600 transition-all active:scale-95"
+                                                className="px-2 py-1 rounded-badge bg-surface-subtle hover:bg-primary hover:text-primary-foreground text-[10px] font-black cursor-pointer border border-borderSubtle transition-colors"
                                                 title="معاينة المنتج السابق"
                                             >
                                                 السابق
@@ -807,15 +821,16 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => setPreviewIndex(Math.floor(Math.random() * items.length))}
-                                                className="px-2 py-0.5 rounded-md bg-primary/10 text-primary hover:bg-primary hover:text-white text-[10px] font-black cursor-pointer border border-primary/20 transition-all active:scale-95"
+                                                className="px-2 py-1 rounded-badge bg-primary/15 text-primary hover:bg-primary hover:text-primary-foreground text-[10px] font-black cursor-pointer border border-primary/25 transition-colors inline-flex items-center gap-1"
                                                 title="اختيار منتج عشوائي للمعاينة"
                                             >
-                                                عشوائي 🎲
+                                                <Dices className="w-3 h-3" />
+                                                <span>عشوائي</span>
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setPreviewIndex(prev => (prev < items.length - 1 ? prev + 1 : 0))}
-                                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 hover:bg-primary hover:text-white text-[10px] font-black cursor-pointer border border-slate-200 dark:border-slate-600 transition-all active:scale-95"
+                                                className="px-2 py-1 rounded-badge bg-surface-subtle hover:bg-primary hover:text-primary-foreground text-[10px] font-black cursor-pointer border border-borderSubtle transition-colors"
                                                 title="معاينة المنتج التالي"
                                             >
                                                 التالي
@@ -938,19 +953,19 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     </div>
                                 </div>
 
-                                <p className="text-[10px] font-bold text-slate-400 text-center mt-2">
+                                <p className="text-[10px] font-bold text-muted-foreground text-center mt-2">
                                     المعاينة مطابقة تماماً للملصق الحراري الفعلي 100%
                                 </p>
                             </div>
 
                             {/* خيارات المحتوى الظاهر على الملصق */}
-                            <div className="p-3 rounded-[20px] bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 flex flex-col gap-2">
-                                <span className="text-xs font-black text-slate-700 dark:text-slate-300">عناصر الملصق:</span>
+                            <div className="p-3 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2">
+                                <span className="text-xs font-black text-foreground">عناصر الملصق:</span>
                                 <div className="grid grid-cols-3 gap-2">
-                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-[12px] text-xs font-black cursor-pointer border transition-all ${
+                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-control text-xs font-black cursor-pointer border transition-colors ${
                                         showName
-                                            ? 'bg-white dark:bg-slate-700/80 text-primary dark:text-white border-primary/30 shadow-xs'
-                                            : 'bg-transparent text-slate-400 border-transparent hover:border-slate-300'
+                                            ? 'bg-card text-primary border-primary/40 shadow-xs'
+                                            : 'bg-transparent text-muted-foreground border-transparent hover:border-borderSubtle'
                                     }`}>
                                         <input
                                             type="checkbox"
@@ -964,10 +979,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                         <span>اسم العطر</span>
                                     </label>
 
-                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-[12px] text-xs font-black cursor-pointer border transition-all ${
+                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-control text-xs font-black cursor-pointer border transition-colors ${
                                         showPrice
-                                            ? 'bg-white dark:bg-slate-700/80 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 shadow-xs'
-                                            : 'bg-transparent text-slate-400 border-transparent hover:border-slate-300'
+                                            ? 'bg-card text-success border-success/40 shadow-xs'
+                                            : 'bg-transparent text-muted-foreground border-transparent hover:border-borderSubtle'
                                     }`}>
                                         <input
                                             type="checkbox"
@@ -981,10 +996,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                         <span>السعر</span>
                                     </label>
 
-                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-[12px] text-xs font-black cursor-pointer border transition-all ${
+                                    <label className={`flex items-center justify-center gap-1.5 py-2 px-1 rounded-control text-xs font-black cursor-pointer border transition-colors ${
                                         showCodeText
-                                            ? 'bg-white dark:bg-slate-700/80 text-primary dark:text-white border-primary/30 shadow-xs'
-                                            : 'bg-transparent text-slate-400 border-transparent hover:border-slate-300'
+                                            ? 'bg-card text-primary border-primary/40 shadow-xs'
+                                            : 'bg-transparent text-muted-foreground border-transparent hover:border-borderSubtle'
                                     }`}>
                                         <input
                                             type="checkbox"
@@ -1000,15 +1015,15 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                 </div>
                             </div>
 
-                            {/* حجم خط عنوان المنتج (مفيد جداً للعناوين الطويلة) */}
+                            {/* حجم خط عنوان المنتج */}
                             {showName && (
-                                <div className="p-3 rounded-[20px] bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 flex flex-col gap-2">
+                                <div className="p-3 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <span className="text-xs font-black text-slate-700 dark:text-slate-300 block">
+                                            <span className="text-xs font-black text-foreground block">
                                                 حجم خط عنوان المنتج:
                                             </span>
-                                            <span className="text-[10px] font-bold text-slate-400">
+                                            <span className="text-[10px] font-bold text-muted-foreground">
                                                 {titleFontSizeCustom === null ? 'محسوب تلقائياً حسب حجم الملصق' : 'حجم خط مخصص للعناوين الطويلة'}
                                             </span>
                                         </div>
@@ -1020,12 +1035,12 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                     setTitleFontSizeCustom(next);
                                                     localStorage.setItem('label_printer_title_font_size', String(next));
                                                 }}
-                                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-600"
+                                                className="w-7 h-7 rounded-badge bg-card text-foreground flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer border border-borderSubtle"
                                                 title="تصغير الخط للعناوين الطويلة"
                                             >
                                                 -
                                             </button>
-                                            <span className="font-mono font-black text-xs px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg min-w-[54px] text-center shadow-xs">
+                                            <span className="font-number font-black text-xs px-2.5 py-1 bg-card text-foreground border border-borderSubtle rounded-badge min-w-[54px] text-center shadow-xs">
                                                 {activeTitleFontSizePt} pt
                                             </span>
                                             <button
@@ -1035,7 +1050,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                     setTitleFontSizeCustom(next);
                                                     localStorage.setItem('label_printer_title_font_size', String(next));
                                                 }}
-                                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-600"
+                                                className="w-7 h-7 rounded-badge bg-card text-foreground flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer border border-borderSubtle"
                                                 title="تكبير الخط"
                                             >
                                                 +
@@ -1056,8 +1071,8 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     </div>
 
                                     {/* أزرار سريعة للأحجام الشائعة */}
-                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/50">
-                                        <span className="text-[10px] font-bold text-slate-400 shrink-0">أحجام سريعة:</span>
+                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-borderSubtle">
+                                        <span className="text-[10px] font-bold text-muted-foreground shrink-0">أحجام سريعة:</span>
                                         <div className="flex items-center gap-1 flex-wrap">
                                             {[
                                                 { label: 'صغير جداً (5.5)', val: 5.5 },
@@ -1072,10 +1087,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                         setTitleFontSizeCustom(opt.val);
                                                         localStorage.setItem('label_printer_title_font_size', String(opt.val));
                                                     }}
-                                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                                    className={`px-2 py-0.5 rounded-badge text-[10px] font-bold border transition-colors cursor-pointer ${
                                                         activeTitleFontSizePt === opt.val
-                                                            ? 'bg-primary text-white border-primary shadow-xs'
-                                                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-primary/50'
+                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                                            : 'bg-card text-muted-foreground border-borderSubtle hover:border-primary/40 hover:text-foreground'
                                                     }`}
                                                 >
                                                     {opt.label}
@@ -1088,13 +1103,13 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
 
                             {/* حجم رمز الـ QR (عند اختيار QR فقط) */}
                             {tab === 'classic' && (
-                                <div className="p-3 rounded-[20px] bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 flex flex-col gap-2">
+                                <div className="p-3 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <span className="text-xs font-black text-slate-700 dark:text-slate-300 block">
+                                            <span className="text-xs font-black text-foreground block">
                                                 حجم رمز الـ QR:
                                             </span>
-                                            <span className="text-[10px] font-bold text-slate-400">
+                                            <span className="text-[10px] font-bold text-muted-foreground">
                                                 {qrSizeCustom === null ? 'محسوب تلقائياً حسب الورقة' : 'مقاس يدوي مخصص'}
                                             </span>
                                         </div>
@@ -1106,12 +1121,12 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                     setQrSizeCustom(next);
                                                     localStorage.setItem('label_printer_qr_size', String(next));
                                                 }}
-                                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-600"
+                                                className="w-7 h-7 rounded-badge bg-card text-foreground flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer border border-borderSubtle"
                                                 title="تصغير"
                                             >
                                                 -
                                             </button>
-                                            <span className="font-mono font-black text-xs px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg min-w-[54px] text-center shadow-xs">
+                                            <span className="font-number font-black text-xs px-2.5 py-1 bg-card text-foreground border border-borderSubtle rounded-badge min-w-[54px] text-center shadow-xs">
                                                 {activeQrSizeMm} مم
                                             </span>
                                             <button
@@ -1121,7 +1136,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                     setQrSizeCustom(next);
                                                     localStorage.setItem('label_printer_qr_size', String(next));
                                                 }}
-                                                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-600"
+                                                className="w-7 h-7 rounded-badge bg-card text-foreground flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer border border-borderSubtle"
                                                 title="تكبير"
                                             >
                                                 +
@@ -1142,8 +1157,8 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     </div>
 
                                     {/* أزرار سريعة لأحجام الـ QR */}
-                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/50">
-                                        <span className="text-[10px] font-bold text-slate-400 shrink-0">أحجام شائعة:</span>
+                                    <div className="flex items-center gap-1.5 pt-1.5 border-t border-borderSubtle">
+                                        <span className="text-[10px] font-bold text-muted-foreground shrink-0">أحجام شائعة:</span>
                                         <div className="flex items-center gap-1 flex-wrap">
                                             {[
                                                 { label: 'صغير (10 مم)', val: 10 },
@@ -1158,10 +1173,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                         setQrSizeCustom(opt.val);
                                                         localStorage.setItem('label_printer_qr_size', String(opt.val));
                                                     }}
-                                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                                    className={`px-2 py-0.5 rounded-badge text-[10px] font-bold border transition-colors cursor-pointer ${
                                                         activeQrSizeMm === opt.val
-                                                            ? 'bg-primary text-white border-primary shadow-xs'
-                                                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-primary/50'
+                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                                            : 'bg-card text-muted-foreground border-borderSubtle hover:border-primary/40 hover:text-foreground'
                                                     }`}
                                                 >
                                                     {opt.label}
@@ -1173,9 +1188,9 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                             )}
 
                             {/* إزاحة وتوسيط الطباعة (X و Y) */}
-                            <div className="p-3 rounded-[20px] bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 flex flex-col gap-2">
+                            <div className="p-3 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-black text-slate-700 dark:text-slate-300">إزاحة الطباعة (للتوسيط الدقيق بالمليمتر):</span>
+                                    <span className="text-xs font-black text-foreground">إزاحة الطباعة (للتوسيط الدقيق بالمليمتر):</span>
                                     {(offsetX !== 0 || offsetY !== 0) && (
                                         <button
                                             type="button"
@@ -1185,53 +1200,53 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                 localStorage.setItem('label_printer_offset_x', '0');
                                                 localStorage.setItem('label_printer_offset_y', '0');
                                             }}
-                                            className="text-[10px] font-black text-red-500 hover:underline cursor-pointer"
+                                            className="text-[10px] font-black text-destructive hover:underline cursor-pointer"
                                         >
                                             تصفير
                                         </button>
                                     )}
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <div className="flex items-center justify-between p-1.5 rounded-[10px] bg-white dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600">
-                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300">عمودي (Y):</span>
+                                    <div className="flex items-center justify-between p-1.5 rounded-control bg-card border border-borderSubtle">
+                                        <span className="text-[11px] font-bold text-muted-foreground">عمودي (Y):</span>
                                         <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
                                                 onClick={() => updateOffsetY(-0.5)}
-                                                className="w-6 h-6 rounded bg-slate-100 dark:bg-slate-600 flex items-center justify-center font-black text-xs hover:bg-slate-200 active:scale-95 cursor-pointer"
+                                                className="w-6 h-6 rounded-badge bg-surface-subtle border border-borderSubtle flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer"
                                             >
                                                 -
                                             </button>
-                                            <span className="font-mono font-bold text-[11px] min-w-[36px] text-center">
+                                            <span className="font-number font-bold text-[11px] min-w-[36px] text-center text-foreground">
                                                 {offsetY > 0 ? `+${offsetY}` : offsetY}
                                             </span>
                                             <button
                                                 type="button"
                                                 onClick={() => updateOffsetY(0.5)}
-                                                className="w-6 h-6 rounded bg-slate-100 dark:bg-slate-600 flex items-center justify-center font-black text-xs hover:bg-slate-200 active:scale-95 cursor-pointer"
+                                                className="w-6 h-6 rounded-badge bg-surface-subtle border border-borderSubtle flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer"
                                             >
                                                 +
                                             </button>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center justify-between p-1.5 rounded-[10px] bg-white dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600">
-                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300">أفقي (X):</span>
+                                    <div className="flex items-center justify-between p-1.5 rounded-control bg-card border border-borderSubtle">
+                                        <span className="text-[11px] font-bold text-muted-foreground">أفقي (X):</span>
                                         <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
                                                 onClick={() => updateOffsetX(-1)}
-                                                className="w-6 h-6 rounded bg-slate-100 dark:bg-slate-600 flex items-center justify-center font-black text-xs hover:bg-slate-200 active:scale-95 cursor-pointer"
+                                                className="w-6 h-6 rounded-badge bg-surface-subtle border border-borderSubtle flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer"
                                             >
                                                 -
                                             </button>
-                                            <span className="font-mono font-bold text-[11px] min-w-[36px] text-center">
+                                            <span className="font-number font-bold text-[11px] min-w-[36px] text-center text-foreground">
                                                 {offsetX > 0 ? `+${offsetX}` : offsetX}
                                             </span>
                                             <button
                                                 type="button"
                                                 onClick={() => updateOffsetX(1)}
-                                                className="w-6 h-6 rounded bg-slate-100 dark:bg-slate-600 flex items-center justify-center font-black text-xs hover:bg-slate-200 active:scale-95 cursor-pointer"
+                                                className="w-6 h-6 rounded-badge bg-surface-subtle border border-borderSubtle flex items-center justify-center font-black text-xs hover:bg-primary/10 active:scale-95 cursor-pointer"
                                             >
                                                 +
                                             </button>
@@ -1245,17 +1260,17 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                         <div className="md:col-span-7 flex flex-col gap-4">
 
                             {/* 0. اختيار طابعة الباركود والملصقات */}
-                            <div className="p-3.5 rounded-[18px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 shadow-xs">
+                            <div className="p-3.5 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle">
                                 <div className="flex items-center justify-between mb-2">
-                                    <label className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                                        <Printer className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    <label className="text-xs font-black text-foreground flex items-center gap-1.5">
+                                        <Printer className="w-4 h-4 text-success" />
                                         <span>طابعة الملصقات والباركود:</span>
                                     </label>
                                     <button
                                         type="button"
                                         onClick={() => loadPrinters(false, true)}
                                         disabled={loadingPrinters}
-                                        className="text-[11px] font-bold text-slate-500 hover:text-primary dark:text-slate-400 dark:hover:text-primary flex items-center gap-1 cursor-pointer transition-colors px-2 py-0.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                                        className="text-[11px] font-bold text-muted-foreground hover:text-primary flex items-center gap-1 cursor-pointer transition-colors px-2 py-1 rounded-badge hover:bg-primary/10"
                                         title="إعادة فحص طابعات الويندوز"
                                     >
                                         <RefreshCw className={`w-3 h-3 ${loadingPrinters ? 'animate-spin text-primary' : ''}`} />
@@ -1265,7 +1280,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                 <select
                                     value={selectedPrinter}
                                     onChange={e => handleSelectPrinter(e.target.value)}
-                                    className="w-full h-10 px-3 rounded-[12px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-black text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-primary shadow-xs cursor-pointer"
+                                    className="spatial-input w-full h-10 px-3 rounded-control font-black text-xs text-foreground cursor-pointer"
                                 >
                                     {printersList.length > 0 ? (
                                         printersList.map(p => (
@@ -1280,29 +1295,29 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     )}
                                 </select>
                                 <div className="mt-2 flex items-center justify-between text-[10px]">
-                                    <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                    <span className="flex items-center gap-1.5 text-success font-bold">
+                                        <span className="w-2 h-2 rounded-badge bg-success animate-pulse" />
                                         طباعة مباشرة صامتة (TSPL Direct)
                                     </span>
-                                    <span className="text-slate-400 font-mono">
+                                    <span className="text-muted-foreground font-number">
                                         {printersList.length > 0 ? `${printersList.length} طابعات متوفرة` : 'طابعة افتراضية'}
                                     </span>
                                 </div>
                             </div>
 
-                            {/* 1. نوع الرمز: 3 خيارات */}
+                            {/* 1. نوع الرمز */}
                             <div>
-                                <label className="text-xs font-black text-slate-700 dark:text-slate-300 block mb-1.5">
+                                <label className="text-xs font-black text-foreground block mb-1.5">
                                     نوع الرمز (Code Type):
                                 </label>
-                                <div className="flex items-center gap-1.5 p-1 rounded-[16px] bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shrink-0">
+                                <div className="flex items-center gap-1.5 p-1 rounded-control legacy:bg-black/[0.04] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle shrink-0">
                                     <button
                                         type="button"
                                         onClick={() => { setTab('ean13'); localStorage.setItem('label_printer_tab', 'ean13'); }}
-                                        className={`flex-1 py-2 px-1 rounded-[12px] text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
+                                        className={`flex-1 py-2 px-1 rounded-control text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
                                             tab === 'ean13'
-                                                ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-sm'
-                                                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground'
                                         }`}
                                     >
                                         <span>||| EAN-13 تجاري</span>
@@ -1310,10 +1325,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     <button
                                         type="button"
                                         onClick={() => { setTab('serial'); localStorage.setItem('label_printer_tab', 'serial'); }}
-                                        className={`flex-1 py-2 px-1 rounded-[12px] text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
+                                        className={`flex-1 py-2 px-1 rounded-control text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
                                             tab === 'serial'
-                                                ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-sm'
-                                                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground'
                                         }`}
                                     >
                                         <span>||| Code 128 مباشر</span>
@@ -1321,20 +1336,21 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                     <button
                                         type="button"
                                         onClick={() => { setTab('classic'); localStorage.setItem('label_printer_tab', 'classic'); }}
-                                        className={`flex-1 py-2 px-1 rounded-[12px] text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
+                                        className={`flex-1 py-2 px-1 rounded-control text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 text-center ${
                                             tab === 'classic'
-                                                ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-sm'
-                                                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground'
                                         }`}
                                     >
-                                        <span>🔳 QR مربع</span>
+                                        <QrCode className="w-3.5 h-3.5" />
+                                        <span>QR مربع</span>
                                     </button>
                                 </div>
                             </div>
 
                             {/* 2. مقاس ورقة الملصق (Presets + مخصص) */}
                             <div>
-                                <label className="text-xs font-black text-slate-700 dark:text-slate-300 block mb-1.5">
+                                <label className="text-xs font-black text-foreground block mb-1.5">
                                     مقاس ورقة الملصق (Label Size):
                                 </label>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1345,10 +1361,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                 key={`${s.w}x${s.h}`}
                                                 type="button"
                                                 onClick={() => updateSize(s.w, s.h)}
-                                                className={`py-2 px-1.5 rounded-[12px] text-xs font-black border-2 transition-all cursor-pointer text-center ${
+                                                className={`py-2 px-1.5 rounded-control text-xs font-black border transition-all cursor-pointer text-center ${
                                                     isSelected
-                                                        ? 'bg-primary text-white border-primary shadow-sm shadow-primary/30'
-                                                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-primary/50'
+                                                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                                                        : 'legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle text-foreground border-borderSubtle hover:border-primary/50'
                                                 }`}
                                             >
                                                 {s.w}×{s.h} مم
@@ -1359,18 +1375,18 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
 
                                 {/* اختيار قالب Stock المسجل في الطابعة */}
                                 {stockForms.length > 0 && (
-                                    <div className="mb-2.5 p-2 rounded-[14px] bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 mt-2">
+                                    <div className="mb-2.5 p-2.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle mt-2">
                                         <div className="flex items-center justify-between mb-1">
-                                            <span className="text-[11px] font-black text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                            <span className="text-[11px] font-black text-foreground flex items-center gap-1">
+                                                <span className="w-1.5 h-1.5 rounded-badge bg-primary" />
                                                 قالب ورق الطابعة بالويندوز (Stock):
                                             </span>
-                                            <span className="text-[9px] font-mono text-slate-400">{stockForms.length} قالب متوفر</span>
+                                            <span className="text-[9px] font-number text-muted-foreground">{stockForms.length} قالب متوفر</span>
                                         </div>
                                         <select
                                             value={selectedStock}
                                             onChange={e => handleStockChange(e.target.value)}
-                                            className="w-full px-2.5 py-1.5 rounded-[10px] bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-xs text-slate-800 dark:text-white focus:outline-none focus:border-primary cursor-pointer"
+                                            className="spatial-input w-full px-2.5 py-1.5 rounded-control font-bold text-xs text-foreground cursor-pointer"
                                         >
                                             <option value="">-- اختيار قالب ورق مسجل في الطابعة --</option>
                                             {stockForms.map(f => (
@@ -1384,8 +1400,8 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
 
                                 {/* مقاس مخصص */}
                                 <div className="mt-2 flex items-center gap-2">
-                                    <div className="flex-1 flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-1.5 rounded-[12px] border border-slate-200 dark:border-slate-700">
-                                        <span className="text-[11px] font-bold text-slate-400">العرض:</span>
+                                    <div className="flex-1 flex items-center gap-2 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle px-3 py-1.5 rounded-control border border-borderSubtle">
+                                        <span className="text-[11px] font-bold text-muted-foreground">العرض:</span>
                                         <input
                                             type="number"
                                             min="20"
@@ -1397,13 +1413,13 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                 setIsCustomSize(true);
                                                 localStorage.setItem('label_printer_w', String(val));
                                             }}
-                                            className="w-full bg-transparent font-black text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
+                                            className="w-full bg-transparent font-black text-xs font-number text-foreground focus:outline-none"
                                         />
-                                        <span className="text-[10px] font-bold text-slate-400">مم</span>
+                                        <span className="text-[10px] font-bold text-muted-foreground">مم</span>
                                     </div>
 
-                                    <div className="flex-1 flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-1.5 rounded-[12px] border border-slate-200 dark:border-slate-700">
-                                        <span className="text-[11px] font-bold text-slate-400">الارتفاع:</span>
+                                    <div className="flex-1 flex items-center gap-2 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle px-3 py-1.5 rounded-control border border-borderSubtle">
+                                        <span className="text-[11px] font-bold text-muted-foreground">الارتفاع:</span>
                                         <input
                                             type="number"
                                             min="15"
@@ -1415,9 +1431,9 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                                 setIsCustomSize(true);
                                                 localStorage.setItem('label_printer_h', String(val));
                                             }}
-                                            className="w-full bg-transparent font-black text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
+                                            className="w-full bg-transparent font-black text-xs font-number text-foreground focus:outline-none"
                                         />
-                                        <span className="text-[10px] font-bold text-slate-400">مم</span>
+                                        <span className="text-[10px] font-bold text-muted-foreground">مم</span>
                                     </div>
                                 </div>
                             </div>
@@ -1425,13 +1441,16 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                             {/* 3. الدوران وعدد النسخ */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="text-xs font-black text-slate-700 dark:text-slate-300 block mb-1">
+                                    <label className="text-xs font-black text-foreground block mb-1">
                                         دوران الاتجاه:
                                     </label>
                                     <button
                                         type="button"
                                         onClick={toggleRotation}
-                                        className="w-full flex items-center justify-center gap-2 h-10 rounded-[12px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-black text-xs hover:border-primary transition-all cursor-pointer"
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-xs' }),
+                                            'w-full cursor-pointer'
+                                        )}
                                         title="تدوير الملصق"
                                     >
                                         <RotateCcw className="w-3.5 h-3.5 text-primary" />
@@ -1440,14 +1459,14 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                 </div>
 
                                 <div>
-                                    <label className="text-xs font-black text-slate-700 dark:text-slate-300 block mb-1">
+                                    <label className="text-xs font-black text-foreground block mb-1">
                                         عدد النسخ:
                                     </label>
-                                    <div className="flex items-center h-10 rounded-[12px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2">
+                                    <div className="flex items-center h-10 modern:h-8 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle px-2">
                                         <button
                                             type="button"
                                             onClick={() => setCopies(c => Math.max(1, c - 1))}
-                                            className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-slate-700 dark:text-white shadow-xs cursor-pointer hover:bg-slate-200"
+                                            className="w-6 h-6 rounded-badge bg-card border border-borderSubtle flex items-center justify-center font-black text-foreground cursor-pointer hover:bg-primary/10"
                                         >
                                             -
                                         </button>
@@ -1457,12 +1476,12 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                                             max="100"
                                             value={copies}
                                             onChange={e => setCopies(Math.max(1, Number(e.target.value) || 1))}
-                                            className="flex-1 text-center font-mono font-black text-xs bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                                            className="flex-1 text-center font-number font-black text-xs bg-transparent text-foreground focus:outline-none"
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setCopies(c => Math.min(100, c + 1))}
-                                            className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 flex items-center justify-center font-black text-slate-700 dark:text-white shadow-xs cursor-pointer hover:bg-slate-200"
+                                            className="w-6 h-6 rounded-badge bg-card border border-borderSubtle flex items-center justify-center font-black text-foreground cursor-pointer hover:bg-primary/10"
                                         >
                                             +
                                         </button>
@@ -1477,20 +1496,20 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                 </div>
 
                 {/* Footer زر الطباعة */}
-                <div className="p-4 border-t border-black/5 dark:border-white/8 bg-slate-50/90 dark:bg-slate-800/40 backdrop-blur-sm shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                <div className="p-4 border-t border-borderSubtle bg-transparent modern:bg-surface-subtle shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
                         {nodePrintMsg ? (
-                            <span className={nodePrintMsg.success ? 'text-emerald-600 font-black' : 'text-rose-500 font-black'}>
+                            <span className={nodePrintMsg.success ? 'text-success font-black' : 'text-destructive font-black'}>
                                 {nodePrintMsg.text}
                             </span>
                         ) : (
                             <div className="flex items-center gap-1.5">
                                 <Printer className="w-4 h-4 text-primary shrink-0" />
-                                <span className="text-[11px] font-bold text-slate-400">الطابعة:</span>
+                                <span className="text-[11px] font-bold text-muted-foreground">الطابعة:</span>
                                 <select
                                     value={selectedPrinter}
                                     onChange={e => handleSelectPrinter(e.target.value)}
-                                    className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-black text-slate-800 dark:text-slate-200 focus:outline-none"
+                                    className="spatial-input rounded-control px-2.5 py-1 text-xs font-black text-foreground"
                                 >
                                     {printersList.length > 0 ? (
                                         printersList.map(p => (
@@ -1507,7 +1526,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                         <button
                             type="button"
                             onClick={handlePrint}
-                            className="flex-1 sm:flex-initial px-4 h-12 rounded-[16px] bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs active:scale-[0.98] transition-all cursor-pointer border border-slate-200 dark:border-slate-700"
+                            className={cn(
+                                buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
+                                'flex-1 sm:flex-initial cursor-pointer'
+                            )}
                             title="فتح نافذة طباعة المتصفح التقليدية"
                         >
                             <span>{isBulk ? `طباعة المتصفح (${items.length})` : 'طباعة المتصفح'}</span>
@@ -1516,7 +1538,10 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                             type="button"
                             onClick={handleNodePrint}
                             disabled={printingNode}
-                            className="flex-1 sm:flex-initial px-6 h-12 rounded-[16px] bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all shadow-md shadow-emerald-600/25 cursor-pointer disabled:opacity-50 border border-emerald-500/30 whitespace-nowrap"
+                            className={cn(
+                                buttonVariants({ variant: 'dashboard-success-solid', size: 'dashboard-sm' }),
+                                'flex-1 sm:flex-initial cursor-pointer whitespace-nowrap'
+                            )}
                         >
                             <Printer className="w-4 h-4 shrink-0" />
                             <span>

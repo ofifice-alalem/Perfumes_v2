@@ -2,7 +2,9 @@
 
 namespace App\Repositories;
 
+use App\Models\Category;
 use App\Models\OriginalPerfumeDetail;
+use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +20,11 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ProductRepository extends Repository implements ProductRepositoryInterface
 {
+    public function model(): string
+    {
+        return Product::class;
+    }
+
     /**
      * تطبيع وتوحيد النصوص العربية للبحث (الهمزات أ/إ/آ إلى ا، ة إلى ه، ى إلى ي)
      */
@@ -191,13 +198,13 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
             ]);
 
             if ($data['selling_type'] === 'unit_priced') {
-                $category = \App\Models\Category::find($data['category_id']);
+                $category = Category::findOrFail($data['category_id']);
 
                 if (!$category->is_operational) {
                     ProductPrice::create([
                         'product_id'             => $product->id,
-                        'price_per_unit_regular' => $data['price_per_unit_regular'],
-                        'price_per_unit_vip'     => $data['price_per_unit_vip'],
+                        'price_per_unit_regular' => $data['price_per_unit_regular'] ?? 0,
+                        'price_per_unit_vip'     => $data['price_per_unit_vip'] ?? 0,
                         'full_bottle_regular'    => $data['full_bottle_regular'] ?? null,
                         'full_bottle_vip'        => $data['full_bottle_vip'] ?? null,
                     ]);
@@ -218,26 +225,26 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
     public function updateWithRelations(int $id, array $data)
     {
         return DB::transaction(function () use ($id, $data) {
-            $product = $this->find($id);
+            $product = $this->model->findOrFail($id);
 
-            $this->update([
+            $product->update([
                 'name'          => $data['name'],
                 'qrcode'        => $data['qrcode'] ?? null,
                 'category_id'   => $data['category_id'],
                 'price_tier_id' => $data['price_tier_id'] ?? null,
                 'selling_type'  => $data['selling_type'],
                 'min_stock'     => $data['min_stock'] ?? 0,
-            ], $id);
+            ]);
 
             if ($data['selling_type'] === 'unit_priced') {
-                $category = \App\Models\Category::find($data['category_id']);
+                $category = Category::findOrFail($data['category_id']);
 
                 if (!$category->is_operational) {
                     ProductPrice::updateOrCreate(
                         ['product_id' => $product->id],
                         [
-                            'price_per_unit_regular' => $data['price_per_unit_regular'],
-                            'price_per_unit_vip'     => $data['price_per_unit_vip'],
+                            'price_per_unit_regular' => $data['price_per_unit_regular'] ?? 0,
+                            'price_per_unit_vip'     => $data['price_per_unit_vip'] ?? 0,
                             'full_bottle_regular'    => $data['full_bottle_regular'] ?? null,
                             'full_bottle_vip'        => $data['full_bottle_vip'] ?? null,
                         ]
@@ -266,8 +273,13 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
 
     public function isUsed(int $id): bool
     {
-        $product = $this->find($id);
-        return $product->invoiceItems()->exists() || $product->purchaseItems()->exists();
+        $product = $this->model->findOrFail($id);
+        return $product->invoiceItems()->exists()
+            || $product->purchaseItems()->exists()
+            || $product->wasteItems()->exists()
+            || $product->invoiceReturnItems()->exists()
+            || $product->purchaseReturnItems()->exists()
+            || $product->inventoryLogItems()->exists();
     }
 
     public function exportCatalogExcel(?array $productIds = null): \Symfony\Component\HttpFoundation\StreamedResponse
@@ -892,7 +904,9 @@ class ProductRepository extends Repository implements ProductRepositoryInterface
     public function generateMissingQrcodes(): int
     {
         return DB::transaction(function () {
-            $products = $this->model->whereNull('qrcode')->orWhere('qrcode', '')->lockForUpdate()->get();
+            $products = $this->model->where(function ($q) {
+                $q->whereNull('qrcode')->orWhere('qrcode', '');
+            })->lockForUpdate()->get();
             $count = 0;
             foreach ($products as $product) {
                 do {

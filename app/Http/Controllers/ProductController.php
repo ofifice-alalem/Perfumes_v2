@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
+use App\Models\Product;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
 use App\Repositories\Contracts\PriceTierRepositoryInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,7 +23,7 @@ class ProductController extends Controller
     public function index(): Response
     {
         return Inertia::render('Products/Index', [
-            'products'          => $this->products->paginated(20),
+            'products'          => fn() => $this->products->paginated(20),
             'catalogNames'      => fn() => $this->products->getCatalogNamesOnly(),
             'categories'        => fn() => $this->categories->allOrdered(),
             'tiers'             => fn() => $this->tiers->allOrdered(),
@@ -65,18 +67,21 @@ class ProductController extends Controller
 
     public function updateQrcode(int $id)
     {
+        $product = Product::findOrFail($id);
+
         $data = request()->validate([
             'qrcode' => [
                 'nullable',
                 'string',
                 'max:100',
-                Rule::unique('products', 'qrcode')->ignore($id),
+                Rule::unique('products', 'qrcode')->ignore($product->id),
             ],
         ], [
             'qrcode.unique' => 'كود الباركود / QR موجود مسبقاً لمنتج آخر في المنظومة',
         ]);
 
-        $this->products->update(['qrcode' => $data['qrcode'] ?? null], $id);
+        $trimmedQr = trim((string) ($data['qrcode'] ?? ''));
+        $product->update(['qrcode' => $trimmedQr === '' ? null : $trimmedQr]);
 
         return back()->with('success', 'تم تحديث QR Code بنجاح');
     }
@@ -95,13 +100,19 @@ class ProductController extends Controller
 
     public function destroy(int $id)
     {
-        if ($this->products->isUsed($id)) {
-            return back()->with('error', 'لا يمكن حذف منتج مرتبط بفواتير أو مشتريات');
-        }
+        return DB::transaction(function () use ($id) {
+            $product = Product::lockForUpdate()->findOrFail($id);
 
-        $this->products->delete($id);
+            if ($this->products->isUsed($product->id)) {
+                return back()->with('error', 'لا يمكن حذف منتج مرتبط بفواتير مبيعات أو مشتريات أو سجلات تالف ومرتجعات وجرد');
+            }
 
-        return back()->with('success', 'تم حذف المنتج بنجاح');
+            $product->productPrice()->delete();
+            $product->originalPerfumeDetail()->delete();
+            $product->delete();
+
+            return back()->with('success', 'تم حذف المنتج بنجاح');
+        });
     }
 
     public function exportExcel(\Illuminate\Http\Request $request)
