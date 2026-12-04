@@ -78,11 +78,8 @@ export function WasteLogActionButtons({
               className={cn(
                 buttonVariants({ variant: 'dashboard-destructive-solid', size: sizeVariant }),
                 !isCard &&
-                  cn(
-                    tableActionCls,
-                    'modern:bg-destructive/15 modern:text-destructive modern:border modern:border-destructive/35 modern:hover:bg-destructive modern:hover:text-destructive-foreground modern:hover:border-destructive'
-                  ),
-                isCard && 'w-full justify-center modern:h-10 modern:text-sm'
+                  'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:shadow-sm',
+                isCard && 'w-full justify-center modern:h-10 modern:text-sm modern:shadow-sm'
               )}
             >
               <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />

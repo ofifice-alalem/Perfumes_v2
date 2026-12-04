@@ -170,14 +170,15 @@ class ConsumptionLogController extends Controller
             'notes'              => ['nullable', 'string', 'max:500'],
             'items'              => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity'   => ['required', 'numeric', 'gt:0'],
+            'items.*.quantity'   => ['required', 'integer', 'min:1'],
             'items.*.notes'      => ['nullable', 'string', 'max:255'],
         ], [
             'items.required'              => 'يجب إضافة مادة تشغيلية واحدة على الأقل',
             'items.min'                   => 'يجب إضافة مادة تشغيلية واحدة على الأقل',
             'items.*.product_id.required' => 'يجب اختيار المادة التشغيلية',
             'items.*.quantity.required'   => 'يجب تحديد الكمية المستهلكة',
-            'items.*.quantity.gt'         => 'الكمية المستهلكة يجب أن تكون أكبر من صفر',
+            'items.*.quantity.integer'    => 'الكمية المستهلكة يجب أن تكون رقماً صحيحاً بدون كسور',
+            'items.*.quantity.min'        => 'الكمية المستهلكة يجب أن تكون 1 على الأقل',
         ]);
 
         $items = $validated['items'];
@@ -193,7 +194,7 @@ class ConsumptionLogController extends Controller
             $totalsByProduct = [];
             foreach ($items as $item) {
                 $pid = (int) $item['product_id'];
-                $totalsByProduct[$pid] = ($totalsByProduct[$pid] ?? 0) + (float) $item['quantity'];
+                $totalsByProduct[$pid] = ($totalsByProduct[$pid] ?? 0) + (int) $item['quantity'];
             }
 
             foreach ($totalsByProduct as $pid => $requestedQty) {

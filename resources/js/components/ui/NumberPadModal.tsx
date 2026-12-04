@@ -9,6 +9,7 @@ interface NumberPadModalProps {
   initialValue?: string;
   title: string;
   maxValue?: number;
+  allowDecimal?: boolean;
 }
 
 export function NumberPadModal({
@@ -18,6 +19,7 @@ export function NumberPadModal({
   initialValue = '',
   title,
   maxValue,
+  allowDecimal = true,
 }: NumberPadModalProps) {
   const [value, setValue] = useState('');
   const [hasStartedTyping, setHasStartedTyping] = useState(false);
@@ -60,7 +62,7 @@ export function NumberPadModal({
           break;
         case '.':
         case ',':
-          handleNumberClick('.');
+          if (allowDecimal) handleNumberClick('.');
           break;
         case 'Backspace':
         case 'Delete':
@@ -90,7 +92,7 @@ export function NumberPadModal({
 
   function handleNumberClick(num: string) {
     if (num === '.') {
-      if (value.includes('.')) return;
+      if (!allowDecimal || value.includes('.')) return;
       setValue((prev) => (hasStartedTyping ? prev : '0') + '.');
       setHasStartedTyping(true);
       return;
@@ -168,7 +170,7 @@ export function NumberPadModal({
         <button
           type="button"
           onClick={() => handleNumberClick('.')}
-          disabled={value.includes('.')}
+          disabled={!allowDecimal || value.includes('.')}
           className={`${keyBtnClass} disabled:opacity-30`}
         >
           .

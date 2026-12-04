@@ -144,18 +144,23 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
   const queuedByProduct = useMemo(() => {
     const map = new Map<number, number>();
     for (const item of cart) {
-      map.set(item.product_id, (map.get(item.product_id) ?? 0) + (parseFloat(item.quantity) || 0));
+      map.set(item.product_id, (map.get(item.product_id) ?? 0) + (parseInt(item.quantity, 10) || 0));
     }
     return map;
   }, [cart]);
 
   const selectedProduct = products.find((p) => String(p.id) === selProduct) ?? null;
-  const totalProductStock = selectedProduct ? parseFloat(selectedProduct.stock) || 0 : 0;
+  const totalProductStock = selectedProduct
+    ? Math.floor(Math.max(0, Number(selectedProduct.stock) || 0))
+    : 0;
   const alreadyQueuedQty = selectedProduct ? (queuedByProduct.get(selectedProduct.id) ?? 0) : 0;
-  const remainingStock = Math.max(0, Number((totalProductStock - alreadyQueuedQty).toFixed(4)));
-  const parsedQty = parseFloat(selQty) || 0;
+  const remainingStock = Math.max(0, totalProductStock - alreadyQueuedQty);
+  const parsedQty = parseInt(selQty, 10) || 0;
   const canAdd = Boolean(
-    selectedProduct && parsedQty > 0 && parsedQty <= remainingStock + 0.0001
+    selectedProduct &&
+    Number.isInteger(parsedQty) &&
+    parsedQty >= 1 &&
+    parsedQty <= remainingStock
   );
 
   function resetSelection() {
@@ -167,19 +172,20 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
 
   function handleQtyChange(val: string) {
     setValidationError(null);
-    if (!val) {
+    const digitsOnly = val.replace(/[^\d]/g, '');
+    if (!digitsOnly) {
       setSelQty('');
       return;
     }
-    let num = parseFloat(val);
-    if (isNaN(num) || num < 0) {
+    let num = parseInt(digitsOnly, 10);
+    if (isNaN(num) || num <= 0) {
       setSelQty('');
       return;
     }
     if (selectedProduct && num > remainingStock) {
       num = remainingStock;
     }
-    setSelQty(String(Number(num.toFixed(2))));
+    setSelQty(String(num));
   }
 
   function addToCart() {
@@ -189,13 +195,13 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
       return;
     }
 
-    const qty = parseFloat(selQty);
-    if (isNaN(qty) || qty <= 0) {
-      setValidationError('الرجاء إدخال كمية صحيحة أكبر من صفر');
+    const qty = Number(selQty);
+    if (!Number.isInteger(qty) || qty < 1) {
+      setValidationError('الرجاء إدخال كمية صحيحة بدون كسور (1 على الأقل)');
       return;
     }
 
-    if (qty > remainingStock + 0.0001) {
+    if (qty > remainingStock) {
       setValidationError(
         `الكمية المطلوبة (${formatQuantity(qty)}) تتجاوز المتاح في المخزون (${formatQuantity(remainingStock)})`
       );
@@ -206,11 +212,9 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
       const existingIdx = prev.findIndex((i) => i.product_id === selectedProduct.id);
       if (existingIdx !== -1) {
         const updated = [...prev];
-        const newQty = Number(
-          Math.min(
-            totalProductStock,
-            (parseFloat(updated[existingIdx].quantity) || 0) + qty
-          ).toFixed(2)
+        const newQty = Math.min(
+          totalProductStock,
+          (parseInt(updated[existingIdx].quantity, 10) || 0) + qty
         );
         updated[existingIdx] = {
           ...updated[existingIdx],
@@ -237,9 +241,10 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
   }
 
   function updateCartItemQty(productId: number, newVal: string, maxStock: number) {
-    const parsed = parseFloat(newVal);
-    if (isNaN(parsed) || parsed <= 0) return;
-    const clamped = Number(Math.min(maxStock, parsed).toFixed(2));
+    const parsed = parseInt(newVal.replace(/[^\d]/g, ''), 10);
+    if (isNaN(parsed) || parsed < 1) return;
+    const clamped = Math.min(Math.floor(maxStock), parsed);
+    if (clamped < 1) return;
     setCart((prev) =>
       prev.map((item) =>
         item.product_id === productId ? { ...item, quantity: String(clamped) } : item
@@ -359,7 +364,7 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                 </span>
               </div>
 
-              <div className="flex items-center gap-2.5 w-full">
+              <div className="flex flex-col sm:flex-row gap-2.5 items-stretch w-full">
                 <div className="flex-1 min-w-0">
                   <ModernSelect
                     key={productKey}
@@ -382,54 +387,60 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                     onClick={resetSelection}
                     title="إلغاء الاختيار وتفريغ الحقول"
                     className={cn(
-                      buttonVariants({ variant: 'dashboard-destructive', size: 'icon' }),
-                      'h-16 w-16 rounded-card shrink-0'
+                      buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                      'h-auto px-5 rounded-control shrink-0 self-stretch'
                     )}
                   >
-                    <X className="w-6 h-6 stroke-[2.5]" />
+                    <X className="w-5 h-5 stroke-[2.5]" />
+                    <span>إلغاء</span>
                   </button>
                 )}
               </div>
 
               {selectedProduct && (
-                <div className="flex flex-col gap-4 w-full pt-5">
-                  <div
-                    className={cn(
-                      'px-4 py-3 rounded-control border font-bold text-sm flex items-center justify-between',
-                      parsedQty > remainingStock
-                        ? 'bg-destructive/12 border-destructive/30 text-destructive'
-                        : 'bg-success/12 border-success/30 text-success'
-                    )}
-                  >
-                    <span>
-                      {alreadyQueuedQty > 0
-                        ? 'المخزون المتبقي بعد المضاف'
-                        : 'المخزون المتاح'}
-                    </span>
-                    <span className="font-number font-black text-lg">
-                      {formatQuantity(remainingStock)}
-                      {selectedUnitLabel ? ` ${selectedUnitLabel}` : ''}
-                    </span>
-                  </div>
+                <div className="flex flex-col gap-4 w-full p-4 rounded-card bg-surface-subtle border border-borderSubtle mt-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-black text-muted-foreground">
+                        الكمية المستهلكة {selectedUnitLabel ? `(${selectedUnitLabel})` : ''}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openPad(
+                            `الكمية المستهلكة${selectedUnitLabel ? ` (${selectedUnitLabel})` : ''}`,
+                            selQty,
+                            handleQtyChange,
+                            remainingStock
+                          )
+                        }
+                        className="spatial-input h-16 rounded-control px-5 text-2xl font-number font-black text-center cursor-pointer hover:border-primary/50 transition-all border active:scale-[0.99] shadow-sm text-foreground"
+                      >
+                        {selQty || '0'}
+                      </button>
+                    </div>
 
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-black text-muted-foreground">
-                      الكمية المستهلكة {selectedUnitLabel ? `(${selectedUnitLabel})` : ''}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openPad(
-                          `الكمية المستهلكة${selectedUnitLabel ? ` (${selectedUnitLabel})` : ''}`,
-                          selQty,
-                          handleQtyChange,
-                          remainingStock
-                        )
-                      }
-                      className="spatial-input h-20 rounded-card px-6 text-[28px] font-number font-black text-center cursor-pointer hover:border-primary/50 transition-all border active:scale-[0.99] shadow-sm text-foreground"
-                    >
-                      {selQty || '0'}
-                    </button>
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-black text-muted-foreground">
+                        {alreadyQueuedQty > 0
+                          ? 'المخزون المتبقي بعد المضاف'
+                          : 'المخزون المتاح'}
+                      </label>
+                      <div
+                        className={cn(
+                          'h-16 rounded-control px-5 border font-bold text-sm flex items-center justify-between',
+                          parsedQty > remainingStock
+                            ? 'bg-destructive/12 border-destructive/30 text-destructive'
+                            : 'bg-success/12 border-success/30 text-success'
+                        )}
+                      >
+                        <span className="text-xs font-black">الرصيد المتاح</span>
+                        <span className="font-number font-black text-xl">
+                          {formatQuantity(remainingStock)}
+                          {selectedUnitLabel ? ` ${selectedUnitLabel}` : ''}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-2">
@@ -445,28 +456,15 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                     />
                   </div>
 
-                  <div className="flex items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={resetSelection}
-                      className={cn(
-                        buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
-                        'h-16 px-6 rounded-card shrink-0'
-                      )}
-                    >
-                      <X className="w-5 h-5 stroke-[2.5]" />
-                      <span>إلغاء</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={addToCart}
-                      disabled={!canAdd}
-                      className="spatial-button flex-1 flex items-center justify-center gap-2.5 px-8 h-16 rounded-card text-xl font-black disabled:opacity-40 active:scale-[0.99] shadow-lg cursor-pointer"
-                    >
-                      <Plus className="w-6 h-6" />
-                      <span>إضافة للقائمة</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={addToCart}
+                    disabled={!canAdd}
+                    className="spatial-button w-full flex items-center justify-center gap-2.5 px-8 h-16 rounded-card text-xl font-black disabled:opacity-40 active:scale-[0.99] shadow-lg cursor-pointer"
+                  >
+                    <Plus className="w-6 h-6" />
+                    <span>إضافة للقائمة</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -546,7 +544,7 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                 </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
-                  <div className="grid grid-cols-[2fr_130px_68px] gap-2.5 px-4 py-2.5 text-xs font-black text-muted-foreground bg-muted rounded-control border border-borderSubtle">
+                  <div className="grid grid-cols-[2fr_130px_76px] gap-2.5 px-4 py-2.5 text-xs font-black text-muted-foreground bg-muted rounded-control border border-borderSubtle">
                     <span>المادة</span>
                     <span className="text-center">الكمية</span>
                     <span className="text-center">حذف</span>
@@ -557,7 +555,7 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                     return (
                       <div
                         key={item.product_id}
-                        className="grid grid-cols-[2fr_130px_68px] gap-2.5 px-4 py-3 rounded-card bg-card border border-borderSubtle hover:border-primary/40 transition-all shadow-sm items-center"
+                        className="grid grid-cols-[2fr_130px_76px] gap-2.5 px-4 py-3 rounded-card bg-card border border-borderSubtle hover:border-primary/40 transition-all shadow-sm items-center"
                       >
                         <div className="min-w-0 flex flex-col">
                           <span className="font-black text-foreground text-sm truncate">
@@ -601,13 +599,13 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                             type="button"
                             onClick={() => removeFromCart(item.product_id)}
                             className={cn(
-                              buttonVariants({ variant: 'dashboard-destructive', size: 'icon' }),
-                              'w-10 h-10 rounded-control'
+                              buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
+                              'w-14 h-14 rounded-card shadow-sm cursor-pointer'
                             )}
                             title="حذف من القائمة"
                             aria-label="حذف من القائمة"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-6 h-6 stroke-[2.25]" />
                           </button>
                         </div>
                       </div>
@@ -777,11 +775,13 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                           type="button"
                           onClick={() => removeFromCart(item.product_id)}
                           className={cn(
-                            buttonVariants({ variant: 'dashboard-destructive', size: 'icon' }),
-                            'w-10 h-10 rounded-control'
+                            buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
+                            'w-11 h-11 rounded-control shadow-sm cursor-pointer'
                           )}
+                          title="حذف من القائمة"
+                          aria-label="حذف من القائمة"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
@@ -812,6 +812,7 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
           title={padTitle}
           initialValue={padInitial}
           maxValue={padMax}
+          allowDecimal={false}
           onConfirm={(val) => {
             padCallback(val);
             setShowPad(false);

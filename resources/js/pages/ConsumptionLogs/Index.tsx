@@ -293,25 +293,13 @@ export default function ConsumptionLogsIndex({
                               : 'bg-surface-subtle border-borderSubtle'
                           )}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={cn(
-                                'w-10 h-10 modern:w-9 modern:h-9 rounded-control border flex items-center justify-center shrink-0',
-                                hasConsumption
-                                  ? 'bg-warning/15 text-warning border-warning/30'
-                                  : 'bg-card text-muted-foreground border-borderSubtle'
-                              )}
-                            >
-                              <Package className="w-5 h-5 modern:w-4 modern:h-4" />
+                          <div className="min-w-0">
+                            <span className="block text-sm sm:text-base font-black text-foreground truncate">
+                              {getUnitDisplayName(entry.unit)}
                             </span>
-                            <div className="min-w-0">
-                              <span className="block text-sm sm:text-base font-black text-foreground truncate">
-                                {getUnitDisplayName(entry.unit)}
-                              </span>
-                              <span className="block text-xs font-bold text-muted-foreground">
-                                إجمالي الاستهلاك
-                              </span>
-                            </div>
+                            <span className="block text-xs font-bold text-muted-foreground">
+                              إجمالي الاستهلاك
+                            </span>
                           </div>
 
                           <div className="flex items-baseline gap-1.5 shrink-0">
