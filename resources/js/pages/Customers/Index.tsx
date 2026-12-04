@@ -1,568 +1,566 @@
-import { useState, useMemo } from 'react';
-import { useForm, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
-import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { AdminKpiCard, AdminFlashAlert, AdminFilterDrawer } from '@/components/admin';
-import { matchesSearchText } from '@/lib/textUtils';
+import { SpatialCard, Pagination } from '@/components/ui/SpatialComponents';
+import { FilterDrawer } from '@/components/ui/FilterDrawer';
+import { DashboardDataTable } from '@/components/dashboard';
+import { AdminKpiCard, AdminFlashAlert } from '@/components/admin';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
-    Plus, Pencil, X, Check, Users, Power,
-    SlidersHorizontal, RotateCcw, Wallet, ShoppingBag, ArrowDownLeft
+  Plus,
+  Users,
+  SlidersHorizontal,
+  RotateCcw,
+  Wallet,
+  ShoppingBag,
+  ArrowDownLeft,
+  Search,
 } from 'lucide-react';
+import { CustomerFormModal, type CustomerFormTarget } from './components/CustomerFormModal';
+import { CustomerActionButtons } from './components/CustomerActionButtons';
 
-interface Customer {
-    id: number;
-    name: string;
-    phone: string | null;
-    email: string | null;
-    address: string | null;
-    is_active: boolean;
-    total_purchases: string;
-    total_paid: string;
-    total_returns: string;
-    total_settlements: string;
-    total_debt: string;
-    opening_balance: string;
+interface Customer extends CustomerFormTarget {
+  total_purchases: string;
+  total_paid: string;
+  total_returns: string;
+  total_settlements: string;
+  total_debt: string;
+  opening_balance: string;
+}
+
+interface Paginated<T> {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  total: number;
+  links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props {
-    customers: Customer[];
-    flash?: { success?: string; error?: string };
+  customers: Paginated<Customer>;
+  counts?: { active: number; inactive: number };
+  summary?: {
+    total: number;
+    purchases: number;
+    paid: number;
+    debt: number;
+    indebted_count: number;
+  };
+  flash?: { success?: string; error?: string };
 }
 
-const emptyForm = { name: '', phone: '', email: '', address: '', is_active: true };
+const FILTER_BOX_CLS =
+  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5';
 
-export default function CustomersIndex({ customers = [], flash }: Props) {
-    const [showCreate, setShowCreate] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
-    const [activeTab, setActiveTab] = useState<'active' | 'inactive'>('active');
+const FILTER_HEADING_CLS =
+  'text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3';
 
-    // Filter drawer state
-    const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [tempSearchQuery, setTempSearchQuery] = useState('');
-    const [debtFilter, setDebtFilter] = useState<'all' | 'indebted' | 'clear'>('all');
-    const [tempDebtFilter, setTempDebtFilter] = useState<'all' | 'indebted' | 'clear'>('all');
+export default function CustomersIndex({ customers, counts, summary, flash }: Props) {
+  const params = new URLSearchParams(window.location.search);
+  const initialTab = params.get('filter[tab]') === 'inactive' ? 'inactive' : 'active';
+  const initialSearch = params.get('filter[search]') ?? '';
+  const initialDebt = (params.get('filter[debt]') as 'indebted' | 'clear') || 'all';
 
-    const createForm = useForm({ ...emptyForm });
-    const editForm   = useForm({ name: '', phone: '', email: '', address: '', is_active: true });
+  const [activeTab, setActiveTab] = useState<'active' | 'inactive'>(initialTab);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [fSearch, setFSearch] = useState(initialSearch);
+  const [fDebt, setFDebt] = useState<'all' | 'indebted' | 'clear'>(initialDebt);
 
-    // Active vs Inactive counts
-    const activeCustomers   = useMemo(() => customers.filter(c => c.is_active), [customers]);
-    const inactiveCustomers = useMemo(() => customers.filter(c => !c.is_active), [customers]);
+  const [formModal, setFormModal] = useState<{ open: boolean; customer: CustomerFormTarget | null }>({
+    open: false,
+    customer: null,
+  });
 
-    // Financial KPI Summary
-    const summary = useMemo(() => {
-        let purchases = 0;
-        let paid = 0;
-        let debt = 0;
-        let indebtedCount = 0;
+  const activeFilterCount = [fSearch.trim(), fDebt !== 'all' ? fDebt : ''].filter(Boolean).length;
+  const hasFilter = activeFilterCount > 0;
 
-        customers.forEach(c => {
-            purchases += parseFloat(c.total_purchases) || 0;
-            paid += parseFloat(c.total_paid) || 0;
-            const d = parseFloat(c.total_debt) || 0;
-            debt += d;
-            if (d > 0) indebtedCount++;
-        });
+  const displayCustomers = customers.data;
+  const activeCount = counts?.active ?? (activeTab === 'active' ? customers.total : 0);
+  const inactiveCount = counts?.inactive ?? (activeTab === 'inactive' ? customers.total : 0);
 
-        return { purchases, paid, debt, indebtedCount };
-    }, [customers]);
+  const kpi = summary ?? {
+    total: activeCount + inactiveCount,
+    purchases: 0,
+    paid: 0,
+    debt: 0,
+    indebted_count: 0,
+  };
 
-    // Filtered customers logic
-    const displayedCustomers = useMemo(() => {
-        const baseList = activeTab === 'active' ? activeCustomers : inactiveCustomers;
-        return baseList.filter(c => {
-            // Enhanced Arabic Search
-            if (searchQuery.trim()) {
-                const searchTokens = `${c.name} ${c.phone ?? ''} ${c.email ?? ''} ${c.address ?? ''}`;
-                if (!matchesSearchText(searchQuery, searchTokens)) return false;
-            }
+  function getFilterParams(targetTab = activeTab) {
+    const f: Record<string, string> = {};
+    if (targetTab === 'inactive') f['filter[tab]'] = 'inactive';
+    if (fSearch.trim()) f['filter[search]'] = fSearch.trim();
+    if (fDebt !== 'all') f['filter[debt]'] = fDebt;
+    return f;
+  }
 
-            // Debt filter
-            const debt = parseFloat(c.total_debt) || 0;
-            if (debtFilter === 'indebted' && debt <= 0) return false;
-            if (debtFilter === 'clear' && debt > 0) return false;
+  function applyFilter() {
+    setFilterOpen(false);
+    router.get('/customers', getFilterParams(), { preserveScroll: true });
+  }
 
-            return true;
-        });
-    }, [activeTab, activeCustomers, inactiveCustomers, searchQuery, debtFilter]);
+  function resetFilter() {
+    setFSearch('');
+    setFDebt('all');
+    setFilterOpen(false);
+    const f: Record<string, string> = {};
+    if (activeTab === 'inactive') f['filter[tab]'] = 'inactive';
+    router.get('/customers', f, { preserveScroll: true });
+  }
 
-    const hasFilter = searchQuery.trim() !== '' || debtFilter !== 'all';
+  function switchTab(tab: 'active' | 'inactive') {
+    setActiveTab(tab);
+    router.get('/customers', getFilterParams(tab), { preserveScroll: true });
+  }
 
-    function applyFilter() {
-        setSearchQuery(tempSearchQuery);
-        setDebtFilter(tempDebtFilter);
-        setFilterDrawerOpen(false);
-    }
-
-    function resetFilter() {
-        setSearchQuery('');
-        setTempSearchQuery('');
-        setDebtFilter('all');
-        setTempDebtFilter('all');
-        setFilterDrawerOpen(false);
-    }
-
-    function startEdit(c: Customer) {
-        setEditingId(c.id);
-        editForm.setData({ name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', is_active: c.is_active });
-    }
-
-    function submitCreate() {
-        createForm.post('/customers', {
-            onSuccess: () => { createForm.reset(); setShowCreate(false); },
-        });
-    }
-
-    function submitEdit(id: number) {
-        editForm.put(`/customers/${id}`, {
-            onSuccess: () => setEditingId(null),
-        });
-    }
-
-    function toggleActive(customer: Customer) {
-        router.put(`/customers/${customer.id}`, {
-            name: customer.name,
-            phone: customer.phone ?? '',
-            email: customer.email ?? '',
-            address: customer.address ?? '',
-            is_active: !customer.is_active,
-        });
-    }
-
-    function fmt(val: string | number) {
-        const n = typeof val === 'number' ? val : parseFloat(val);
-        return isNaN(n) ? '0' : n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    }
-
-    return (
-        <AppShell pageTitle="العملاء">
-            <div className="flex flex-col gap-8 pb-32 lg:pb-0 dir-rtl select-none">
-
-                {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 dark:text-white">إدارة العملاء</h1>
-                        <p className="text-base sm:text-lg font-bold text-slate-400 dark:text-white/40 mt-1">سجل وإدارة بيانات العملاء ومتابعة الحسابات والديون</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setShowCreate(p => !p)}
-                            className="spatial-button flex items-center justify-center gap-3 px-7 sm:px-9 h-16 sm:h-20 rounded-[22px] text-lg sm:text-2xl font-black shadow-xl active:scale-95 transition-all cursor-pointer"
-                        >
-                            <Plus className="w-6 h-6 sm:w-7 sm:h-7" /> عميل جديد
-                        </button>
-                    </div>
+  return (
+    <>
+      <AppShell pageTitle="العملاء">
+        <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8">
+          {/* Page Header */}
+          <SpatialCard hideHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0 modern:w-10 modern:h-10">
+                  <Users className="w-6 h-6 modern:w-5 modern:h-5" />
                 </div>
-
-                {/* Flash Messages */}
-                <AdminFlashAlert flash={flash} />
-
-                {/* Financial KPI Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
-                    <AdminKpiCard
-                        title="إجمالي العملاء"
-                        value={customers.length}
-                        icon={<Users className="w-5 h-5 text-primary" />}
-                        subtitle="العملاء المسجلين بالنظام"
-                    />
-                    <AdminKpiCard
-                        title="إجمالي المشتريات"
-                        value={fmt(summary.purchases)}
-                        unit="د.ل"
-                        icon={<ShoppingBag className="w-5 h-5 text-blue-500" />}
-                        subtitle="المبيعات التراكمية"
-                    />
-                    <AdminKpiCard
-                        title="إجمالي التحصيلات"
-                        value={fmt(summary.paid)}
-                        unit="د.ل"
-                        icon={<ArrowDownLeft className="w-5 h-5 text-emerald-500" />}
-                        highlightColor="text-emerald-600 dark:text-emerald-400"
-                        subtitle="المدفوعات المستلمة"
-                    />
-                    <AdminKpiCard
-                        title="إجمالي الديون القائمة"
-                        value={fmt(summary.debt)}
-                        unit="د.ل"
-                        icon={<Wallet className="w-5 h-5 text-amber-500" />}
-                        highlightColor={summary.debt > 0 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}
-                        subtitle={`${summary.indebtedCount} عميل مدين`}
-                    />
+                <div>
+                  <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
+                    إدارة العملاء
+                  </h1>
+                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                    سجل وإدارة بيانات العملاء ومتابعة الحسابات والديون
+                  </p>
                 </div>
+              </div>
 
-                {/* Create Form */}
-                {showCreate && (
-                    <SpatialCard title="إضافة عميل جديد" icon={<Plus className="w-6 h-6 text-primary" />}>
-                        <div className="flex flex-col gap-6 p-2">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-black text-slate-500 dark:text-white/50 uppercase tracking-widest">اسم العميل *</label>
-                                    <input
-                                        value={createForm.data.name}
-                                        onChange={e => createForm.setData('name', e.target.value)}
-                                        placeholder="مثال: خالد إبراهيم"
-                                        className="spatial-input h-16 sm:h-20 rounded-[22px] px-6 text-xl font-bold border-2"
-                                        autoFocus
-                                    />
-                                    {createForm.errors.name && <p className="text-sm text-red-500 font-bold mt-1">{createForm.errors.name}</p>}
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-black text-slate-500 dark:text-white/50 uppercase tracking-widest">رقم الهاتف</label>
-                                    <input
-                                        value={createForm.data.phone}
-                                        onChange={e => createForm.setData('phone', e.target.value)}
-                                        placeholder="09xxxxxxxx"
-                                        className="spatial-input h-16 sm:h-20 rounded-[22px] px-6 text-xl font-bold border-2"
-                                    />
-                                    {createForm.errors.phone && <p className="text-sm text-red-500 font-bold mt-1">{createForm.errors.phone}</p>}
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-black text-slate-500 dark:text-white/50 uppercase tracking-widest">البريد الإلكتروني (اختياري)</label>
-                                    <input
-                                        value={createForm.data.email}
-                                        onChange={e => createForm.setData('email', e.target.value)}
-                                        placeholder="name@example.com"
-                                        className="spatial-input h-16 sm:h-20 rounded-[22px] px-6 text-xl font-bold border-2"
-                                    />
-                                    {createForm.errors.email && <p className="text-sm text-red-500 font-bold mt-1">{createForm.errors.email}</p>}
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-black text-slate-500 dark:text-white/50 uppercase tracking-widest">العنوان (اختياري)</label>
-                                    <input
-                                        value={createForm.data.address}
-                                        onChange={e => createForm.setData('address', e.target.value)}
-                                        placeholder="مثال: طرابلس"
-                                        className="spatial-input h-16 sm:h-20 rounded-[22px] px-6 text-xl font-bold border-2"
-                                    />
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-4 pt-4 border-t border-black/5 dark:border-white/5">
-                                <button
-                                    type="button"
-                                    onClick={submitCreate}
-                                    disabled={createForm.processing || !createForm.data.name}
-                                    className="spatial-button flex items-center gap-3 px-8 h-16 rounded-[20px] text-lg font-black disabled:opacity-40 active:scale-95 cursor-pointer"
-                                >
-                                    <Check className="w-5 h-5" /> حفظ بيانات العميل
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { setShowCreate(false); createForm.reset(); }}
-                                    className="h-16 px-6 rounded-[20px] bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-slate-600 dark:text-white/60 transition-all font-black text-lg active:scale-95 cursor-pointer"
-                                >
-                                    <X className="w-5 h-5 inline-block ml-1" /> إلغاء
-                                </button>
-                            </div>
-                        </div>
-                    </SpatialCard>
+              <button
+                type="button"
+                onClick={() => setFormModal({ open: true, customer: null })}
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                  'w-full sm:w-auto justify-center'
                 )}
+              >
+                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <span>عميل جديد</span>
+              </button>
+            </div>
+          </SpatialCard>
 
-                {/* Tabs & Filter Bar Section */}
-                <div className="flex flex-col gap-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('active')}
-                                className={`h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl px-6 sm:px-8 transition-all flex items-center gap-3 cursor-pointer ${
-                                    activeTab === 'active'
-                                        ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]'
-                                        : 'bg-black/5 dark:bg-white/8 text-slate-600 dark:text-white/60 hover:bg-black/10 dark:hover:bg-white/12'
-                                }`}
-                            >
-                                <span>العملاء النشطون</span>
-                                <span className={`px-3 py-1 rounded-full text-base font-black ${activeTab === 'active' ? 'bg-white/20 text-white' : 'bg-black/10 dark:bg-white/10 text-slate-800 dark:text-white'}`}>
-                                    {activeCustomers.length}
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('inactive')}
-                                className={`h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl px-6 sm:px-8 transition-all flex items-center gap-3 cursor-pointer ${
-                                    activeTab === 'inactive'
-                                        ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]'
-                                        : 'bg-black/5 dark:bg-white/8 text-slate-600 dark:text-white/60 hover:bg-black/10 dark:hover:bg-white/12'
-                                }`}
-                            >
-                                <span>العملاء الموقوفون</span>
-                                <span className={`px-3 py-1 rounded-full text-base font-black ${activeTab === 'inactive' ? 'bg-white/20 text-white' : 'bg-black/10 dark:bg-white/10 text-slate-800 dark:text-white'}`}>
-                                    {inactiveCustomers.length}
-                                </span>
-                            </button>
-                        </div>
+          <AdminFlashAlert flash={flash} />
 
-                        <div className="flex items-center gap-3">
-                            {hasFilter && (
-                                <button
-                                    type="button"
-                                    onClick={resetFilter}
-                                    className="flex items-center gap-2.5 px-6 h-16 sm:h-20 rounded-[22px] font-black text-base sm:text-xl transition-all border-2 border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white active:scale-95 shadow-md cursor-pointer"
-                                >
-                                    <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
-                                    <span>إعادة تعيين</span>
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setTempSearchQuery(searchQuery);
-                                    setTempDebtFilter(debtFilter);
-                                    setFilterDrawerOpen(true);
-                                }}
-                                className={`flex items-center gap-3 px-6 sm:px-8 h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl transition-all border-2 active:scale-95 shadow-md cursor-pointer ${
-                                    hasFilter ? 'bg-primary/15 border-primary text-primary shadow-primary/10' : 'spatial-input text-slate-800 dark:text-white hover:border-primary/40'
-                                }`}
-                            >
-                                <SlidersHorizontal className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
-                                <span>الفلترة</span>
-                                {hasFilter && (
-                                    <span className="w-3.5 h-3.5 rounded-full bg-primary animate-pulse" />
-                                )}
-                            </button>
-                        </div>
-                    </div>
+          {/* KPI Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3">
+            <AdminKpiCard
+              title="إجمالي العملاء"
+              value={kpi.total}
+              icon={<Users className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
+              subtitle="العملاء المسجلين بالنظام"
+            />
+            <AdminKpiCard
+              title="إجمالي المشتريات"
+              value={formatMoney(kpi.purchases)}
+              unit={CURRENCY_LABEL}
+              icon={<ShoppingBag className="w-5 h-5 modern:w-4 modern:h-4 text-info" />}
+              subtitle="المبيعات التراكمية"
+            />
+            <AdminKpiCard
+              title="إجمالي التحصيلات"
+              value={formatMoney(kpi.paid)}
+              unit={CURRENCY_LABEL}
+              icon={<ArrowDownLeft className="w-5 h-5 modern:w-4 modern:h-4 text-success" />}
+              highlightColor="text-success"
+              subtitle="المدفوعات المستلمة"
+            />
+            <AdminKpiCard
+              title="إجمالي الديون القائمة"
+              value={formatMoney(kpi.debt)}
+              unit={CURRENCY_LABEL}
+              icon={
+                <Wallet
+                  className={cn(
+                    'w-5 h-5 modern:w-4 modern:h-4',
+                    kpi.debt > 0 ? 'text-warning' : 'text-success'
+                  )}
+                />
+              }
+              highlightColor={kpi.debt > 0 ? 'text-warning' : 'text-success'}
+              subtitle={`${kpi.indebted_count} عميل مدين`}
+            />
+          </div>
 
-                    {/* Customers Table / List */}
-                    <SpatialCard title={`${activeTab === 'active' ? 'العملاء النشطون' : 'العملاء الموقوفون'} (${displayedCustomers.length})`} icon={<Users className="w-6 h-6 text-primary" />}>
-                        {displayedCustomers.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-white/30 gap-4">
-                                <span className="text-6xl">👥</span>
-                                <span className="font-black text-xl">لا يوجد عملاء يطابقون محددات العرض</span>
-                            </div>
-                        ) : (
-                            <>
-                                {/* Desktop Table */}
-                                <div className="overflow-x-auto hidden lg:block">
-                                    <table className="w-full text-right border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-black/5 dark:border-white/5 text-slate-400 text-xs font-black uppercase tracking-widest">
-                                                <th className="px-5 py-4">الاسم</th>
-                                                <th className="px-5 py-4">الهاتف</th>
-                                                <th className="px-5 py-4">إجمالي المشتريات</th>
-                                                <th className="px-5 py-4">إجمالي المدفوع</th>
-                                                <th className="px-5 py-4">المرتجعات</th>
-                                                <th className="px-5 py-4">التسويات</th>
-                                                <th className="px-5 py-4">الرصيد الافتتاحي</th>
-                                                <th className="px-5 py-4">الدين القائم</th>
-                                                <th className="px-5 py-4">الحالة</th>
-                                                <th className="px-5 py-4 text-center">الإجراءات</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-black/5 dark:divide-white/5">
-                                            {displayedCustomers.map(customer => (
-                                                editingId === customer.id ? (
-                                                    <tr key={customer.id} className="bg-primary/5 dark:bg-primary/10">
-                                                        <td className="px-5 py-4" colSpan={10}>
-                                                            <div className="flex flex-col gap-4 p-4 rounded-[20px] bg-white dark:bg-slate-800 border-2 border-primary/30 shadow-lg">
-                                                                <h4 className="text-xl font-black text-primary">تعديل بيانات العميل: {customer.name}</h4>
-                                                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                                                                    <div>
-                                                                        <label className="text-xs font-black text-slate-400 uppercase">الاسم *</label>
-                                                                        <input
-                                                                            value={editForm.data.name}
-                                                                            onChange={e => editForm.setData('name', e.target.value)}
-                                                                            className="spatial-input h-14 rounded-[16px] px-4 font-bold border-2 w-full mt-1"
-                                                                        />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="text-xs font-black text-slate-400 uppercase">الهاتف</label>
-                                                                        <input
-                                                                            value={editForm.data.phone}
-                                                                            onChange={e => editForm.setData('phone', e.target.value)}
-                                                                            className="spatial-input h-14 rounded-[16px] px-4 font-bold border-2 w-full mt-1"
-                                                                        />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="text-xs font-black text-slate-400 uppercase">البريد الإلكتروني</label>
-                                                                        <input
-                                                                            value={editForm.data.email}
-                                                                            onChange={e => editForm.setData('email', e.target.value)}
-                                                                            className="spatial-input h-14 rounded-[16px] px-4 font-bold border-2 w-full mt-1"
-                                                                        />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="text-xs font-black text-slate-400 uppercase">العنوان</label>
-                                                                        <input
-                                                                            value={editForm.data.address}
-                                                                            onChange={e => editForm.setData('address', e.target.value)}
-                                                                            className="spatial-input h-14 rounded-[16px] px-4 font-bold border-2 w-full mt-1"
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                                <div className="flex items-center gap-3 pt-2">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => submitEdit(customer.id)}
-                                                                        disabled={editForm.processing}
-                                                                        className="spatial-button h-14 px-6 rounded-[16px] font-black text-base flex items-center gap-2 cursor-pointer"
-                                                                    >
-                                                                        <Check className="w-5 h-5" /> حفظ التعديلات
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setEditingId(null)}
-                                                                        className="h-14 px-6 rounded-[16px] bg-black/5 dark:bg-white/10 font-black text-base cursor-pointer"
-                                                                    >
-                                                                        إلغاء
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                ) : (
-                                                    <tr key={customer.id} className="hover:bg-primary/5 dark:hover:bg-primary/20 transition-colors group">
-                                                        <td className="px-5 py-6 font-black text-slate-800 dark:text-white text-2xl">
-                                                            {customer.name}
-                                                            {customer.address && <p className="text-xs font-bold text-slate-400 dark:text-white/40 mt-0.5">{customer.address}</p>}
-                                                        </td>
-                                                        <td className="px-5 py-6 font-bold text-slate-600 dark:text-white/70 text-xl whitespace-nowrap">{customer.phone ?? '—'}</td>
-                                                        <td className="px-5 py-6 font-black text-slate-800 dark:text-white text-2xl whitespace-nowrap">{fmt(customer.total_purchases)} <span className="text-sm font-bold text-slate-400">د.ل</span></td>
-                                                        <td className="px-5 py-6 font-black text-emerald-600 dark:text-emerald-400 text-2xl whitespace-nowrap">{fmt(customer.total_paid)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                        <td className="px-5 py-6 font-black text-blue-500 text-2xl whitespace-nowrap">{fmt(customer.total_returns)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                        <td className="px-5 py-6 font-black text-purple-500 text-2xl whitespace-nowrap">{fmt(customer.total_settlements)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                        <td className="px-5 py-6 font-black text-slate-500 dark:text-white/60 text-xl whitespace-nowrap">{fmt(customer.opening_balance)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                        <td className="px-5 py-6 whitespace-nowrap">
-                                                            <span className={`font-black text-2xl sm:text-3xl ${parseFloat(customer.total_debt) > 0 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                                                {fmt(customer.total_debt)} <span className="text-sm font-bold opacity-75">د.ل</span>
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-5 py-6 whitespace-nowrap">
-                                                            <span className={`text-base font-black px-4 py-2 rounded-[14px] ${customer.is_active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-black/5 dark:bg-white/8 text-slate-400 border border-black/5'}`}>
-                                                                {customer.is_active ? 'نشط' : 'موقوف'}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-5 py-6 text-center whitespace-nowrap">
-                                                            {customer.id === 1 ? (
-                                                                <span className="text-base font-black px-5 py-2.5 rounded-[16px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">افتراضي</span>
-                                                            ) : (
-                                                                <div className="flex items-center justify-center gap-3">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => startEdit(customer)}
-                                                                        className="flex items-center gap-2.5 px-6 sm:px-8 h-14 sm:h-16 rounded-[20px] border-2 border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all font-black text-base sm:text-xl active:scale-95 shadow-md cursor-pointer"
-                                                                    >
-                                                                        <Pencil className="w-5 h-5 sm:w-6 sm:h-6" /> تعديل
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => toggleActive(customer)}
-                                                                        className={`flex items-center gap-2.5 px-6 sm:px-8 h-14 sm:h-16 rounded-[20px] border-2 transition-all font-black text-base sm:text-xl active:scale-95 shadow-md cursor-pointer ${
-                                                                            customer.is_active
-                                                                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white'
-                                                                                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white'
-                                                                        }`}
-                                                                    >
-                                                                        <Power className="w-5 h-5 sm:w-6 sm:h-6" /> {customer.is_active ? 'إيقاف' : 'تنشيط'}
-                                                                    </button>
-                                                                </div>
-                                                            )}
-                                                        </td>
-                                                    </tr>
-                                                )
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Mobile Cards */}
-                                <div className="flex flex-col gap-4 lg:hidden">
-                                    {displayedCustomers.map(customer => (
-                                        <div key={customer.id} className="p-6 rounded-[28px] bg-black/3 dark:bg-white/3 border-2 border-black/5 dark:border-white/10 flex flex-col gap-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <span className="font-black text-slate-800 dark:text-white text-2xl">{customer.name}</span>
-                                                    {customer.phone && <p className="text-lg font-bold text-slate-500 dark:text-white/60 mt-0.5">{customer.phone}</p>}
-                                                </div>
-                                                <span className={`text-base font-black px-4 py-2 rounded-[14px] ${customer.is_active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-black/5 dark:bg-white/8 text-slate-400'}`}>
-                                                    {customer.is_active ? 'نشط' : 'موقوف'}
-                                                </span>
-                                            </div>
-
-                                            <div className="grid grid-cols-2 gap-3 p-4 rounded-[20px] bg-black/3 dark:bg-white/5">
-                                                <div>
-                                                    <span className="text-xs font-black text-slate-400 uppercase">إجمالي المشتريات</span>
-                                                    <p className="font-black text-xl text-slate-800 dark:text-white">{fmt(customer.total_purchases)} د.ل</p>
-                                                </div>
-                                                <div>
-                                                    <span className="text-xs font-black text-slate-400 uppercase">الدين الحالي</span>
-                                                    <p className={`font-black text-xl ${parseFloat(customer.total_debt) > 0 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                                        {fmt(customer.total_debt)} د.ل
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {customer.id !== 1 && (
-                                                <div className="flex items-center gap-3 pt-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => startEdit(customer)}
-                                                        className="flex-1 flex items-center justify-center gap-2.5 h-16 sm:h-18 rounded-[22px] border-2 border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all font-black text-lg sm:text-xl shadow-md active:scale-95 cursor-pointer"
-                                                    >
-                                                        <Pencil className="w-5 h-5" /> تعديل
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => toggleActive(customer)}
-                                                        className={`flex-1 flex items-center justify-center gap-2.5 h-16 sm:h-18 rounded-[22px] border-2 transition-all font-black text-lg sm:text-xl shadow-md active:scale-95 cursor-pointer ${
-                                                            customer.is_active
-                                                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white'
-                                                                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white'
-                                                        }`}
-                                                    >
-                                                        <Power className="w-5 h-5" /> {customer.is_active ? 'إيقاف' : 'تنشيط'}
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </SpatialCard>
-                </div>
-
+          {/* Header Action Bar: Tabs & Filter Button */}
+          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
+            <div className="flex flex-wrap gap-3 modern:gap-2">
+              <button
+                type="button"
+                onClick={() => switchTab('active')}
+                className={cn(
+                  buttonVariants({
+                    variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  'font-number'
+                )}
+              >
+                العملاء النشطون ({activeCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab('inactive')}
+                className={cn(
+                  buttonVariants({
+                    variant: activeTab === 'inactive' ? 'dashboard-primary' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  'font-number'
+                )}
+              >
+                العملاء الموقوفون ({inactiveCount})
+              </button>
             </div>
 
-            {/* Reusable Admin Filter Drawer */}
-            <AdminFilterDrawer
-                isOpen={filterDrawerOpen}
-                onClose={() => setFilterDrawerOpen(false)}
-                title="تصفية العملاء"
-                searchQuery={tempSearchQuery}
-                onSearchChange={setTempSearchQuery}
-                searchPlaceholder="أدخل اسم العميل، الهاتف، أو العنوان..."
-                searchLabel="بحث بالاسم أو الهاتف أو البريد"
-                onApply={applyFilter}
-                onReset={resetFilter}
-            >
-                {/* Debt Filter Options */}
-                <div className="flex flex-col gap-2">
-                    <label className="text-sm font-black text-slate-500 dark:text-white/50 uppercase tracking-widest">حالة الدين</label>
-                    <div className="grid grid-cols-3 gap-3">
-                        {[
-                            { id: 'all', label: 'الكل' },
-                            { id: 'indebted', label: 'مدينون فقط' },
-                            { id: 'clear', label: 'بدون ديون' },
-                        ].map(opt => (
-                            <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => setTempDebtFilter(opt.id as any)}
-                                className={`h-16 rounded-[18px] font-black text-lg transition-all border-2 cursor-pointer ${
-                                    tempDebtFilter === opt.id
-                                        ? 'bg-primary text-white border-primary shadow-md'
-                                        : 'bg-black/5 dark:bg-white/8 text-slate-600 dark:text-white/60 border-transparent hover:bg-black/10'
-                                }`}
-                            >
-                                {opt.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            </AdminFilterDrawer>
+            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                className={buttonVariants({
+                  variant: hasFilter ? 'dashboard-primary' : 'dashboard-secondary',
+                  size: 'dashboard',
+                })}
+              >
+                <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4" />
+                <span>تصفية العملاء</span>
+                {hasFilter && (
+                  <span className="px-2 py-0.5 rounded-badge bg-primary-foreground text-primary font-number text-xs font-black">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
 
-        </AppShell>
-    );
+              {hasFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilter}
+                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                >
+                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <span>إعادة تعيين</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Customers List */}
+          <SpatialCard
+            title={`${activeTab === 'active' ? 'العملاء النشطون' : 'العملاء الموقوفون'} (${customers.total})`}
+            icon={<Users className="w-5 h-5 text-primary" />}
+          >
+            {displayCustomers.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+                <div className="w-16 h-16 rounded-card bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
+                  <Users className="w-7 h-7" />
+                </div>
+                <p className="text-lg modern:text-base font-bold text-muted-foreground">
+                  لا يوجد عملاء يطابقون محددات العرض
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Desktop Table */}
+                <div className="hidden lg:block">
+                  <DashboardDataTable
+                    minWidthClass="min-w-full"
+                    headerRow={
+                      <>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-start">الاسم</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-start">الهاتف</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المشتريات</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المدفوع</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المرتجعات</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">التسويات</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">
+                          الرصيد الافتتاحي
+                        </th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">الدين القائم</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">الحالة</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center w-px whitespace-nowrap">
+                          الإجراءات
+                        </th>
+                      </>
+                    }
+                  >
+                    {displayCustomers.map((customer) => {
+                      const debt = parseFloat(customer.total_debt) || 0;
+                      return (
+                        <tr key={customer.id} className="hover:bg-primary/5 transition-colors">
+                          <td className="p-4 modern:px-4 modern:py-3.5">
+                            <span className="font-black text-foreground modern:text-base block">
+                              {customer.name}
+                            </span>
+                            {customer.address && (
+                              <span className="text-xs font-bold text-muted-foreground mt-0.5 block">
+                                {customer.address}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 font-number font-bold text-muted-foreground whitespace-nowrap dir-ltr text-right">
+                            {customer.phone ?? '—'}
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-foreground modern:text-sm whitespace-nowrap">
+                            {formatMoney(customer.total_purchases)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-success modern:text-sm whitespace-nowrap">
+                            {formatMoney(customer.total_paid)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-warning modern:text-sm whitespace-nowrap">
+                            {formatMoney(customer.total_returns)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-info modern:text-sm whitespace-nowrap">
+                            {formatMoney(customer.total_settlements)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-bold text-muted-foreground modern:text-sm whitespace-nowrap">
+                            {formatMoney(customer.opening_balance)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
+                            <span
+                              className={cn(
+                                'font-number font-black text-lg modern:text-base',
+                                debt > 0
+                                  ? 'text-warning'
+                                  : debt < 0
+                                    ? 'text-info'
+                                    : 'text-success'
+                              )}
+                            >
+                              {formatMoney(customer.total_debt)}{' '}
+                              <span className="text-xs font-bold text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
+                            <span
+                              className={cn(
+                                'px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge text-xs font-black border',
+                                customer.is_active
+                                  ? 'bg-success/15 text-success border-success/30'
+                                  : 'bg-surface-subtle text-muted-foreground border-borderSubtle'
+                              )}
+                            >
+                              {customer.is_active ? 'نشط' : 'موقوف'}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center w-px whitespace-nowrap">
+                            <CustomerActionButtons
+                              customer={customer}
+                              onEdit={(c) => setFormModal({ open: true, customer: c })}
+                              layout="table"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </DashboardDataTable>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                  {displayCustomers.map((customer) => {
+                    const debt = parseFloat(customer.total_debt) || 0;
+                    return (
+                      <div
+                        key={customer.id}
+                        className="rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm"
+                      >
+                        <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="font-black text-lg modern:text-base text-foreground block truncate">
+                              {customer.name}
+                            </span>
+                            {customer.phone && (
+                              <span className="text-sm font-number font-bold text-muted-foreground dir-ltr inline-block mt-0.5">
+                                {customer.phone}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={cn(
+                              'px-2.5 py-1 rounded-badge text-xs font-black border shrink-0',
+                              customer.is_active
+                                ? 'bg-success/15 text-success border-success/30'
+                                : 'bg-surface-elevated text-muted-foreground border-borderSubtle'
+                            )}
+                          >
+                            {customer.is_active ? 'نشط' : 'موقوف'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 px-5 py-4 modern:px-4 modern:py-3.5">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">
+                              المشتريات
+                            </span>
+                            <span className="font-number font-black text-base text-foreground">
+                              {formatMoney(customer.total_purchases)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">
+                              المدفوع
+                            </span>
+                            <span className="font-number font-black text-base text-success">
+                              {formatMoney(customer.total_paid)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">
+                              المرتجعات
+                            </span>
+                            <span className="font-number font-black text-base text-warning">
+                              {formatMoney(customer.total_returns)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">
+                              الدين الحالي
+                            </span>
+                            <span
+                              className={cn(
+                                'font-number font-black text-base',
+                                debt > 0
+                                  ? 'text-warning'
+                                  : debt < 0
+                                    ? 'text-info'
+                                    : 'text-success'
+                              )}
+                            >
+                              {formatMoney(customer.total_debt)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                          <CustomerActionButtons
+                            customer={customer}
+                            onEdit={(c) => setFormModal({ open: true, customer: c })}
+                            layout="card"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <Pagination links={customers.links} lastPage={customers.last_page} />
+              </>
+            )}
+          </SpatialCard>
+        </div>
+      </AppShell>
+
+      <FilterDrawer
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية العملاء"
+        subtitle="البحث بالاسم أو الهاتف وتحديد حالة الرصيد والديون"
+        activeCount={activeFilterCount}
+        applyFilter={applyFilter}
+        resetFilter={resetFilter}
+        hasFilter={hasFilter}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
+                <Search className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">البحث السريع</span>
+            </h4>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-black text-muted-foreground">
+                الاسم أو الهاتف أو البريد أو العنوان
+              </label>
+              <div className="relative">
+                <input
+                  value={fSearch}
+                  onChange={(e) => setFSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && applyFilter()}
+                  placeholder="ابحث عن عميل..."
+                  className="spatial-input h-11 rounded-control px-4 pl-10 text-sm font-bold border w-full"
+                />
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
+                <Wallet className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">حالة الدين</span>
+            </h4>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'all', label: 'الكل' },
+                { id: 'indebted', label: 'مدينون فقط' },
+                { id: 'clear', label: 'بدون ديون' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFDebt(opt.id as 'all' | 'indebted' | 'clear')}
+                  className={cn(
+                    'h-11 rounded-control font-black text-sm transition-all border cursor-pointer',
+                    fDebt === opt.id
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'bg-card text-muted-foreground border-borderSubtle hover:text-foreground hover:border-primary/40'
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </FilterDrawer>
+
+      <CustomerFormModal
+        isOpen={formModal.open}
+        customer={formModal.customer}
+        onClose={() => setFormModal({ open: false, customer: null })}
+      />
+    </>
+  );
 }
