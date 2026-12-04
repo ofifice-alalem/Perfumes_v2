@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from '@inertiajs/react';
-import { X, Check, Ruler, Hash, Lock } from 'lucide-react';
+import { X, Check, Ruler, Hash } from 'lucide-react';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { buttonVariants } from '@/components/ui/button';
-import { formatQuantity } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { SizeRecord } from './SizeActionButtons';
 
@@ -51,10 +50,6 @@ export function SizeDrawer({ open, editingSize, onClose }: SizeDrawerProps) {
   }, [open, showPad, onClose]);
 
   if (!open) return null;
-
-  const isValueLocked = Boolean(
-    editingSize && (editingSize.invoice_items_count ?? 0) > 0
-  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -145,50 +140,35 @@ export function SizeDrawer({ open, editingSize, onClose }: SizeDrawerProps) {
                   القيمة الحجمية (ملي) *
                 </label>
 
-                {isValueLocked ? (
-                  <>
-                    <div className="h-12 rounded-control px-4 bg-surface-subtle border border-borderSubtle flex items-center justify-between gap-2 text-sm font-black text-foreground">
-                      <span className="font-number">{formatQuantity(form.data.value)} ملي</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-warning">
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>مقفل</span>
-                      </span>
-                    </div>
-                    <p className="text-xs font-bold text-warning">
-                      لا يمكن تعديل القيمة الحجمية لأن الحجم مرتبط بـ {editingSize?.invoice_items_count} بند مبيعات تاريخي.
-                    </p>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative flex-1">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        value={form.data.value}
-                        onChange={(e) => form.setData('value', e.target.value)}
-                        placeholder="0"
-                        className="spatial-input w-full h-14 modern:h-12 rounded-control px-4 pl-14 text-lg font-number font-black text-foreground"
-                      />
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-muted-foreground pointer-events-none">
-                        ملي
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPad(true)}
-                      className={cn(
-                        buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                        'w-14 h-14 modern:w-12 modern:h-12 rounded-control shrink-0'
-                      )}
-                      title="لوحة الأرقام"
-                      aria-label="فتح لوحة الأرقام"
-                    >
-                      <Hash className="w-5 h-5" />
-                    </button>
+                <div className="flex items-center gap-2.5">
+                  <div className="relative flex-1">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={form.data.value}
+                      onChange={(e) => form.setData('value', e.target.value)}
+                      placeholder="0"
+                      className="spatial-input w-full h-14 modern:h-12 rounded-control px-4 pl-14 text-lg font-number font-black text-foreground"
+                    />
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-muted-foreground pointer-events-none">
+                      ملي
+                    </span>
                   </div>
-                )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPad(true)}
+                    className={cn(
+                      buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
+                      'w-14 h-14 modern:w-12 modern:h-12 rounded-control shrink-0'
+                    )}
+                    title="لوحة الأرقام"
+                    aria-label="فتح لوحة الأرقام"
+                  >
+                    <Hash className="w-5 h-5" />
+                  </button>
+                </div>
 
                 {form.errors.value && (
                   <p className="text-xs text-destructive font-bold">{form.errors.value}</p>

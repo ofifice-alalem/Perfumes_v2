@@ -7,7 +7,6 @@ use App\Repositories\Contracts\SizeRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -66,12 +65,6 @@ class SizeController extends Controller
             'value.numeric'  => 'قيمة الحجم يجب أن تكون رقماً صحيحاً',
             'value.min'      => 'قيمة الحجم يجب أن تكون أكبر من صفر',
         ]);
-
-        if (abs((float) $size->value - (float) $data['value']) > 0.0001 && $size->invoiceItems()->exists()) {
-            throw ValidationException::withMessages([
-                'value' => 'لا يمكن تعديل القيمة الحجمية لحجم مرتبط بفواتير مبيعات سابقة',
-            ]);
-        }
 
         $data['unit'] = 'ml';
 
