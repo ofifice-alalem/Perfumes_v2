@@ -74,17 +74,17 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
       (selectedDraftCat.unit === 'ml' && !selectedDraftCat.is_operational));
 
   const sectionCardCls =
-    'p-5 rounded-card border legacy:border-2 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] legacy:border-black/15 dark:legacy:border-white/15 modern:bg-surface-subtle modern:border-borderSubtle flex flex-col gap-4';
+    'p-5 rounded-card shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-4';
 
   const sectionHeaderCls =
-    'text-base modern:text-sm font-black flex items-center gap-3 border-b border-borderSubtle pb-3 select-none';
+    'text-base modern:text-sm font-black flex items-center gap-3 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3 select-none';
 
   const optionBtnCls = (active: boolean) =>
     cn(
       'flex items-center justify-between px-4 h-13 modern:h-11 rounded-control font-black text-sm sm:text-base modern:text-sm transition-all active:scale-[0.98] border legacy:border-2 cursor-pointer select-none touch-manipulation',
       active
-        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-        : 'legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] legacy:border-black/15 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/40 hover:bg-primary/5'
+        ? 'bg-primary text-primary-foreground border-primary shadow-md'
+        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 hover:bg-primary/5'
     );
 
   return createPortal(
@@ -115,7 +115,7 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-control bg-surface-subtle hover:bg-destructive/15 hover:text-destructive border border-borderSubtle flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 legacy:rounded-full modern:rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 modern:bg-surface-subtle hover:bg-muted border legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center justify-center text-muted-foreground hover:text-foreground transition-all active:scale-90 cursor-pointer shrink-0"
             aria-label="إغلاق"
           >
             <X className="w-5 h-5" />

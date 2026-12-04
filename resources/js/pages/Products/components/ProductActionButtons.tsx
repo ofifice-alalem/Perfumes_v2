@@ -93,8 +93,8 @@ export const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         <button
           type="button"
           className={cn(
-            buttonVariants({ variant: 'dashboard-destructive', size: actionSize }),
-            'cursor-pointer whitespace-nowrap',
+            buttonVariants({ variant: 'dashboard-destructive-solid', size: actionSize }),
+            'cursor-pointer whitespace-nowrap shadow-sm',
             isCard && 'w-full justify-center'
           )}
         >
