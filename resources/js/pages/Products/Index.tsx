@@ -499,19 +499,17 @@ export default function ProductsIndex({
                   <th className="p-3.5 modern:px-3 modern:py-3 text-center w-12">#</th>
                   <th className="p-3.5 modern:px-3 modern:py-3 text-start">المنتج والتصنيف</th>
                   <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
-                    السعر العادي / التير
-                  </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center text-warning whitespace-nowrap">
-                    أقل سعر
+                    <span>السعر العادي</span>
+                    <span className="mx-1.5 text-muted-foreground/50">|</span>
+                    <span className="text-warning">أقل سعر</span>
                   </th>
                   <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
                     حجم العبوة
                   </th>
                   <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
-                    سعر العبوة
-                  </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center text-warning whitespace-nowrap">
-                    أقل للعبوة
+                    <span>سعر العبوة</span>
+                    <span className="mx-1.5 text-muted-foreground/50">|</span>
+                    <span className="text-warning">أقل للعبوة</span>
                   </th>
                   <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
                     الرصيد
@@ -528,8 +526,11 @@ export default function ProductsIndex({
                 const unitText = product.category
                   ? unitLabels[product.category.unit] || ''
                   : '';
-                const hasUnitPrices =
-                  product.selling_type === 'unit_priced' && !product.category?.is_operational;
+
+                const splitBoxCls =
+                  'inline-flex items-stretch rounded-control overflow-hidden border legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-xs';
+                const splitDividerCls =
+                  'w-px legacy:bg-black/15 dark:legacy:bg-white/20 modern:bg-borderSubtle self-stretch';
 
                 return (
                   <tr
@@ -555,7 +556,7 @@ export default function ProductsIndex({
 
                     <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
                       {product.selling_type === 'tier_based' ? (
-                        <span className="inline-flex items-center px-3.5 py-1 rounded-badge bg-primary/15 text-primary border border-primary/25 font-black text-sm">
+                        <span className="inline-flex items-center px-3.5 py-1.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-black text-sm">
                           تير: {product.price_tier?.name ?? 'غير محدد'}
                         </span>
                       ) : product.category?.is_operational ? (
@@ -563,25 +564,21 @@ export default function ProductsIndex({
                           تشغيلي
                         </span>
                       ) : (
-                        <span className="font-number font-black text-lg text-foreground tracking-tight">
-                          {fmt(product.product_price?.price_per_unit_regular)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground">
-                            {CURRENCY_LABEL}
+                        <div className={splitBoxCls}>
+                          <span className="px-3 py-1.5 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle font-number font-black text-base text-foreground flex items-center gap-1">
+                            <span>{fmt(product.product_price?.price_per_unit_regular)}</span>
+                            <span className="text-[11px] font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
                           </span>
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
-                      {hasUnitPrices ? (
-                        <span className="font-number font-black text-lg text-warning tracking-tight">
-                          {fmt(product.product_price?.price_per_unit_vip)}{' '}
-                          <span className="text-xs font-bold text-warning/85">
-                            {CURRENCY_LABEL}
+                          <span className={splitDividerCls} />
+                          <span className="px-3 py-1.5 bg-warning/10 font-number font-black text-base text-warning flex items-center gap-1">
+                            <span>{fmt(product.product_price?.price_per_unit_vip)}</span>
+                            <span className="text-[11px] font-bold text-warning/85">
+                              {CURRENCY_LABEL}
+                            </span>
                           </span>
-                        </span>
-                      ) : (
-                        <span className="text-base font-bold text-muted-foreground/45">—</span>
+                        </div>
                       )}
                     </td>
 
@@ -598,25 +595,21 @@ export default function ProductsIndex({
 
                     <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
                       {product.original_perfume_detail ? (
-                        <span className="font-number font-black text-lg text-foreground tracking-tight">
-                          {fmt(product.product_price?.full_bottle_regular)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground">
-                            {CURRENCY_LABEL}
+                        <div className={splitBoxCls}>
+                          <span className="px-3 py-1.5 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle font-number font-black text-base text-foreground flex items-center gap-1">
+                            <span>{fmt(product.product_price?.full_bottle_regular)}</span>
+                            <span className="text-[11px] font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
                           </span>
-                        </span>
-                      ) : (
-                        <span className="text-base font-bold text-muted-foreground/45">—</span>
-                      )}
-                    </td>
-
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
-                      {product.original_perfume_detail ? (
-                        <span className="font-number font-black text-lg text-warning tracking-tight">
-                          {fmt(product.product_price?.full_bottle_vip)}{' '}
-                          <span className="text-xs font-bold text-warning/85">
-                            {CURRENCY_LABEL}
+                          <span className={splitDividerCls} />
+                          <span className="px-3 py-1.5 bg-warning/10 font-number font-black text-base text-warning flex items-center gap-1">
+                            <span>{fmt(product.product_price?.full_bottle_vip)}</span>
+                            <span className="text-[11px] font-bold text-warning/85">
+                              {CURRENCY_LABEL}
+                            </span>
                           </span>
-                        </span>
+                        </div>
                       ) : (
                         <span className="text-base font-bold text-muted-foreground/45">—</span>
                       )}
