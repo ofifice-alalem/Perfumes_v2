@@ -8,6 +8,7 @@ import {
   StatActionCard,
   StatusBadge,
   DashboardDataTable,
+  LowStockAlertList,
 } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 import {
@@ -16,7 +17,6 @@ import {
   Truck,
   Users,
   AlertTriangle,
-  Package,
   ArrowLeft,
   CalendarDays,
   ShoppingCart,
@@ -73,12 +73,6 @@ function fmt(n: number | null | undefined): string {
   return isWhole
     ? n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
     : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function getStockBarTone(ratio: number): string {
-  if (ratio <= 25) return 'bg-destructive';
-  if (ratio <= 60) return 'bg-warning';
-  return 'bg-success';
 }
 
 export default function Dashboard() {
@@ -338,6 +332,7 @@ export default function Dashboard() {
           <DashboardCard
             title="تنبيه المخزون المنخفض"
             icon={<AlertTriangle className="w-6 h-6 text-warning modern:w-4 modern:h-4" />}
+            iconTone="warning"
             action={
               <Link
                 href="/reports/stock-status"
@@ -348,40 +343,7 @@ export default function Dashboard() {
               </Link>
             }
           >
-            {low_stock.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-success gap-2 modern:py-10">
-                <Package className="w-12 h-12 opacity-80 modern:w-10 modern:h-10" />
-                <p className="font-black text-lg modern:text-xs">جميع المنتجات بمستويات آمنة</p>
-              </div>
-            ) : (
-              <div className="flex flex-col divide-y divide-borderSubtle modern:divide-y-0 modern:space-y-2.5 modern:max-h-[300px] modern:overflow-y-auto custom-scroll">
-                {low_stock.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-4 flex flex-col gap-2.5 modern:p-2.5 modern:rounded-control modern:border modern:border-borderSubtle modern:bg-surface-subtle modern:gap-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-base font-black text-foreground truncate flex-1 modern:text-xs">
-                        {item.name}
-                      </span>
-                      <span className="text-sm font-black font-number text-warning shrink-0 bg-warning/10 px-3 py-1 rounded-badge border border-warning/20 modern:text-[11px] modern:px-1.5 modern:py-0.5">
-                        {item.stock}{' '}
-                        <span className="font-bold text-muted-foreground">/ {item.min_stock}</span>
-                      </span>
-                    </div>
-                    <div className="h-2.5 rounded-full bg-muted overflow-hidden modern:h-1.5">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all duration-500',
-                          getStockBarTone(item.ratio)
-                        )}
-                        style={{ width: `${Math.min(item.ratio, 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <LowStockAlertList items={low_stock} />
           </DashboardCard>
         </div>
 

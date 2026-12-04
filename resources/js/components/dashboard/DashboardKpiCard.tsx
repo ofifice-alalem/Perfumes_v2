@@ -141,12 +141,12 @@ export function DashboardKpiCard({
 
       <div
         className={cn(
-          'w-full h-2.5 rounded-full overflow-hidden modern:h-1.5 modern:border modern:border-borderSubtle',
+          'w-full h-2.5 rounded-badge overflow-hidden modern:h-2 modern:border modern:border-borderSubtle',
           styles.track
         )}
       >
         <div
-          className={cn('h-full rounded-full transition-all duration-700', styles.bar)}
+          className={cn('h-full rounded-badge transition-all duration-700', styles.bar)}
           style={{ width: `${clampedPct}%` }}
         />
       </div>

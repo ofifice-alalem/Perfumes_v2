@@ -15,3 +15,6 @@ export type { StatusBadgeProps } from './StatusBadge';
 
 export { DashboardDataTable } from './DashboardDataTable';
 export type { DashboardDataTableProps } from './DashboardDataTable';
+
+export { LowStockAlertList } from './LowStockAlertList';
+export type { LowStockAlertListProps, LowStockItem } from './LowStockAlertList';

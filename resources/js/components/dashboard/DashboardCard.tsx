@@ -1,10 +1,20 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+export type CardIconTone = 'primary' | 'warning' | 'success' | 'info';
+
+const iconToneClasses: Record<CardIconTone, string> = {
+  primary: 'modern:bg-primary/10 modern:text-primary modern:border-primary/20',
+  warning: 'modern:bg-warning/10 modern:text-warning modern:border-warning/25',
+  success: 'modern:bg-success/10 modern:text-success modern:border-success/25',
+  info: 'modern:bg-info/10 modern:text-info modern:border-info/25',
+};
+
 export interface DashboardCardProps {
   title?: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  iconTone?: CardIconTone;
   badge?: React.ReactNode;
   action?: React.ReactNode;
   footer?: React.ReactNode;
@@ -21,6 +31,7 @@ export function DashboardCard({
   title,
   subtitle,
   icon,
+  iconTone = 'primary',
   badge,
   action,
   footer,
@@ -36,7 +47,12 @@ export function DashboardCard({
         <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-6 lg:pb-4 modern:px-3.5 modern:py-3 modern:border-b modern:border-borderSubtle modern:bg-surface-elevated">
           <div className="flex items-center gap-3 modern:gap-2 min-w-0">
             {icon && (
-              <div className="shrink-0 text-muted-foreground modern:w-6 modern:h-6 modern:rounded-badge modern:bg-primary/10 modern:text-primary modern:border modern:border-primary/20 modern:flex modern:items-center modern:justify-center">
+              <div
+                className={cn(
+                  'shrink-0 text-muted-foreground modern:w-6 modern:h-6 modern:rounded-badge modern:border modern:flex modern:items-center modern:justify-center',
+                  iconToneClasses[iconTone]
+                )}
+              >
                 {icon}
               </div>
             )}
