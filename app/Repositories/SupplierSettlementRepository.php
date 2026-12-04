@@ -15,12 +15,28 @@ class SupplierSettlementRepository extends Repository implements SupplierSettlem
         return SupplierSettlement::class;
     }
 
-    public function paginated(int $perPage = 20)
+    public function paginated(int $perPage = 30)
     {
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $tab = request()->input('filter.tab', 'active');
 
-        return QueryBuilder::for($this->model->withTrashed()->where('period_id', $periodId)->with(['supplier', 'purchase', 'purchaseReturn', 'paymentMethod']))
+        $query = $this->model->where('period_id', $periodId)
+            ->with([
+                'supplier',
+                'purchase'       => fn($q) => $q->withTrashed(),
+                'purchaseReturn' => fn($q) => $q->withTrashed(),
+                'paymentMethod',
+            ]);
+
+        if ($tab === 'deleted') {
+            $query->onlyTrashed();
+        } else {
+            $query->withoutTrashed();
+        }
+
+        return QueryBuilder::for($query)
             ->allowedFilters(
+                AllowedFilter::callback('tab', fn($q, $v) => $v === 'deleted' ? $q->onlyTrashed() : $q->withoutTrashed()),
                 AllowedFilter::exact('supplier_id'),
                 AllowedFilter::exact('purchase_id'),
                 AllowedFilter::exact('payment_method_id'),
@@ -33,5 +49,16 @@ class SupplierSettlementRepository extends Repository implements SupplierSettlem
             ->defaultSort('-created_at')
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    public function getStatusCounts(): array
+    {
+        $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $base = $this->model->where('period_id', $periodId);
+
+        return [
+            'active'  => (clone $base)->withoutTrashed()->count(),
+            'deleted' => (clone $base)->onlyTrashed()->count(),
+        ];
     }
 }

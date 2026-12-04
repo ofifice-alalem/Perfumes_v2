@@ -196,10 +196,10 @@ Route::middleware('auth')->group(function () {
 
         // Supplier Settlements
         Route::get('supplier-settlements', [SupplierSettlementController::class, 'index'])->name('supplier-settlements.index');
-        Route::get('supplier-settlements/{id}', [SupplierSettlementController::class, 'show'])->name('supplier-settlements.show');
+        Route::get('supplier-settlements/{id}', [SupplierSettlementController::class, 'show'])->whereNumber('id')->name('supplier-settlements.show');
         Route::post('supplier-settlements', [SupplierSettlementController::class, 'store'])->name('supplier-settlements.store');
-        Route::delete('supplier-settlements/{id}', [SupplierSettlementController::class, 'destroy'])->name('supplier-settlements.destroy');
-        Route::post('supplier-settlements/{id}/restore', [SupplierSettlementController::class, 'restore'])->name('supplier-settlements.restore');
+        Route::delete('supplier-settlements/{id}', [SupplierSettlementController::class, 'destroy'])->whereNumber('id')->name('supplier-settlements.destroy');
+        Route::post('supplier-settlements/{id}/restore', [SupplierSettlementController::class, 'restore'])->whereNumber('id')->name('supplier-settlements.restore');
 
         // Purchase Returns
         Route::get('purchase-returns', [PurchaseReturnController::class, 'index'])->name('purchase-returns.index');
