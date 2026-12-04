@@ -180,7 +180,8 @@ Route::middleware('auth')->group(function () {
         // Customers & Suppliers
         Route::resource('customers', CustomerController::class)->except(['create', 'edit', 'show', 'destroy'])->whereNumber('customer');
         Route::patch('customers/{customer}/toggle', [CustomerController::class, 'toggle'])->whereNumber('customer')->name('customers.toggle');
-        Route::resource('suppliers', SupplierController::class)->except(['create', 'edit', 'show', 'destroy']);
+        Route::resource('suppliers', SupplierController::class)->except(['create', 'edit', 'show', 'destroy'])->whereNumber('supplier');
+        Route::patch('suppliers/{supplier}/toggle', [SupplierController::class, 'toggle'])->whereNumber('supplier')->name('suppliers.toggle');
 
         // Purchases
         Route::resource('purchases', PurchaseController::class)->except(['edit'])->whereNumber('purchase');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SupplierRequest;
+use App\Models\Supplier;
 use App\Repositories\Contracts\SupplierRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -15,7 +16,9 @@ class SupplierController extends Controller
     public function index(): Response
     {
         return Inertia::render('Suppliers/Index', [
-            'suppliers' => $this->suppliers->allOrdered(),
+            'suppliers' => $this->suppliers->paginated(30),
+            'counts'    => fn() => $this->suppliers->getStatusCounts(),
+            'summary'   => fn() => $this->suppliers->getSummaryStats(),
         ]);
     }
 
@@ -35,6 +38,8 @@ class SupplierController extends Controller
             return back()->with('error', 'لا يمكن تعديل المورد النقدي');
         }
 
+        Supplier::findOrFail($id);
+
         $data = $request->validated();
         $data['is_active'] = $request->boolean('is_active', true);
 
@@ -43,4 +48,16 @@ class SupplierController extends Controller
         return back()->with('success', 'تم تحديث المورد بنجاح');
     }
 
+    public function toggle(int $id): RedirectResponse
+    {
+        if ($id === 1) {
+            return back()->with('error', 'لا يمكن إيقاف المورد النقدي');
+        }
+
+        $supplier = Supplier::findOrFail($id);
+        $nextState = !$supplier->is_active;
+        $supplier->update(['is_active' => $nextState]);
+
+        return back()->with('success', $nextState ? 'تم تنشيط المورد بنجاح' : 'تم إيقاف المورد بنجاح');
+    }
 }
