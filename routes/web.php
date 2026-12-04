@@ -227,10 +227,10 @@ Route::middleware('auth')->group(function () {
 
         // Payments (Customer)
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
-        Route::get('payments/{id}', [PaymentController::class, 'show'])->name('payments.show');
+        Route::get('payments/{id}', [PaymentController::class, 'show'])->whereNumber('id')->name('payments.show');
         Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
-        Route::delete('payments/{id}', [PaymentController::class, 'destroy'])->name('payments.destroy');
-        Route::post('payments/{id}/restore', [PaymentController::class, 'restore'])->name('payments.restore');
+        Route::delete('payments/{id}', [PaymentController::class, 'destroy'])->whereNumber('id')->name('payments.destroy');
+        Route::post('payments/{id}/restore', [PaymentController::class, 'restore'])->whereNumber('id')->name('payments.restore');
 
         // Settlements (Customer)
         Route::get('settlements', [SettlementController::class, 'index'])->name('settlements.index');

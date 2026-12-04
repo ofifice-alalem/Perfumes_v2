@@ -20,10 +20,12 @@ class PaymentController extends Controller
     public function index(): Response
     {
         return Inertia::render('Payments/Index', [
-            'payments'       => $this->payments->paginated(30),
-            'customers'      => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'total_debt', 'is_active']),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'products'       => Product::orderBy('name')->get(['id', 'name']),
+            'payments'          => $this->payments->paginated(30),
+            'counts'            => fn() => $this->payments->getStatusCounts(),
+            'customers'         => fn() => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'total_debt', 'is_active']),
+            'paymentMethods'    => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'products'          => fn() => Product::orderBy('name')->get(['id', 'name']),
+            'canManagePayments' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -67,6 +69,8 @@ class PaymentController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح لك بحذف الدفعات.');
+
         $payment   = Payment::findOrFail($id);
         $invoiceId = $payment->invoice_id;
         $payment->delete();
@@ -77,6 +81,8 @@ class PaymentController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح لك باستعادة الدفعات.');
+
         Payment::withTrashed()->findOrFail($id)->restore();
         return back()->with('success', 'تم استعادة الدفعة بنجاح');
     }

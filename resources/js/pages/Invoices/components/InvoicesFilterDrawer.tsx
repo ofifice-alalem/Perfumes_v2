@@ -1,8 +1,5 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
-import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { FilterDrawer } from '@/components/ui/FilterDrawer';
 
 interface InvoicesFilterDrawerProps {
   isOpen: boolean;
@@ -15,98 +12,14 @@ interface InvoicesFilterDrawerProps {
 }
 
 /**
- * Slide-over filter drawer for advanced invoice searching.
- * Styled through centralized design tokens and [data-visual-theme] variants.
+ * Slide-over filter drawer wrapper for advanced invoice searching.
  */
-export function InvoicesFilterDrawer({
-  isOpen,
-  activeCount = 0,
-  onClose,
-  applyFilter,
-  resetFilter,
-  hasFilter,
-  children,
-}: InvoicesFilterDrawerProps) {
-  if (!isOpen) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex justify-start dir-rtl">
-      <div
-        className="absolute inset-0 bg-foreground/40 dark:bg-background/80 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
-        onClick={onClose}
-      />
-
-      <div
-        data-drawer-panel
-        className="relative w-full sm:w-[760px] lg:w-[1040px] max-w-[95vw] h-full spatial-drawer shadow-xl flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 modern:px-6 modern:py-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0 bg-transparent modern:bg-surface-subtle">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/12 border border-primary/25 flex items-center justify-center text-primary shrink-0">
-              <SlidersHorizontal className="w-6 h-6 modern:w-5 modern:h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-black text-foreground text-xl sm:text-2xl modern:text-xl">
-                  تصفية الفواتير المتقدمة
-                </h3>
-                {activeCount > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-number font-black">
-                    {activeCount}
-                  </span>
-                )}
-              </div>
-              <p className="text-sm modern:text-sm font-bold text-muted-foreground mt-0.5">
-                حدد معايير البحث لتضييق نتائج الفواتير بدقة
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-11 h-11 modern:w-9 modern:h-9 rounded-control bg-surface-elevated border border-borderSubtle hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground text-muted-foreground flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-          >
-            <X className="w-5 h-5 modern:w-4 modern:h-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 modern:p-5 space-y-5 modern:space-y-4 custom-scroll">
-          {children}
-        </div>
-
-        {/* Sticky Footer */}
-        <div className="px-6 py-4 modern:py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle bg-transparent modern:bg-surface-subtle flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={applyFilter}
-            className={cn(
-              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'flex-1 justify-center modern:h-12 modern:text-base'
-            )}
-          >
-            <Search className="w-5 h-5 modern:w-4 modern:h-4" />
-            <span>تطبيق الفلتر</span>
-          </button>
-
-          {hasFilter && (
-            <button
-              type="button"
-              onClick={resetFilter}
-              className={cn(
-                buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
-                'shrink-0 modern:h-12 modern:px-6 modern:min-w-[160px] modern:text-base'
-              )}
-            >
-              <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
-              <span>إعادة تعيين</span>
-            </button>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
+export function InvoicesFilterDrawer(props: InvoicesFilterDrawerProps) {
+  return (
+    <FilterDrawer
+      title="تصفية الفواتير المتقدمة"
+      subtitle="حدد معايير البحث لتضييق نتائج الفواتير بدقة"
+      {...props}
+    />
   );
 }
