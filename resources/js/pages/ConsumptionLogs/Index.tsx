@@ -227,9 +227,9 @@ export default function ConsumptionLogsIndex({
                         </span>
                       </div>
 
-                      <div className="w-full h-2 rounded-full bg-destructive/15 overflow-hidden">
+                      <div className="w-full h-2 legacy:rounded-full modern:rounded-badge bg-destructive/15 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-destructive transition-all duration-500"
+                          className="h-full legacy:rounded-full modern:rounded-badge bg-destructive transition-all duration-500"
                           style={{ width: `${Math.min(100, Math.max(0, Number(consumedPct)))}%` }}
                         />
                       </div>
@@ -259,9 +259,9 @@ export default function ConsumptionLogsIndex({
                         </span>
                       </div>
 
-                      <div className="w-full h-2 rounded-full bg-success/15 overflow-hidden">
+                      <div className="w-full h-2 legacy:rounded-full modern:rounded-badge bg-success/15 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-success transition-all duration-500"
+                          className="h-full legacy:rounded-full modern:rounded-badge bg-success transition-all duration-500"
                           style={{ width: `${Math.min(100, Math.max(0, Number(remainingPct)))}%` }}
                         />
                       </div>

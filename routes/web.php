@@ -100,7 +100,7 @@ Route::middleware('auth')->group(function () {
         Route::post('settings/node-printer/print-batch-labels', [NodeThermalPrinterController::class, 'printBatchLabelsDirect'])->name('settings.node-printer.print-batch-labels');
     });
 
-        Route::resource('categories', CategoryController::class)->except(['create', 'edit', 'show']);
+        Route::resource('categories', CategoryController::class)->except(['create', 'edit', 'show'])->whereNumber('category');
         Route::resource('sizes', SizeController::class)->except(['create', 'edit', 'show']);
         Route::resource('price-tiers', PriceTierController::class)->except(['create', 'edit', 'show']);
         Route::put('price-tiers/{id}/prices', [PriceTierController::class, 'updatePrices'])->name('price-tiers.prices');

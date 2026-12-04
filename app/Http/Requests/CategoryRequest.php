@@ -11,6 +11,15 @@ class CategoryRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('name')) {
+            $this->merge([
+                'name' => trim((string) $this->input('name')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         $categoryId = $this->route('category') ?? $this->route('id');
