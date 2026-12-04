@@ -1,8 +1,11 @@
-import { Link } from '@inertiajs/react';
+import React from 'react';
+import { Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
+import { DeleteModal } from '@/components/ui/DeleteModal';
+import { RestoreModal } from '@/components/ui/RestoreModal';
 import { buttonVariants } from '@/components/ui/button';
-import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
+import { CURRENCY_LABEL, formatDateTime, formatMoney } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import {
   ArrowRight,
@@ -13,6 +16,8 @@ import {
   Wallet,
   StickyNote,
   Link2,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
 
 interface Customer {
@@ -23,8 +28,10 @@ interface Customer {
 }
 interface Invoice {
   id: number;
+  invoice_number?: string | null;
   total: string;
-  payment_status: string;
+  payment_status: 'unpaid' | 'partial' | 'paid' | string;
+  deleted_at?: string | null;
 }
 interface PaymentMethod {
   id: number;
@@ -49,10 +56,29 @@ interface Payment {
 
 interface Props {
   payment: Payment;
+  canManagePayments?: boolean;
   flash?: { success?: string; error?: string };
 }
 
-export default function PaymentsShow({ payment, flash }: Props) {
+const INVOICE_STATUS_META: Record<string, { label: string; cls: string }> = {
+  paid: { label: 'مدفوع', cls: 'bg-success/15 text-success border-success/30' },
+  partial: { label: 'جزئي', cls: 'bg-warning/15 text-warning border-warning/30' },
+  unpaid: { label: 'غير مدفوع', cls: 'bg-destructive/15 text-destructive border-destructive/30' },
+};
+
+const ROW_SURFACE_CLS =
+  'flex items-center justify-between gap-3 p-4 modern:p-3.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle';
+
+function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className={ROW_SURFACE_CLS}>
+      <span className="text-sm font-bold text-muted-foreground">{label}</span>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export default function PaymentsShow({ payment, canManagePayments = false, flash }: Props) {
   const isSoftDeleted = !!payment.deleted_at;
   const customerDebt = parseFloat(payment.customer?.total_debt ?? '0');
 
@@ -68,12 +94,19 @@ export default function PaymentsShow({ payment, flash }: Props) {
     return '/payments';
   })();
 
+  const invoiceDisplayNumber = payment.invoice
+    ? payment.invoice.invoice_number || payment.invoice.id
+    : null;
+  const invoiceStatus = payment.invoice
+    ? INVOICE_STATUS_META[payment.invoice.payment_status]
+    : null;
+
   return (
     <AppShell pageTitle={`تفاصيل دفعة الزبون #${payment.id}`}>
       <div className="flex flex-col gap-5 modern:gap-4 pb-32 lg:pb-8">
         {/* Header Section */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <Link
                 href={backUrl}
@@ -107,18 +140,59 @@ export default function PaymentsShow({ payment, flash }: Props) {
               </div>
             </div>
 
-            {payment.invoice && (
-              <Link
-                href={`/invoices/${payment.invoice.id}`}
-                className={cn(
-                  buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center modern:h-11 modern:text-sm font-number'
-                )}
-              >
-                <FileText className="w-4 h-4" />
-                <span>عرض الفاتورة #{payment.invoice.id}</span>
-              </Link>
-            )}
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {payment.invoice && (
+                <Link
+                  href={`/invoices/${payment.invoice.id}`}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
+                    'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm font-number'
+                  )}
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>عرض الفاتورة #{invoiceDisplayNumber}</span>
+                </Link>
+              )}
+
+              {canManagePayments &&
+                (isSoftDeleted ? (
+                  <RestoreModal
+                    title="استعادة الدفعة"
+                    description="هل أنت متأكد من استعادة هذه الدفعة؟ سيتم تحديث رصيد العميل تلقائياً."
+                    onConfirm={() => router.post(`/payments/${payment.id}/restore`)}
+                    trigger={
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
+                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                        )}
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>استعادة</span>
+                      </button>
+                    }
+                  />
+                ) : (
+                  <DeleteModal
+                    title="حذف الدفعة"
+                    description="هل أنت متأكد من حذف هذه الدفعة؟ سيتم إعادة احتساب رصيد العميل تلقائياً."
+                    onConfirm={() => router.delete(`/payments/${payment.id}`)}
+                    trigger={
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard' }),
+                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm modern:shadow-sm'
+                        )}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>حذف الدفعة</span>
+                      </button>
+                    }
+                  />
+                ))}
+            </div>
           </div>
         </SpatialCard>
 
@@ -185,8 +259,8 @@ export default function PaymentsShow({ payment, flash }: Props) {
                 </span>
                 <Calendar className="w-5 h-5 text-warning" />
               </div>
-              <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-foreground">
-                {formatShortDate(payment.created_at)}
+              <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr text-right">
+                {formatDateTime(payment.created_at)}
               </span>
             </div>
           </SpatialCard>
@@ -203,29 +277,25 @@ export default function PaymentsShow({ payment, flash }: Props) {
             <div className="flex flex-col gap-3">
               {payment.customer ? (
                 <>
-                  <div className="flex items-center justify-between p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle">
-                    <span className="text-sm font-bold text-muted-foreground">اسم العميل</span>
+                  <InfoRow label="اسم العميل">
                     <Link
-                      href={`/customers/${payment.customer.id}`}
+                      href={`/payments?filter[customer_id]=${payment.customer.id}`}
                       className="text-base sm:text-lg modern:text-base font-black text-foreground hover:text-primary transition-colors"
+                      title="عرض جميع دفعات هذا العميل"
                     >
                       {payment.customer.name}
                     </Link>
-                  </div>
+                  </InfoRow>
 
                   {payment.customer.phone && (
-                    <div className="flex items-center justify-between p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle">
-                      <span className="text-sm font-bold text-muted-foreground">رقم الهاتف</span>
-                      <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground">
+                    <InfoRow label="رقم الهاتف">
+                      <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr inline-block">
                         {payment.customer.phone}
                       </span>
-                    </div>
+                    </InfoRow>
                   )}
 
-                  <div className="flex items-center justify-between p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle">
-                    <span className="text-sm font-bold text-muted-foreground">
-                      إجمالي ديون العميل الحالية
-                    </span>
+                  <InfoRow label="إجمالي ديون العميل الحالية">
                     <span
                       className={cn(
                         'text-lg sm:text-xl modern:text-lg font-number font-black',
@@ -238,10 +308,10 @@ export default function PaymentsShow({ payment, flash }: Props) {
                     >
                       {formatMoney(payment.customer.total_debt ?? '0')} {CURRENCY_LABEL}
                     </span>
-                  </div>
+                  </InfoRow>
                 </>
               ) : (
-                <div className="p-6 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col items-center justify-center text-center gap-2.5">
+                <div className="p-6 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle flex flex-col items-center justify-center text-center gap-2.5">
                   <div className="w-12 h-12 rounded-control bg-primary/10 text-primary flex items-center justify-center">
                     <User className="w-6 h-6" />
                   </div>
@@ -263,23 +333,40 @@ export default function PaymentsShow({ payment, flash }: Props) {
             <div className="flex flex-col gap-3">
               {payment.invoice ? (
                 <>
-                  <div className="flex items-center justify-between p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle">
-                    <span className="text-sm font-bold text-muted-foreground">رقم الفاتورة</span>
-                    <Link
-                      href={`/invoices/${payment.invoice.id}`}
-                      className="text-lg sm:text-xl modern:text-lg font-number font-black text-primary hover:underline"
-                    >
-                      #{payment.invoice.id}
-                    </Link>
-                  </div>
-                  <div className="flex items-center justify-between p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle">
-                    <span className="text-sm font-bold text-muted-foreground">
-                      إجمالي قيمة الفاتورة
-                    </span>
+                  <InfoRow label="رقم الفاتورة">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/invoices/${payment.invoice.id}`}
+                        className="text-lg sm:text-xl modern:text-lg font-number font-black text-primary hover:underline"
+                      >
+                        #{invoiceDisplayNumber}
+                      </Link>
+                      {payment.invoice.deleted_at && (
+                        <span className="text-xs font-black px-2 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/30">
+                          ملغية
+                        </span>
+                      )}
+                    </div>
+                  </InfoRow>
+
+                  {invoiceStatus && (
+                    <InfoRow label="حالة الفاتورة">
+                      <span
+                        className={cn(
+                          'text-xs sm:text-sm font-black px-2.5 py-1 rounded-badge border',
+                          invoiceStatus.cls
+                        )}
+                      >
+                        {invoiceStatus.label}
+                      </span>
+                    </InfoRow>
+                  )}
+
+                  <InfoRow label="إجمالي قيمة الفاتورة">
                     <span className="text-lg sm:text-xl modern:text-lg font-number font-black text-foreground">
                       {formatMoney(payment.invoice.total)} {CURRENCY_LABEL}
                     </span>
-                  </div>
+                  </InfoRow>
                 </>
               ) : (
                 <div className="p-6 rounded-control bg-primary/5 border border-primary/25 flex flex-col items-center justify-center text-center gap-2.5">
