@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { AppSidebar } from './AppSidebar';
 import { TopNav } from './TopNav';
+import { useVisualTheme } from '@/hooks/useVisualTheme';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -12,6 +13,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
   const page = usePage();
   const [isDark, setIsDark] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const { visualTheme, toggleVisualTheme, isThemeSwitcherEnabled } = useVisualTheme(
+    isDark ? 'dark' : 'light'
+  );
 
   useEffect(() => {
     return router.on('navigate', () => {
@@ -52,12 +56,14 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
 
   function applyTheme(dark: boolean) {
     const body = document.body;
+    const root = document.documentElement;
+    root.setAttribute('data-color-mode', dark ? 'dark' : 'light');
     if (dark) {
-      document.documentElement.classList.add('dark');
+      root.classList.add('dark');
       body.classList.add('body-bg-dark');
       body.classList.remove('body-bg-light');
     } else {
-      document.documentElement.classList.remove('dark');
+      root.classList.remove('dark');
       body.classList.add('body-bg-light');
       body.classList.remove('body-bg-dark');
     }
@@ -71,29 +77,36 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
   };
 
   return (
-    <div className="h-[100dvh] w-screen flex items-center justify-center p-0 md:p-1.5 lg:p-2 transition-colors duration-500 overflow-hidden bg-slate-100 dark:bg-slate-950 lg:bg-transparent">
-      <div className="spatial-window w-full h-full flex relative overflow-hidden rounded-none md:rounded-[24px] lg:rounded-[32px]">
+    <div className="h-[100dvh] w-screen flex items-center justify-center p-0 md:p-1.5 lg:p-2 modern:p-0 transition-colors duration-500 overflow-hidden bg-background lg:bg-transparent">
+      <div className="spatial-window w-full h-full flex relative overflow-hidden rounded-none md:rounded-window">
 
         {isSidebarOpen && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[998] lg:hidden animate-in fade-in duration-300"
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-overlay lg:hidden animate-in fade-in duration-300"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
 
         <AppSidebar isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen((prev) => !prev)} />
 
-        <div className="flex-1 flex flex-col p-3 pb-6 md:p-4 md:pb-8 lg:px-6 lg:pt-2.5 lg:pb-4 overflow-y-auto overflow-x-hidden min-w-0 h-full relative custom-scroll">
+        <div className="flex-1 flex flex-col p-3 pb-6 md:p-4 md:pb-8 lg:px-6 lg:pt-2.5 lg:pb-4 modern:lg:px-4 modern:lg:py-3 overflow-y-auto overflow-x-hidden min-w-0 h-full relative custom-scroll">
 
-          <div className="lg:hidden flex items-center mb-6">
-            <button onClick={() => setIsSidebarOpen(true)} className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+          <div className="lg:hidden flex items-center mb-6 modern:mb-4">
+            <button onClick={() => setIsSidebarOpen(true)} className="w-10 h-10 rounded-control bg-primary text-primary-foreground flex items-center justify-center shrink-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
             </button>
-            <span className="mr-3 font-black text-slate-800 dark:text-white text-base">
+            <span className="ms-3 font-black text-foreground text-base">
               {(page.props as any)?.storeBranding?.name || 'منظومة السحابة'}
             </span>
           </div>
 
-          <TopNav isDark={isDark} onToggleTheme={toggleTheme} pageTitle={pageTitle} />
+          <TopNav
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            pageTitle={pageTitle}
+            visualTheme={visualTheme}
+            onToggleVisualTheme={toggleVisualTheme}
+            showVisualThemeSwitcher={isThemeSwitcherEnabled}
+          />
 
           <div key={page.url} className="app-page-transition flex-1 flex flex-col min-h-0">
             {children}

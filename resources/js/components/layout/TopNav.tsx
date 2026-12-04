@@ -1,16 +1,27 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Moon, Sun, Plus, LogOut, X, Check, Wallet } from 'lucide-react';
+import { Moon, Sun, Plus, LogOut, X, Check, Wallet, Layers } from 'lucide-react';
 import { Link, usePage } from '@inertiajs/react';
 import { ZoomControl } from '@/components/ui/ZoomControl';
+import type { VisualTheme } from '@/hooks/useVisualTheme';
 
 interface TopNavProps {
   isDark: boolean;
   onToggleTheme: () => void;
   pageTitle?: string;
+  visualTheme?: VisualTheme;
+  onToggleVisualTheme?: () => void;
+  showVisualThemeSwitcher?: boolean;
 }
 
-export function TopNav({ isDark, onToggleTheme, pageTitle }: TopNavProps) {
+export function TopNav({
+  isDark,
+  onToggleTheme,
+  pageTitle,
+  visualTheme,
+  onToggleVisualTheme,
+  showVisualThemeSwitcher = false,
+}: TopNavProps) {
   const { auth, globalPaymentMethods = [] } = usePage().props as any;
   const userName = auth?.user?.name || 'مستخدم';
   const initial = userName.charAt(0);
@@ -160,6 +171,17 @@ export function TopNav({ isDark, onToggleTheme, pageTitle }: TopNavProps) {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {showVisualThemeSwitcher && onToggleVisualTheme && (
+            <button
+              type="button"
+              onClick={onToggleVisualTheme}
+              className="h-10 px-3 rounded-control border border-borderSubtle bg-card text-foreground hover:border-primary/40 flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer shrink-0"
+              title="تبديل الثيم البصري (حديث / كلاسيكي)"
+            >
+              <Layers className="w-4 h-4 text-primary" />
+              <span>{visualTheme === 'modern' ? 'حديث' : 'كلاسيكي'}</span>
+            </button>
+          )}
           <ZoomControl className="flex" />
 
           <button onClick={onToggleTheme} className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0">
