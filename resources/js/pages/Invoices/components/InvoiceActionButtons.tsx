@@ -84,13 +84,10 @@ export function InvoiceActionButtons({
             type="button"
             onClick={onRequestCancel}
             className={cn(
-              buttonVariants({ variant: 'dashboard-destructive', size: sizeVariant }),
+              buttonVariants({ variant: 'dashboard-destructive-solid', size: sizeVariant }),
               !isCard &&
-                cn(
-                  tableActionCls,
-                  'modern:border-destructive/30 modern:text-destructive modern:hover:bg-destructive modern:hover:text-destructive-foreground modern:hover:border-destructive'
-                ),
-              isCard && 'flex-1 justify-center modern:h-10 modern:text-sm'
+                'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:shadow-sm',
+              isCard && 'flex-1 justify-center modern:h-10 modern:text-sm modern:shadow-sm'
             )}
           >
             <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />

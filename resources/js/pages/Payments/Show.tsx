@@ -175,8 +175,10 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
                   />
                 ) : (
                   <DeleteModal
-                    title="حذف الدفعة"
-                    description="هل أنت متأكد من حذف هذه الدفعة؟ سيتم إعادة احتساب رصيد العميل تلقائياً."
+                    title="حذف دفعة العميل"
+                    subtitle="تأكيد حذف الدفعة وإعادة احتساب الأرصدة"
+                    badge={`#${payment.id}`}
+                    description="هل أنت متأكد من حذف هذه الدفعة؟ سيتم إعادة احتساب رصيد العميل والفاتورة المرتبطة تلقائياً."
                     onConfirm={() => router.delete(`/payments/${payment.id}`)}
                     trigger={
                       <button
