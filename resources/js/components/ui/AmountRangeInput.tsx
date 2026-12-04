@@ -23,7 +23,7 @@ export function AmountRangeInput({
 
   return (
     <div className="flex flex-col gap-2 modern:gap-1.5">
-      <label className="text-xs sm:text-sm modern:text-xs font-black modern:font-bold text-foreground uppercase tracking-widest">
+      <label className="text-xs sm:text-sm modern:text-sm font-black modern:font-bold text-foreground uppercase tracking-widest modern:tracking-normal">
         {label}
       </label>
       <div className="flex items-center gap-2">

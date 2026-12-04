@@ -179,7 +179,7 @@ export function ModernSelect({
             <div key={itemKey}>
               <li
                 onClick={() => { setSelected(opt.label); onSelect?.(opt.label); setIsOpen(false); setSearch(''); setShowKeyboard(false); }}
-                className={`flex items-center justify-between gap-4 modern:gap-2.5 px-6 py-5 modern:px-3 modern:py-2.5 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 text-xl sm:text-2xl modern:text-sm min-h-[76px] modern:min-h-0 ${isSelected ? 'bg-primary text-primary-foreground shadow-lg modern:shadow-none' : 'text-foreground hover:bg-surface-elevated'}`}
+                className={`flex items-center justify-between gap-4 modern:gap-2.5 px-6 py-5 modern:px-3 modern:py-2.5 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 text-xl sm:text-2xl modern:text-[15px] min-h-[76px] modern:min-h-0 ${isSelected ? 'bg-primary text-primary-foreground shadow-lg modern:shadow-none' : 'text-foreground hover:bg-surface-elevated'}`}
               >
                 <div className="flex items-center gap-3.5 modern:gap-2.5 min-w-0 flex-1">
                   <span className={`shrink-0 rounded-full modern:rounded-badge border-2 flex items-center justify-center transition-all ${size === 'lg' ? 'w-7 h-7' : 'w-6 h-6'} modern:w-5 modern:h-5 ${isSelected ? 'border-primary-foreground bg-primary-foreground/25' : 'border-borderSubtle bg-card'}`}>
@@ -194,7 +194,7 @@ export function ModernSelect({
                       {opt.badge}
                     </span>
                   )}
-                  <span className="leading-snug truncate font-black modern:font-bold text-xl sm:text-2xl modern:text-sm">{opt.label}</span>
+                  <span className="leading-snug truncate font-black modern:font-bold text-xl sm:text-2xl modern:text-[15px]">{opt.label}</span>
                 </div>
                 <div className="flex items-center gap-3 modern:gap-2 shrink-0">
                   {opt.price && (
@@ -304,7 +304,7 @@ export function ModernSelect({
 
   return (
     <div className={`flex flex-col gap-2 modern:gap-1.5 ${className}`} ref={ref}>
-      {label && <label className="text-xs font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
+      {label && <label className="text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
       <div className="relative">
         <div ref={triggerRef}
           onClick={() => {
@@ -335,9 +335,9 @@ export function ModernSelect({
             }
             setIsOpen(!isOpen);
           }}
-          className={`spatial-input h-16 sm:h-20 modern:h-11 rounded-control px-5 sm:px-6 modern:px-3.5 text-base sm:text-lg modern:text-sm font-black modern:font-bold w-full flex items-center justify-between cursor-pointer select-none border-2 modern:border transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
+          className={`spatial-input h-16 sm:h-20 modern:h-11 rounded-control px-5 sm:px-6 modern:px-3.5 text-base sm:text-lg modern:text-[15px] font-black modern:font-bold w-full flex items-center justify-between gap-2 cursor-pointer select-none border-2 modern:border transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
         >
-          <span className={selected ? 'text-foreground' : 'text-muted-foreground'}>{selected || placeholder}</span>
+          <span className={`truncate ${selected ? 'text-foreground' : 'text-muted-foreground'}`}>{selected || placeholder}</span>
           <div className="text-muted-foreground transition-transform duration-300 shrink-0" style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
           </div>
@@ -564,7 +564,7 @@ export function ModernMultiSelect({
 
   return (
     <div className={`flex flex-col gap-2 modern:gap-1.5 ${className}`} ref={ref}>
-      {label && <label className="text-xs font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
+      {label && <label className="text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
       <div className="relative">
         <div ref={triggerRef}
           onClick={() => {

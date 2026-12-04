@@ -46,11 +46,11 @@ const buttonVariants = cva(
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
         dashboard:
-          "h-14 px-6 gap-2.5 text-base modern:h-11 modern:px-5 modern:gap-2 modern:text-sm",
+          "h-14 px-6 gap-2.5 text-base modern:h-11 modern:px-5 modern:gap-2 modern:text-base",
         "dashboard-sm":
           "h-11 px-4 gap-1.5 text-sm modern:h-9 modern:px-4 modern:text-sm",
         "dashboard-xs":
-          "h-10 px-3.5 gap-1.5 text-sm modern:h-8 modern:px-3.5 modern:text-xs",
+          "h-10 px-3.5 gap-1.5 text-sm modern:h-8 modern:px-3.5 modern:text-sm",
       },
     },
     defaultVariants: {

@@ -38,26 +38,26 @@ export function InvoicesFilterDrawer({
 
       <div
         data-drawer-panel
-        className="relative w-full sm:w-[540px] md:w-[620px] max-w-[95vw] h-full bg-card shadow-xl border-e border-borderSubtle flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
+        className="relative w-full sm:w-[760px] lg:w-[1040px] max-w-[95vw] h-full bg-card shadow-xl border-e border-borderSubtle flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 modern:px-5 modern:py-4 border-b border-borderSubtle shrink-0 bg-surface-subtle">
+        <div className="flex items-center justify-between px-6 py-5 modern:px-6 modern:py-4 border-b border-borderSubtle shrink-0 bg-surface-subtle">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/12 border border-primary/25 flex items-center justify-center text-primary shrink-0">
               <SlidersHorizontal className="w-6 h-6 modern:w-5 modern:h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-black text-foreground text-xl sm:text-2xl modern:text-lg">
+                <h3 className="font-black text-foreground text-xl sm:text-2xl modern:text-xl">
                   تصفية الفواتير المتقدمة
                 </h3>
                 {activeCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-number font-black">
+                  <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-number font-black">
                     {activeCount}
                   </span>
                 )}
               </div>
-              <p className="text-sm modern:text-xs font-bold text-muted-foreground mt-0.5">
+              <p className="text-sm modern:text-sm font-bold text-muted-foreground mt-0.5">
                 حدد معايير البحث لتضييق نتائج الفواتير بدقة
               </p>
             </div>
@@ -78,13 +78,13 @@ export function InvoicesFilterDrawer({
         </div>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-4 border-t border-borderSubtle bg-surface-subtle flex items-center gap-3 shrink-0">
+        <div className="px-6 py-4 modern:py-4 border-t border-borderSubtle bg-surface-subtle flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={applyFilter}
             className={cn(
               buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'flex-1 justify-center'
+              'flex-1 justify-center modern:h-12 modern:text-base'
             )}
           >
             <Search className="w-5 h-5 modern:w-4 modern:h-4" />
@@ -97,7 +97,7 @@ export function InvoicesFilterDrawer({
               onClick={resetFilter}
               className={cn(
                 buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
-                'shrink-0'
+                'shrink-0 modern:h-12 modern:px-6 modern:min-w-[160px] modern:text-base'
               )}
             >
               <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />

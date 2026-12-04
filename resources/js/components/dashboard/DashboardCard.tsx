@@ -58,12 +58,12 @@ export function DashboardCard({
             )}
             <div className="min-w-0">
               {title && (
-                <h2 className="text-[17px] font-bold text-foreground tracking-wide truncate modern:text-sm modern:font-black modern:tracking-normal">
+                <h2 className="text-[17px] font-bold text-foreground tracking-wide truncate modern:text-base modern:font-black modern:tracking-normal">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <span className="block text-xs font-bold text-muted-foreground modern:text-xs">
+                <span className="block text-xs font-bold text-muted-foreground modern:text-sm">
                   {subtitle}
                 </span>
               )}
@@ -81,7 +81,7 @@ export function DashboardCard({
       </div>
 
       {footer && (
-        <footer className="px-4 py-3 border-t border-borderSubtle bg-surface-subtle/60 flex items-center justify-between text-xs font-bold text-muted-foreground modern:px-3.5 modern:py-2.5 modern:text-[11px]">
+        <footer className="px-4 py-3 border-t border-borderSubtle bg-surface-subtle/60 flex items-center justify-between text-xs font-bold text-muted-foreground modern:px-3.5 modern:py-2.5 modern:text-xs">
           {footer}
         </footer>
       )}

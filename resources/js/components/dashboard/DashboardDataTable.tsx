@@ -30,16 +30,16 @@ export function DashboardDataTable({
     <div className="overflow-x-auto rounded-control border border-borderSubtle bg-card">
       <table className={cn('w-full text-start border-collapse', minWidthClass)}>
         <thead>
-          <tr className="border-b border-borderSubtle bg-surface-subtle text-muted-foreground text-base font-black uppercase modern:text-xs modern:tracking-wide">
+          <tr className="border-b border-borderSubtle bg-surface-subtle text-muted-foreground text-base font-black uppercase modern:text-sm modern:tracking-normal">
             {headerRow}
           </tr>
         </thead>
-        <tbody className="divide-y divide-borderSubtle font-black text-lg modern:text-sm modern:font-bold">
+        <tbody className="divide-y divide-borderSubtle font-black text-lg modern:text-[15px] modern:font-bold">
           {children}
         </tbody>
         {footerRow && (
           <tfoot>
-            <tr className="border-t-2 border-borderSubtle bg-surface-subtle font-black text-lg modern:text-sm">
+            <tr className="border-t-2 border-borderSubtle bg-surface-subtle font-black text-lg modern:text-[15px]">
               {footerRow}
             </tr>
           </tfoot>

@@ -34,18 +34,18 @@ export function MetricSummaryList({ rows }: MetricSummaryListProps) {
             key={row.label}
             className="py-4 first:pt-1 last:pb-1 flex items-center justify-between gap-3 modern:py-2"
           >
-            <span className="text-base font-black text-muted-foreground modern:text-sm modern:font-bold">
+            <span className="text-base font-black text-muted-foreground modern:text-[15px] modern:font-bold">
               {row.label}
             </span>
             <span
               className={cn(
-                'text-2xl font-black font-number modern:text-base',
+                'text-2xl font-black font-number modern:text-lg',
                 toneClass
               )}
             >
               {row.value}{' '}
               {row.unit && (
-                <span className="text-sm font-bold text-muted-foreground modern:text-xs modern:font-normal ms-0.5">
+                <span className="text-sm font-bold text-muted-foreground modern:text-sm modern:font-normal ms-0.5">
                   {row.unit}
                 </span>
               )}
