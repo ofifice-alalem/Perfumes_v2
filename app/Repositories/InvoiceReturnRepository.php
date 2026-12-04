@@ -18,9 +18,21 @@ class InvoiceReturnRepository extends Repository implements InvoiceReturnReposit
     public function paginated(int $perPage = 5)
     {
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $tab = request()->input('filter.tab', 'active');
 
-        return QueryBuilder::for($this->model->withTrashed()->where('period_id', $periodId)->with(['customer', 'invoice'])->withSum('settlements as settlements_total', 'amount'))
+        $query = $this->model->where('period_id', $periodId)
+            ->with(['customer', 'invoice' => fn($q) => $q->withTrashed()])
+            ->withSum('settlements as settlements_total', 'amount');
+
+        if ($tab === 'deleted') {
+            $query->onlyTrashed();
+        } else {
+            $query->withoutTrashed();
+        }
+
+        return QueryBuilder::for($query)
             ->allowedFilters(
+                AllowedFilter::callback('tab', fn($q, $v) => $v === 'deleted' ? $q->onlyTrashed() : $q->withoutTrashed()),
                 AllowedFilter::exact('customer_id'),
                 AllowedFilter::exact('invoice_id'),
                 AllowedFilter::callback('date_from',   fn($q, $v) => $q->whereDate('created_at', '>=', $v)),
@@ -44,15 +56,35 @@ class InvoiceReturnRepository extends Repository implements InvoiceReturnReposit
             ->withQueryString();
     }
 
+    public function getStatusCounts(): array
+    {
+        $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $base = $this->model->where('period_id', $periodId);
+
+        return [
+            'active'  => (clone $base)->withoutTrashed()->count(),
+            'deleted' => (clone $base)->onlyTrashed()->count(),
+        ];
+    }
+
     public function findWithRelations(int $id)
     {
         $return = $this->model
             ->withTrashed()
-            ->with(['customer', 'user', 'invoice', 'items.product', 'items.size', 'settlements.paymentMethod'])
+            ->with([
+                'customer',
+                'user',
+                'invoice' => fn($q) => $q->withTrashed(),
+                'items.product',
+                'items.size',
+                'settlements.paymentMethod',
+                'settlements.user',
+            ])
             ->findOrFail($id);
 
-        // Load customer debt info
-        $return->customer->total_debt = \App\Models\Customer::find($return->customer_id)?->total_debt ?? 0;
+        if ($return->customer) {
+            $return->customer->total_debt = \App\Models\Customer::find($return->customer_id)?->total_debt ?? 0;
+        }
 
         return $return;
     }

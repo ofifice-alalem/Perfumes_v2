@@ -13,6 +13,8 @@ use App\Repositories\Contracts\InvoiceReturnRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,10 +25,12 @@ class InvoiceReturnController extends Controller
     public function index(): Response
     {
         return Inertia::render('InvoiceReturns/Index', [
-            'returns'        => $this->returns->paginated(30),
-            'customers'      => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'is_active']),
-            'products'       => Product::orderBy('name')->get(['id', 'name']),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'returns'          => $this->returns->paginated(30),
+            'counts'           => fn() => $this->returns->getStatusCounts(),
+            'customers'        => fn() => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'products'         => fn() => Product::orderBy('name')->get(['id', 'name']),
+            'paymentMethods'   => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageReturns' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -100,7 +104,7 @@ class InvoiceReturnController extends Controller
     {
         $data = $request->validate([
             'customer_id'                      => 'required|exists:customers,id',
-            'invoice_id'                       => 'nullable|exists:invoices,id',
+            'invoice_id'                       => ['nullable', Rule::exists('invoices', 'id')->whereNull('deleted_at')],
             'notes'                            => 'nullable|string',
             'items'                            => 'required|array|min:1',
             'items.*.product_id'               => 'required|exists:products,id',
@@ -166,22 +170,33 @@ class InvoiceReturnController extends Controller
     public function show(int $id): Response
     {
         return Inertia::render('InvoiceReturns/Show', [
-            'return'         => $this->returns->findWithRelations($id),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'return'           => $this->returns->findWithRelations($id),
+            'paymentMethods'   => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageReturns' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
     public function destroy(int $id): RedirectResponse
     {
-        $ret = $this->returns->findWithRelations($id);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح بإلغاء المرتجع');
+
         $deleteSettlements = request()->boolean('delete_settlements', false);
 
-        DB::transaction(function () use ($ret, $deleteSettlements) {
+        DB::transaction(function () use ($id, $deleteSettlements) {
+            $ret = InvoiceReturn::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if ($ret->trashed()) {
+                throw ValidationException::withMessages(['return' => 'المرتجع ملغي مسبقاً']);
+            }
+
             foreach ($ret->items as $item) {
                 Product::where('id', $item->product_id)->decrement('stock', $item->quantity);
             }
 
-            if ($deleteSettlements) {
+            if ($ret->customer_id === 1 || $deleteSettlements) {
                 Settlement::where('invoice_return_id', $ret->id)->delete();
             } else {
                 Settlement::where('invoice_return_id', $ret->id)->update(['invoice_return_id' => null]);
@@ -189,7 +204,7 @@ class InvoiceReturnController extends Controller
 
             $ret->delete();
 
-            if ($ret->customer_id && $ret->customer_id) {
+            if ($ret->customer_id) {
                 InvoiceItemObserver::recalculateCustomer($ret->customer_id);
             }
         });
@@ -199,9 +214,18 @@ class InvoiceReturnController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
-        $ret = InvoiceReturn::withTrashed()->findOrFail($id);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح باستعادة المرتجع');
 
-        DB::transaction(function () use ($ret) {
+        DB::transaction(function () use ($id) {
+            $ret = InvoiceReturn::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if (!$ret->trashed()) {
+                throw ValidationException::withMessages(['return' => 'المرتجع نشط بالفعل ولا يحتاج لاستعادة']);
+            }
+
             $ret->restore();
 
             // استعادة التسويات المحذوفة المرتبطة بالمرتجع
@@ -209,11 +233,13 @@ class InvoiceReturnController extends Controller
                 ->where('invoice_return_id', $ret->id)
                 ->restore();
 
+            $ret->recalculate();
+
             foreach ($ret->items as $item) {
                 Product::where('id', $item->product_id)->increment('stock', $item->quantity);
             }
 
-            if ($ret->customer_id && $ret->customer_id) {
+            if ($ret->customer_id) {
                 InvoiceItemObserver::recalculateCustomer($ret->customer_id);
             }
         });

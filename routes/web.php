@@ -243,8 +243,8 @@ Route::middleware('auth')->group(function () {
         Route::get('invoice-returns', [InvoiceReturnController::class, 'index'])->name('invoice-returns.index');
         Route::get('invoice-returns/create', [InvoiceReturnController::class, 'create'])->name('invoice-returns.create');
         Route::post('invoice-returns', [InvoiceReturnController::class, 'store'])->name('invoice-returns.store');
-        Route::get('invoice-returns/{id}', [InvoiceReturnController::class, 'show'])->name('invoice-returns.show');
-        Route::delete('invoice-returns/{id}', [InvoiceReturnController::class, 'destroy'])->name('invoice-returns.destroy');
-        Route::post('invoice-returns/{id}/restore', [InvoiceReturnController::class, 'restore'])->name('invoice-returns.restore');
+        Route::get('invoice-returns/{id}', [InvoiceReturnController::class, 'show'])->whereNumber('id')->name('invoice-returns.show');
+        Route::delete('invoice-returns/{id}', [InvoiceReturnController::class, 'destroy'])->whereNumber('id')->name('invoice-returns.destroy');
+        Route::post('invoice-returns/{id}/restore', [InvoiceReturnController::class, 'restore'])->whereNumber('id')->name('invoice-returns.restore');
     });
 });
