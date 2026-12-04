@@ -331,6 +331,19 @@
     background: hsl(var(--card));
     border-color: hsl(var(--primary));
   }
+  [data-visual-theme="modern"] [data-drawer-panel] .spatial-input {
+    background: hsl(var(--card));
+    border-color: hsl(var(--primary) / 0.25);
+    box-shadow: 0 1px 2px 0 hsl(var(--foreground) / 0.05);
+  }
+  [data-visual-theme="modern"].dark [data-drawer-panel] .spatial-input {
+    background: hsl(var(--surface-elevated));
+    border-color: hsl(var(--primary) / 0.3);
+    box-shadow: 0 2px 6px -1px rgba(0, 0, 0, 0.35);
+  }
+  [data-visual-theme="modern"] [data-drawer-panel] .spatial-input:hover {
+    border-color: hsl(var(--primary) / 0.6);
+  }
 
   [data-visual-theme="modern"] .spatial-button {
     border-radius: var(--radius-control);

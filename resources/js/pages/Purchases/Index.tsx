@@ -246,23 +246,6 @@ export default function PurchasesIndex({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 modern:gap-2">
-              <button
-                type="button"
-                onClick={() => setFilterDrawerOpen(true)}
-                className={buttonVariants({
-                  variant: hasFilter ? 'dashboard-primary' : 'dashboard-secondary',
-                  size: 'dashboard',
-                })}
-              >
-                <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4" />
-                <span>تصفية المشتريات</span>
-                {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary-foreground text-primary font-number text-xs font-black">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-
               {hasFilter && (
                 <button
                   type="button"
@@ -273,6 +256,27 @@ export default function PurchasesIndex({
                   <span>إعادة تعيين</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(true)}
+                className={cn(
+                  'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base modern:text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                  hasFilter
+                    ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                )}
+              >
+                <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <SlidersHorizontal className="w-4 h-4" />
+                </span>
+                <span>تصفية المشتريات</span>
+                {hasFilter && (
+                  <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -513,18 +517,18 @@ export default function PurchasesIndex({
             </h4>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-black text-muted-foreground">رقم فاتورة الشراء</label>
+              <label className="text-sm font-bold text-foreground">رقم فاتورة الشراء</label>
               <button
                 type="button"
                 onClick={() => setShowIdPad(true)}
                 className={cn(
-                  'spatial-input h-11 rounded-control px-3.5 text-sm font-bold cursor-pointer hover:border-primary/40 transition-all flex items-center justify-between border',
-                  fPurchaseId ? 'text-foreground' : 'text-muted-foreground'
+                  'spatial-input h-11 rounded-control px-3.5 text-[15px] font-number font-bold cursor-pointer hover:border-primary/40 transition-all active:scale-95 flex items-center justify-between gap-2 border',
+                  fPurchaseId ? 'text-foreground' : 'text-muted-foreground/60'
                 )}
               >
-                <div className="flex items-center gap-2">
-                  <Hash className="w-4 h-4 text-primary" />
-                  <span className="font-number">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Hash className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">
                     {fPurchaseId ? `#${fPurchaseId}` : 'ادخل رقم الفاتورة...'}
                   </span>
                 </div>
@@ -534,7 +538,7 @@ export default function PurchasesIndex({
                       e.stopPropagation();
                       setFPurchaseId('');
                     }}
-                    className="w-6 h-6 rounded-full bg-surface-elevated border border-borderSubtle flex items-center justify-center text-muted-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                    className="w-6 h-6 rounded-badge bg-muted flex items-center justify-center text-xs text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors shrink-0"
                   >
                     <X className="w-3.5 h-3.5" />
                   </span>
@@ -542,44 +546,46 @@ export default function PurchasesIndex({
               </button>
             </div>
 
-            <ModernSelect
-              compact
-              label="المورد"
-              placeholder="الكل"
-              options={[{ label: 'الكل' }, ...suppliers.map((s) => ({ label: s.name }))]}
-              defaultValue={
-                fSupplier ? suppliers.find((s) => String(s.id) === fSupplier)?.name ?? '' : 'الكل'
-              }
-              onSelect={(val) =>
-                setFSupplier(
-                  val === 'الكل' ? '' : String(suppliers.find((s) => s.name === val)?.id ?? '')
-                )
-              }
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <ModernSelect
+                compact
+                label="المورد"
+                placeholder="الكل"
+                options={[{ label: 'الكل' }, ...suppliers.map((s) => ({ label: s.name }))]}
+                defaultValue={
+                  fSupplier ? suppliers.find((s) => String(s.id) === fSupplier)?.name ?? '' : 'الكل'
+                }
+                onSelect={(val) =>
+                  setFSupplier(
+                    val === 'الكل' ? '' : String(suppliers.find((s) => s.name === val)?.id ?? '')
+                  )
+                }
+              />
 
-            <ModernSelect
-              compact
-              label="حالة الدفع"
-              placeholder="الكل"
-              options={[
-                { label: 'الكل' },
-                { label: 'غير مدفوع' },
-                { label: 'جزئي' },
-                { label: 'مدفوع' },
-              ]}
-              defaultValue={fStatus ? statusLabel[fStatus as keyof typeof statusLabel] : 'الكل'}
-              onSelect={(val) =>
-                setFStatus(
-                  val === 'غير مدفوع'
-                    ? 'unpaid'
-                    : val === 'جزئي'
-                      ? 'partial'
-                      : val === 'مدفوع'
-                        ? 'paid'
-                        : ''
-                )
-              }
-            />
+              <ModernSelect
+                compact
+                label="حالة الدفع"
+                placeholder="الكل"
+                options={[
+                  { label: 'الكل' },
+                  { label: 'غير مدفوع' },
+                  { label: 'جزئي' },
+                  { label: 'مدفوع' },
+                ]}
+                defaultValue={fStatus ? statusLabel[fStatus as keyof typeof statusLabel] : 'الكل'}
+                onSelect={(val) =>
+                  setFStatus(
+                    val === 'غير مدفوع'
+                      ? 'unpaid'
+                      : val === 'جزئي'
+                        ? 'partial'
+                        : val === 'مدفوع'
+                          ? 'paid'
+                          : ''
+                  )
+                }
+              />
+            </div>
           </div>
 
           {/* طريقة الدفع والمنتجات */}
