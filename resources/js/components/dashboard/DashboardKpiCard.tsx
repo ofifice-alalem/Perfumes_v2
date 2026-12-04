@@ -55,7 +55,7 @@ const toneClasses: Record<
 
 export interface DashboardKpiCardProps {
   label: string;
-  badgeText: string;
+  badgeText?: string;
   value: string | number;
   unit: string;
   icon: React.ReactNode;
@@ -89,19 +89,28 @@ export function DashboardKpiCard({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            'px-3.5 py-1 rounded-badge text-xs font-black border tracking-wide flex items-center gap-1.5 backdrop-blur-md modern:px-2 modern:py-0.5 modern:text-[10px] modern:font-bold modern:backdrop-blur-none',
-            styles.pill
-          )}
-        >
-          <span className={cn('w-1.5 h-1.5 rounded-full', styles.dot, pulse && 'animate-pulse')} />
-          <span>{badgeText}</span>
-        </span>
+        {badgeText ? (
+          <span
+            className={cn(
+              'px-3.5 py-1 rounded-badge text-xs font-black border tracking-wide flex items-center gap-1.5 backdrop-blur-md modern:px-2 modern:py-0.5 modern:text-[10px] modern:font-bold modern:backdrop-blur-none',
+              styles.pill
+            )}
+          >
+            <span className={cn('w-1.5 h-1.5 rounded-full', styles.dot, pulse && 'animate-pulse')} />
+            <span>{badgeText}</span>
+          </span>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={cn('w-2 h-2 rounded-full shrink-0', styles.dot, pulse && 'animate-pulse')} />
+            <span className="text-sm font-bold text-muted-foreground tracking-wide truncate modern:text-xs">
+              {label}
+            </span>
+          </div>
+        )}
 
         <div
           className={cn(
-            'w-12 h-12 rounded-control border flex items-center justify-center backdrop-blur-md group-hover:scale-105 transition-transform modern:w-8 modern:h-8 modern:backdrop-blur-none modern:group-hover:scale-100',
+            'w-12 h-12 rounded-control border flex items-center justify-center backdrop-blur-md group-hover:scale-105 transition-transform shrink-0 modern:w-8 modern:h-8 modern:backdrop-blur-none modern:group-hover:scale-100',
             styles.iconBox
           )}
         >
@@ -110,9 +119,11 @@ export function DashboardKpiCard({
       </div>
 
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-bold text-muted-foreground tracking-wide modern:text-xs">
-          {label}
-        </span>
+        {badgeText && (
+          <span className="text-sm font-bold text-muted-foreground tracking-wide modern:text-xs">
+            {label}
+          </span>
+        )}
         <div className="flex items-baseline gap-1.5">
           <span
             className={cn(

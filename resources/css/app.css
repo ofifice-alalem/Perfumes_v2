@@ -102,6 +102,7 @@
     --surface-subtle: 210 40% 97%;
     --surface-elevated: 210 40% 98%;
     --border-subtle: 214 32% 90%;
+    --radius: 0.375rem;
     --radius-card: 0.375rem;
     --radius-control: 0.3125rem;
     --radius-badge: 0.25rem;

@@ -86,7 +86,7 @@ export function TopNav({
         {/* Default Payment Selector Button */}
         <button 
             onClick={() => setShowPaymentModal(true)}
-            className="flex items-center gap-2 h-10 lg:h-11 px-4 sm:px-5 rounded-[16px] sm:rounded-[18px] border-2 border-primary/30 bg-white dark:bg-slate-800 text-slate-800 dark:text-white hover:border-primary/60 transition-all font-black text-xs lg:text-sm shrink-0 shadow-md active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 h-10 lg:h-11 px-4 sm:px-5 rounded-[16px] sm:rounded-[18px] modern:rounded-control border-2 border-primary/30 bg-white dark:bg-slate-800 text-slate-800 dark:text-white hover:border-primary/60 transition-all font-black text-xs lg:text-sm shrink-0 shadow-md active:scale-95 cursor-pointer"
             title="طريقة الدفع الافتراضية"
         >
           <Wallet className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
@@ -164,7 +164,7 @@ export function TopNav({
         {/* Quick Actions */}
         <Link
           href="/invoices/create"
-          className="flex items-center gap-2 h-12 lg:h-14 px-5 sm:px-6 rounded-[18px] sm:rounded-[22px] bg-primary text-white hover:bg-primary/90 transition-all font-black text-sm lg:text-base shrink-0 shadow-lg shadow-primary/25 active:scale-95"
+          className="flex items-center gap-2 h-12 lg:h-14 px-5 sm:px-6 rounded-[18px] sm:rounded-[22px] modern:rounded-control modern:h-10 bg-primary text-white hover:bg-primary/90 transition-all font-black text-sm lg:text-base modern:text-xs shrink-0 shadow-lg shadow-primary/25 active:scale-95"
         >
           <Plus className="w-5 h-5 lg:w-6 lg:h-6" />
           <span className="hidden sm:inline">فاتورة جديدة</span>
@@ -184,7 +184,7 @@ export function TopNav({
           )}
           <ZoomControl className="flex" />
 
-          <button onClick={onToggleTheme} className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0">
+          <button onClick={onToggleTheme} className="w-12 h-12 lg:w-14 lg:h-14 rounded-full modern:w-10 modern:h-10 modern:rounded-control bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0">
             {isDark ? <Sun className="w-5 h-5 lg:w-6 lg:h-6 text-amber-400" /> : <Moon className="w-5 h-5 lg:w-6 lg:h-6 text-primary" />}
           </button>
 
@@ -192,7 +192,7 @@ export function TopNav({
           <div className="relative" ref={dropdownRef}>
             <button 
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="w-12 h-12 lg:w-14 lg:h-14 rounded-full border-2 border-primary/20 overflow-hidden shrink-0 bg-primary/10 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                className="w-12 h-12 lg:w-14 lg:h-14 rounded-full modern:w-10 modern:h-10 modern:rounded-control border-2 border-primary/20 overflow-hidden shrink-0 bg-primary/10 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
             >
               <span className="text-primary font-black text-base lg:text-lg">{initial}</span>
             </button>

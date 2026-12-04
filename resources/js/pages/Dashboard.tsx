@@ -153,7 +153,6 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 modern:gap-3.5">
           <DashboardKpiCard
             label="إجمالي البيع اليوم"
-            badgeText={today.sales > 0 ? `تحصيل ${collectPct.toFixed(0)}%` : 'مبيعات اليوم'}
             value={fmt(today.sales)}
             unit="د.ل"
             icon={<TrendingUp className="w-6 h-6 modern:w-4 modern:h-4" />}
@@ -163,7 +162,6 @@ export default function Dashboard() {
           />
           <DashboardKpiCard
             label="تم استلامه اليوم"
-            badgeText="نقداً ومصرفياً"
             value={fmt(today.received)}
             unit="د.ل"
             icon={<CheckCircle2 className="w-6 h-6 modern:w-4 modern:h-4" />}
@@ -172,7 +170,6 @@ export default function Dashboard() {
           />
           <DashboardKpiCard
             label="دين اليوم الآجل"
-            badgeText="آجل للعملاء"
             value={fmt(today.due)}
             unit="د.ل"
             icon={<Users className="w-6 h-6 modern:w-4 modern:h-4" />}
@@ -181,7 +178,6 @@ export default function Dashboard() {
           />
           <DashboardKpiCard
             label="فواتير اليوم"
-            badgeText="عمليات اليوم"
             value={today.count}
             unit="فاتورة"
             icon={<ShoppingCart className="w-6 h-6 modern:w-4 modern:h-4" />}

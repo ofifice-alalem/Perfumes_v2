@@ -19,13 +19,13 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         "dashboard-primary":
-          "rounded-control bg-primary text-primary-foreground font-black shadow-sm hover:bg-primary/90 active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-primary text-primary-foreground font-black shadow-sm hover:bg-primary/90 active:scale-95 modern:font-bold",
         "dashboard-secondary":
-          "rounded-control bg-secondary text-secondary-foreground border border-borderSubtle font-black hover:bg-secondary/80 active:scale-95 modern:bg-surface-elevated modern:font-bold",
+          "rounded-control modern:rounded-control bg-secondary text-secondary-foreground border border-borderSubtle font-black hover:bg-secondary/80 active:scale-95 modern:bg-surface-elevated modern:font-bold",
         "dashboard-soft":
-          "rounded-control bg-primary/10 text-primary border border-primary/25 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-primary/10 text-primary border border-primary/25 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
         "dashboard-warning":
-          "rounded-control bg-warning/15 text-warning border border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-warning/15 text-warning border border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
       },
       size: {
         default:
