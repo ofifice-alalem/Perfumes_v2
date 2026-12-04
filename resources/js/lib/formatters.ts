@@ -40,3 +40,29 @@ export function formatDateTime(value: string | null): string {
   hours = hours % 12 || 12;
   return `${yyyy}-${mm}-${dd} | ${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
 }
+
+/**
+ * Formats a numeric quantity without forced trailing zeroes.
+ */
+export function formatQuantity(value: string | number): string {
+  const num = typeof value === 'number' ? value : parseFloat(value);
+  if (isNaN(num)) return '0';
+  return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/**
+ * Returns the Arabic unit label matching the product category unit and quantity.
+ */
+export function formatQuantityUnitLabel(
+  quantity: string | number,
+  unit?: string | null
+): string {
+  if (!unit) return '';
+  if (unit === 'ml') return 'ملي';
+  if (unit === 'g') return 'جرام';
+  if (unit === 'pcs') {
+    const num = typeof quantity === 'number' ? quantity : parseFloat(quantity);
+    return Number.isInteger(num) && num >= 3 && num <= 10 ? 'قطع' : 'قطعة';
+  }
+  return unit;
+}

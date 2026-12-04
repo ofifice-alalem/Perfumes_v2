@@ -1,602 +1,683 @@
 import { useState } from 'react';
 import { router, Link } from '@inertiajs/react';
-import { createPortal } from 'react-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect, Pagination } from '@/components/ui/SpatialComponents';
+import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
+import { DashboardDataTable } from '@/components/dashboard';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
-    Plus, Eye, Trash2, ShoppingCart, RotateCcw, AlertTriangle, X,
-    SlidersHorizontal, Search, Hash
+  Plus,
+  ShoppingCart,
+  RotateCcw,
+  SlidersHorizontal,
+  Search,
+  Hash,
+  CreditCard,
+  Banknote,
+  CalendarDays,
+  X,
 } from 'lucide-react';
+import { CancelPurchaseModal, type CancelablePurchase } from './components/CancelPurchaseModal';
+import { PurchaseActionButtons } from './components/PurchaseActionButtons';
 
-interface Supplier { id: number; name: string; }
-interface Product  { id: number; name: string; }
-interface PaymentMethod { id: number; name: string; }
-interface Purchase {
-    id: number;
-    supplier: Supplier;
-    total: string;
-    paid_amount: string;
-    due_amount: string;
-    payment_status: 'unpaid' | 'partial' | 'paid';
-    notes: string | null;
-    created_at: string;
-    deleted_at: string | null;
-    settlements_total: string | null;
+interface Supplier {
+  id: number;
+  name: string;
+}
+interface Product {
+  id: number;
+  name: string;
+}
+interface PaymentMethod {
+  id: number;
+  name: string;
+}
+interface Purchase extends CancelablePurchase {
+  id: number;
+  supplier: Supplier | null;
+  total: string;
+  paid_amount: string;
+  due_amount: string;
+  payment_status: 'unpaid' | 'partial' | 'paid';
+  notes: string | null;
+  created_at: string;
+  deleted_at: string | null;
+  settlements_total: string | null;
 }
 interface Paginated<T> {
-    data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
+  data: T[];
+  current_page: number;
+  last_page: number;
+  total: number;
+  links: { url: string | null; label: string; active: boolean }[];
 }
 interface Props {
-    purchases:      Paginated<Purchase>;
-    suppliers:      Supplier[];
-    products:       Product[];
-    paymentMethods: PaymentMethod[];
-    flash?: { success?: string; error?: string };
+  purchases: Paginated<Purchase>;
+  counts?: { active: number; deleted: number };
+  suppliers: Supplier[];
+  products: Product[];
+  paymentMethods: PaymentMethod[];
+  canManagePurchases?: boolean;
+  flash?: { success?: string; error?: string };
 }
 
-const statusLabel = { unpaid: 'غير مدفوع', partial: 'جزئي', paid: 'مدفوع' };
-const statusClass  = {
-    unpaid:  'bg-red-500/10 text-red-500 border border-red-500/20',
-    partial: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    paid:    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+const statusLabel: Record<Purchase['payment_status'], string> = {
+  unpaid: 'غير مدفوع',
+  partial: 'جزئي',
+  paid: 'مدفوع',
 };
 
-function fmt(v: string | number) {
-    const n = typeof v === 'number' ? v : parseFloat(v);
-    return isNaN(n) ? '0' : n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
+const statusClass: Record<Purchase['payment_status'], string> = {
+  unpaid: 'bg-destructive/12 text-destructive border border-destructive/25',
+  partial: 'bg-warning/15 text-warning border border-warning/30',
+  paid: 'bg-success/15 text-success border border-success/30',
+};
 
-function fmtDate(v: string | null): string {
-    if (!v) return '—';
-    const d = new Date(v.replace(' ', 'T'));
-    return isNaN(d.getTime()) || d.getFullYear() < 2000 ? '—' : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '-');
-}
+const FILTER_BOX_CLS =
+  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5';
 
-// ── Modal إلغاء الفاتورة ──────────────────────────────────────────────────────
-function CancelPurchaseModal({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
-    const [deletePayments,    setDeletePayments]    = useState(false);
-    const [deleteSettlements, setDeleteSettlements] = useState(false);
+const FILTER_HEADING_CLS =
+  'text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3';
 
-    const isCash           = (purchase.supplier?.id ?? (purchase as any).supplier_id) === 1;
-    const paidAmount       = parseFloat(purchase.paid_amount);
-    const settlementsTotal = parseFloat(purchase.settlements_total ?? '0');
-    const hasPayments      = !isCash && paidAmount > 0;
-    const hasSettlements   = !isCash && settlementsTotal > 0;
+export default function PurchasesIndex({
+  purchases,
+  counts,
+  suppliers = [],
+  products = [],
+  paymentMethods = [],
+  canManagePurchases = false,
+  flash,
+}: Props) {
+  const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [showIdPad, setShowIdPad] = useState(false);
 
-    function confirm() {
-        router.delete(`/purchases/${purchase.id}`, {
-            data: {
-                delete_payments:    isCash ? true : deletePayments,
-                delete_settlements: isCash ? true : deleteSettlements,
-            },
-            onSuccess: onClose,
-        });
-    }
+  const params = new URLSearchParams(window.location.search);
+  const initialTab = params.get('filter[tab]') === 'deleted' ? 'deleted' : 'active';
+  const [activeTab, setActiveTab] = useState<'active' | 'deleted'>(initialTab);
 
-    function RadioGroup({ value, onChange, yesLabel, yesDesc, noLabel, noDesc }: {
-        value: boolean; onChange: (v: boolean) => void;
-        yesLabel: string; yesDesc: string; noLabel: string; noDesc: string;
-    }) {
-        return (
-            <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3.5 cursor-pointer group p-3.5 rounded-[18px] border-2 border-black/5 dark:border-white/10 hover:border-red-500/40 transition-all" onClick={() => onChange(true)}>
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${value ? 'border-red-500 bg-red-500' : 'border-slate-300 dark:border-white/30 group-hover:border-red-400'}`}>
-                        {value && <div className="w-2.5 h-2.5 rounded-full bg-white" />}
-                    </div>
-                    <div className="flex flex-col">
-                        <span className="font-black text-slate-800 dark:text-white text-base">{yesLabel}</span>
-                        <span className="text-sm font-bold text-slate-400 dark:text-white/40">{yesDesc}</span>
-                    </div>
-                </label>
-                <label className="flex items-center gap-3.5 cursor-pointer group p-3.5 rounded-[18px] border-2 border-black/5 dark:border-white/10 hover:border-primary/40 transition-all" onClick={() => onChange(false)}>
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${!value ? 'border-primary bg-primary' : 'border-slate-300 dark:border-white/30 group-hover:border-primary/60'}`}>
-                        {!value && <div className="w-2.5 h-2.5 rounded-full bg-white" />}
-                    </div>
-                    <div className="flex flex-col">
-                        <span className="font-black text-slate-800 dark:text-white text-base">{noLabel}</span>
-                        <span className="text-sm font-bold text-slate-400 dark:text-white/40">{noDesc}</span>
-                    </div>
-                </label>
+  const [fPurchaseId, setFPurchaseId] = useState(params.get('filter[id]') ?? '');
+  const [fSupplier, setFSupplier] = useState(params.get('filter[supplier_id]') ?? '');
+  const [fStatus, setFStatus] = useState(params.get('filter[payment_status]') ?? '');
+  const [fProduct, setFProduct] = useState(params.get('filter[product_id]') ?? '');
+  const [fDateFrom, setFDateFrom] = useState(params.get('filter[date_from]') ?? '');
+  const [fDateTo, setFDateTo] = useState(params.get('filter[date_to]') ?? '');
+  const [fAmountFrom, setFAmountFrom] = useState(params.get('filter[amount_from]') ?? '');
+  const [fAmountTo, setFAmountTo] = useState(params.get('filter[amount_to]') ?? '');
+  const [fPayMethod, setFPayMethod] = useState(params.get('filter[payment_method_id]') ?? '');
+
+  const activeFilterCount = [
+    fPurchaseId,
+    fSupplier,
+    fStatus,
+    fProduct,
+    fDateFrom,
+    fDateTo,
+    fAmountFrom,
+    fAmountTo,
+    fPayMethod,
+  ].filter(Boolean).length;
+  const hasFilter = activeFilterCount > 0;
+
+  const displayPurchases = purchases.data;
+  const activeCount = counts?.active ?? (activeTab === 'active' ? purchases.total : 0);
+  const deletedCount = counts?.deleted ?? (activeTab === 'deleted' ? purchases.total : 0);
+
+  function getFilterParams(targetTab = activeTab) {
+    const f: Record<string, string> = {};
+    if (targetTab === 'deleted') f['filter[tab]'] = 'deleted';
+    if (fPurchaseId) f['filter[id]'] = fPurchaseId;
+    if (fSupplier) f['filter[supplier_id]'] = fSupplier;
+    if (fStatus) f['filter[payment_status]'] = fStatus;
+    if (fProduct) f['filter[product_id]'] = fProduct;
+    if (fDateFrom) f['filter[date_from]'] = fDateFrom;
+    if (fDateTo) f['filter[date_to]'] = fDateTo;
+    if (fAmountFrom) f['filter[amount_from]'] = fAmountFrom;
+    if (fAmountTo) f['filter[amount_to]'] = fAmountTo;
+    if (fPayMethod) f['filter[payment_method_id]'] = fPayMethod;
+    return f;
+  }
+
+  function applyFilter() {
+    setFilterDrawerOpen(false);
+    router.get('/purchases', getFilterParams(), { preserveScroll: true });
+  }
+
+  function resetFilter() {
+    setFPurchaseId('');
+    setFSupplier('');
+    setFStatus('');
+    setFProduct('');
+    setFDateFrom('');
+    setFDateTo('');
+    setFAmountFrom('');
+    setFAmountTo('');
+    setFPayMethod('');
+    setFilterDrawerOpen(false);
+    const f: Record<string, string> = {};
+    if (activeTab === 'deleted') f['filter[tab]'] = 'deleted';
+    router.get('/purchases', f, { preserveScroll: true });
+  }
+
+  function switchTab(tab: 'active' | 'deleted') {
+    setActiveTab(tab);
+    router.get('/purchases', getFilterParams(tab), { preserveScroll: true });
+  }
+
+  return (
+    <>
+      <AppShell pageTitle="المشتريات">
+        <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8">
+          {/* Page Header */}
+          <SpatialCard hideHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0 modern:w-10 modern:h-10">
+                  <ShoppingCart className="w-6 h-6 modern:w-5 modern:h-5" />
+                </div>
+                <div>
+                  <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
+                    فواتير الشراء
+                  </h1>
+                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                    سجل وإدارة فواتير الشراء ومتابعة حسابات الموردين
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/purchases/create"
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                  'w-full sm:w-auto justify-center'
+                )}
+              >
+                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <span>فاتورة شراء جديدة</span>
+              </Link>
             </div>
-        );
-    }
+          </SpatialCard>
 
-    return createPortal(
-        <div className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative w-full sm:max-w-lg rounded-[32px] p-8 flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200
-                border-2 border-black/10 dark:border-white/15
-                bg-white dark:bg-slate-900 shadow-2xl z-10">
-
-                <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-[20px] bg-red-500/12 border border-red-500/20 flex items-center justify-center">
-                        <AlertTriangle className="w-7 h-7 text-red-500" />
-                    </div>
-                    <button onClick={onClose}
-                        className="w-12 h-12 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 text-slate-500 dark:text-white/70 flex items-center justify-center transition-all">
-                        <X className="w-6 h-6" />
-                    </button>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                    <h3 className="text-2xl font-black text-slate-800 dark:text-white">إلغاء فاتورة الشراء #{purchase.id}</h3>
-                    <p className="text-base font-bold text-slate-500 dark:text-white/60 leading-relaxed">
-                        سيتم إلغاء الفاتورة وإرجاع كميات المواد إلى المخزون.
-                    </p>
-                </div>
-
-                {hasPayments && (
-                    <div className="flex flex-col gap-4 p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border-2 border-black/5 dark:border-white/10">
-                        <div className="flex items-center justify-between">
-                            <span className="text-base font-black text-slate-700 dark:text-white/80">الدفعات المرتبطة</span>
-                            <span className="font-black text-emerald-600 dark:text-emerald-400 text-xl">{fmt(purchase.paid_amount)} د.ل</span>
-                        </div>
-                        <RadioGroup
-                            value={deletePayments} onChange={setDeletePayments}
-                            yesLabel="نعم، احذف الدفعات معها" yesDesc="الفاتورة كانت خطأ في الإدخال"
-                            noLabel="لا، أبقِ الدفعات كدين على المورد" noDesc="المال دُفع فعلاً وسيبقى في سجل المورد"
-                        />
-                    </div>
-                )}
-
-                {hasSettlements && (
-                    <div className="flex flex-col gap-4 p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border-2 border-black/5 dark:border-white/10">
-                        <div className="flex items-center justify-between">
-                            <span className="text-base font-black text-slate-700 dark:text-white/80">التسويات المرتبطة</span>
-                            <span className="font-black text-purple-500 text-xl">{fmt(String(settlementsTotal))} د.ل</span>
-                        </div>
-                        <RadioGroup
-                            value={deleteSettlements} onChange={setDeleteSettlements}
-                            yesLabel="نعم، احذف التسويات معها" yesDesc="التسوية لم تُنفَّذ فعلاً"
-                            noLabel="لا، أبقِ التسويات كرصيد مستقل" noDesc="المبلغ استُرد فعلاً وسيبقى في سجل المورد"
-                        />
-                    </div>
-                )}
-
-                <div className="flex items-center gap-4 pt-2">
-                    <button onClick={confirm}
-                        className="flex-1 h-16 sm:h-18 rounded-[22px] bg-red-500 hover:bg-red-600 text-white font-black text-lg sm:text-xl transition-all flex items-center justify-center gap-3 shadow-xl active:scale-95">
-                        <Trash2 className="w-6 h-6" /> تأكيد الإلغاء
-                    </button>
-                    <button onClick={onClose}
-                        className="h-16 sm:h-18 px-8 rounded-[22px] bg-black/5 dark:bg-white/10 hover:bg-black/10 text-slate-700 dark:text-white/80 font-black text-lg transition-all border-2 border-black/5 dark:border-white/10">
-                        إلغاء
-                    </button>
-                </div>
+          {flash?.success && (
+            <div className="px-5 py-3.5 modern:px-4 modern:py-2.5 rounded-control bg-success/15 border border-success/30 text-success font-bold text-base modern:text-xs">
+              {flash.success}
             </div>
-        </div>,
-        document.body
-    );
-}
-
-// ── FilterDrawer Component (Identical to Invoices/Index.tsx) ────────────────
-function FilterDrawer({ isOpen, onClose, children, applyFilter, resetFilter, hasFilter }: {
-    isOpen: boolean;
-    onClose: () => void;
-    children: React.ReactNode;
-    applyFilter: () => void;
-    resetFilter: () => void;
-    hasFilter: boolean;
-}) {
-    if (!isOpen) return null;
-
-    return createPortal(
-        <div className="fixed inset-0 z-[99999] flex justify-start dir-rtl">
-            {/* Backdrop Overlay */}
-            <div
-                className="absolute inset-0 bg-black/60 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
-                onClick={onClose}
-            />
-
-            {/* Slide-over Drawer from Right */}
-            <div className="relative w-full sm:w-[720px] md:w-[840px] lg:w-[900px] max-w-[95vw] h-full
-                bg-gradient-to-b from-white via-slate-50 to-slate-100
-                dark:[background:linear-gradient(165deg,#13192e_0%,#0e1220_100%)]
-                shadow-[-24px_0_60px_rgba(0,0,0,0.4)]
-                border-l-2 border-black/10 dark:border-white/15 flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default">
-
-                {/* Header */}
-                <div className="flex items-center justify-between px-8 py-6 border-b-2 border-black/5 dark:border-white/8 shrink-0 bg-black/3 dark:bg-white/4">
-                    <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-[22px] bg-primary/10 border-2 border-primary/25 flex items-center justify-center text-primary shadow-lg shadow-primary/10">
-                            <SlidersHorizontal className="w-8 h-8" />
-                        </div>
-                        <div>
-                            <h3 className="font-black text-slate-800 dark:text-white text-2xl sm:text-3xl">تصفية فواتير الشراء المتقدمة</h3>
-                            <p className="text-sm font-bold text-slate-400 dark:text-white/40 mt-1">تخصيص نتائج البحث والفلترة بكفاءة عالية</p>
-                        </div>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="w-14 h-14 rounded-full bg-black/6 dark:bg-white/10 hover:bg-red-500 hover:text-white text-slate-500 dark:text-white/60 flex items-center justify-center transition-all border border-black/5 dark:border-white/10 active:scale-95"
-                    >
-                        <X className="w-7 h-7" />
-                    </button>
-                </div>
-
-                {/* Scrollable Content Area */}
-                <div className="flex-1 overflow-y-auto p-8 space-y-6">
-                    {children}
-                </div>
-
-                {/* Sticky Action Footer */}
-                <div className="px-8 py-5 border-t-2 border-black/8 dark:border-white/10 bg-white/90 dark:bg-[#13192e]/90 backdrop-blur-2xl flex items-center gap-4 shrink-0 shadow-2xl">
-                    <button onClick={applyFilter} className="flex-1 h-16 sm:h-20 rounded-[22px] bg-primary hover:bg-primary/90 text-white font-black text-xl sm:text-2xl transition-all flex items-center justify-center gap-3 shadow-xl shadow-primary/25 active:scale-95">
-                        <Search className="w-6 h-6 sm:w-7 sm:h-7" /> تطبيق الفلتر
-                    </button>
-                    {hasFilter && (
-                        <button onClick={resetFilter} className="h-16 sm:h-20 px-8 sm:px-10 rounded-[22px] bg-red-500/10 hover:bg-red-500 hover:text-white text-red-500 font-black text-lg sm:text-xl transition-all border-2 border-red-500/30 flex items-center justify-center gap-2.5 active:scale-95 shrink-0">
-                            <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" /> إعادة تعيين
-                        </button>
-                    )}
-                </div>
+          )}
+          {flash?.error && (
+            <div className="px-5 py-3.5 modern:px-4 modern:py-2.5 rounded-control bg-destructive/15 border border-destructive/30 text-destructive font-bold text-base modern:text-xs">
+              {flash.error}
             </div>
-        </div>,
-        document.body
-    );
-}
+          )}
 
-// ── الصفحة الرئيسية ───────────────────────────────────────────────────────────
-export default function PurchasesIndex({ purchases, suppliers = [], products = [], paymentMethods = [], flash }: Props) {
-    const [cancelTarget, setCancelTarget] = useState<Purchase | null>(null);
-    const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-    const [showIdPad, setShowIdPad] = useState(false);
-    const [activeTab, setActiveTab] = useState<'active' | 'deleted'>('active');
+          {/* Header Action Bar: Tabs & Filter Button */}
+          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
+            <div className="flex flex-wrap gap-3 modern:gap-2">
+              <button
+                type="button"
+                onClick={() => switchTab('active')}
+                className={cn(
+                  buttonVariants({
+                    variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  'font-number'
+                )}
+              >
+                الفواتير النشطة ({activeCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab('deleted')}
+                className={cn(
+                  buttonVariants({
+                    variant: activeTab === 'deleted' ? 'dashboard-primary' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  'font-number'
+                )}
+              >
+                الفواتير الملغاة ({deletedCount})
+              </button>
+            </div>
 
-    const activePurchases  = (purchases?.data || []).filter(p => !p.deleted_at);
-    const deletedPurchases = (purchases?.data || []).filter(p => p.deleted_at);
-    const displayPurchases = activeTab === 'active' ? activePurchases : deletedPurchases;
+            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(true)}
+                className={buttonVariants({
+                  variant: hasFilter ? 'dashboard-primary' : 'dashboard-secondary',
+                  size: 'dashboard',
+                })}
+              >
+                <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4" />
+                <span>تصفية المشتريات</span>
+                {hasFilter && (
+                  <span className="px-2 py-0.5 rounded-badge bg-primary-foreground text-primary font-number text-xs font-black">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
 
-    // Filter states
-    const params = new URLSearchParams(window.location.search);
-    const [fPurchaseId, setFPurchaseId] = useState(params.get('filter[id]') ?? '');
-    const [fSupplier,   setFSupplier]   = useState(params.get('filter[supplier_id]') ?? '');
-    const [fStatus,     setFStatus]     = useState(params.get('filter[payment_status]') ?? '');
-    const [fProduct,    setFProduct]    = useState(params.get('filter[product_id]') ?? '');
-    const [fDateFrom,   setFDateFrom]   = useState(params.get('filter[date_from]') ?? '');
-    const [fDateTo,     setFDateTo]     = useState(params.get('filter[date_to]') ?? '');
-    const [fAmountFrom, setFAmountFrom] = useState(params.get('filter[amount_from]') ?? '');
-    const [fAmountTo,   setFAmountTo]   = useState(params.get('filter[amount_to]') ?? '');
-    const [fPayMethod,  setFPayMethod]  = useState(params.get('filter[payment_method_id]') ?? '');
+              {hasFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilter}
+                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                >
+                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <span>إعادة تعيين</span>
+                </button>
+              )}
+            </div>
+          </div>
 
-    const hasFilter = Boolean(fPurchaseId || fSupplier || fStatus || fProduct || fDateFrom || fDateTo || fAmountFrom || fAmountTo || fPayMethod);
-
-    function applyFilter() {
-        const f: Record<string, string> = {};
-        if (fPurchaseId) f['filter[id]']                = fPurchaseId;
-        if (fSupplier)   f['filter[supplier_id]']       = fSupplier;
-        if (fStatus)     f['filter[payment_status]']    = fStatus;
-        if (fProduct)    f['filter[product_id]']        = fProduct;
-        if (fDateFrom)   f['filter[date_from]']         = fDateFrom;
-        if (fDateTo)     f['filter[date_to]']           = fDateTo;
-        if (fAmountFrom) f['filter[amount_from]']       = fAmountFrom;
-        if (fAmountTo)   f['filter[amount_to]']         = fAmountTo;
-        if (fPayMethod)  f['filter[payment_method_id]'] = fPayMethod;
-        router.get('/purchases', f, { preserveScroll: true });
-        setFilterDrawerOpen(false);
-    }
-
-    function resetFilter() {
-        setFPurchaseId(''); setFSupplier(''); setFStatus(''); setFProduct('');
-        setFDateFrom(''); setFDateTo(''); setFAmountFrom(''); setFAmountTo(''); setFPayMethod('');
-        router.get('/purchases', {}, { preserveScroll: true });
-        setFilterDrawerOpen(false);
-    }
-
-    return (
-        <AppShell pageTitle="المشتريات">
-            <div className="flex flex-col gap-8 pb-32 lg:pb-0">
-
-                {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 dark:text-white">فواتير الشراء</h1>
-                        <p className="text-base sm:text-lg font-bold text-slate-400 dark:text-white/40 mt-1">سجل وإدارة فواتير الشراء ومتابعة حسابات الموردين</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Link href="/purchases/create"
-                            className="spatial-button flex items-center justify-center gap-3 px-7 sm:px-9 h-16 sm:h-20 rounded-[22px] text-lg sm:text-2xl font-black shadow-xl">
-                            <Plus className="w-6 h-6 sm:w-7 sm:h-7" /> فاتورة شراء جديدة
-                        </Link>
-                    </div>
+          {/* Purchases Table / Cards */}
+          <SpatialCard
+            title={
+              activeTab === 'active'
+                ? `الفواتير النشطة (${purchases.total})`
+                : `الفواتير الملغاة (${purchases.total})`
+            }
+            icon={<ShoppingCart className="w-5 h-5 text-primary" />}
+          >
+            {displayPurchases.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+                <div className="w-16 h-16 rounded-card bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
+                  <ShoppingCart className="w-7 h-7" />
                 </div>
-
-                {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="px-6 py-4 rounded-[22px] bg-emerald-500/10 border-2 border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black text-lg sm:text-xl shadow-sm">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="px-6 py-4 rounded-[22px] bg-red-500/10 border-2 border-red-500/20 text-red-600 dark:text-red-400 font-black text-lg sm:text-xl shadow-sm">
-                        {flash.error}
-                    </div>
-                )}
-
-                {/* Tabs & Filter Bar Section */}
-                <div className="flex flex-col gap-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <button onClick={() => setActiveTab('active')} className={`h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl px-6 sm:px-8 transition-all flex items-center gap-3 ${activeTab === 'active' ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]' : 'bg-black/5 dark:bg-white/8 text-slate-600 dark:text-white/60 hover:bg-black/10 dark:hover:bg-white/12'}`}>
-                                <span>الفواتير النشطة</span>
-                                <span className={`px-3 py-1 rounded-full text-base font-black ${activeTab === 'active' ? 'bg-white/20 text-white' : 'bg-black/10 dark:bg-white/10 text-slate-800 dark:text-white'}`}>
-                                    {activePurchases.length}
-                                </span>
-                            </button>
-                            <button onClick={() => setActiveTab('deleted')} className={`h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl px-6 sm:px-8 transition-all flex items-center gap-3 ${activeTab === 'deleted' ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]' : 'bg-black/5 dark:bg-white/8 text-slate-600 dark:text-white/60 hover:bg-black/10 dark:hover:bg-white/12'}`}>
-                                <span>الفواتير الملغية</span>
-                                <span className={`px-3 py-1 rounded-full text-base font-black ${activeTab === 'deleted' ? 'bg-white/20 text-white' : 'bg-black/10 dark:bg-white/10 text-slate-800 dark:text-white'}`}>
-                                    {deletedPurchases.length}
-                                </span>
-                            </button>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            {hasFilter && (
-                                <button onClick={resetFilter} className="flex items-center gap-2.5 px-6 h-16 sm:h-20 rounded-[22px] font-black text-base sm:text-xl transition-all border-2 border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white active:scale-95 shadow-md">
-                                    <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
-                                    <span>إعادة تعيين</span>
-                                </button>
+                <p className="text-lg modern:text-base font-bold text-muted-foreground">
+                  {activeTab === 'active'
+                    ? 'لا توجد فواتير شراء نشطة مطابقة'
+                    : 'لا توجد فواتير شراء ملغاة مطابقة'}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Desktop Table */}
+                <div className="hidden lg:block">
+                  <DashboardDataTable
+                    minWidthClass="min-w-full"
+                    headerRow={
+                      <>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-start w-20">#</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-start">المورد</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">الإجمالي</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المدفوع</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المتبقي</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">الحالة</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">التاريخ</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center w-px whitespace-nowrap">
+                          الإجراءات
+                        </th>
+                      </>
+                    }
+                  >
+                    {displayPurchases.map((p) => {
+                      const due = parseFloat(p.due_amount);
+                      return (
+                        <tr
+                          key={p.id}
+                          className={cn(
+                            'hover:bg-primary/5 transition-colors',
+                            p.deleted_at && 'opacity-70'
+                          )}
+                        >
+                          <td className="p-4 modern:px-4 modern:py-3.5 font-number font-black text-muted-foreground modern:text-sm">
+                            #{p.id}
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 font-black text-foreground modern:text-base">
+                            {p.supplier?.name ?? 'مورد غير معروف'}
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-foreground modern:text-base whitespace-nowrap">
+                            {formatMoney(p.total)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-success modern:text-base whitespace-nowrap">
+                            {formatMoney(p.paid_amount)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td
+                            className={cn(
+                              'p-4 modern:px-4 modern:py-3.5 text-center font-number font-black modern:text-base whitespace-nowrap',
+                              due > 0 ? 'text-warning' : 'text-muted-foreground'
                             )}
-                            <button onClick={() => setFilterDrawerOpen(true)}
-                                className={`flex items-center gap-3 px-6 sm:px-8 h-16 sm:h-20 rounded-[22px] font-black text-lg sm:text-xl transition-all border-2 active:scale-95 shadow-md ${hasFilter ? 'bg-primary/15 border-primary text-primary shadow-primary/10' : 'spatial-input text-slate-800 dark:text-white hover:border-primary/40'}`}>
-                                <SlidersHorizontal className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
-                                <span>الفلترة</span>
-                                {hasFilter && (
-                                    <span className="w-3.5 h-3.5 rounded-full bg-primary animate-pulse" />
+                          >
+                            {formatMoney(p.due_amount)}{' '}
+                            <span className="text-xs font-bold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
+                            {p.deleted_at ? (
+                              <span className="px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge text-xs font-black bg-destructive/12 text-destructive border border-destructive/25">
+                                ملغي
+                              </span>
+                            ) : (
+                              <span
+                                className={cn(
+                                  'px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge text-xs font-black',
+                                  statusClass[p.payment_status]
                                 )}
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Table / Cards Section */}
-                    <SpatialCard title={`سجل الشراء (${displayPurchases.length})`} icon={<ShoppingCart className="w-6 h-6 text-primary" />}>
-                        {displayPurchases.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-white/30 gap-4">
-                                <span className="text-6xl">🛒</span>
-                                <span className="font-black text-2xl">{activeTab === 'active' ? 'لا توجد فواتير شراء نشطة' : 'لا توجد فواتير شراء ملغية'}</span>
-                            </div>
-                        ) : (
-                            <>
-                                {/* Desktop Table */}
-                                <div className="hidden lg:block overflow-x-auto">
-                                    <table className="w-full text-right">
-                                        <thead>
-                                            <tr className="bg-black/3 dark:bg-white/3 border-b-2 border-black/5 dark:border-white/5">
-                                                {['#', 'المورد', 'الإجمالي', 'المدفوع', 'المتبقي', 'الحالة', 'التاريخ', 'الإجراءات'].map(h => (
-                                                    <th key={h} className="px-5 py-5 text-base sm:text-lg font-black text-slate-500 dark:text-white/40 uppercase tracking-widest whitespace-nowrap">{h}</th>
-                                                ))}
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-black/5 dark:divide-white/5">
-                                            {displayPurchases.map(p => (
-                                                <tr key={p.id} className={`hover:bg-primary/5 dark:hover:bg-primary/20 transition-colors group ${p.deleted_at ? 'opacity-50' : ''}`}>
-                                                    <td className="px-5 py-6 font-black text-slate-400 dark:text-white/40 text-xl">#{p.id}</td>
-                                                    <td className="px-5 py-6 font-black text-slate-800 dark:text-white text-2xl">{p.supplier?.name ?? 'مورد غير معروف'}</td>
-                                                    <td className="px-5 py-6 font-black text-slate-800 dark:text-white text-2xl whitespace-nowrap">{fmt(p.total)} <span className="text-sm font-bold text-slate-400">د.ل</span></td>
-                                                    <td className="px-5 py-6 font-black text-emerald-600 dark:text-emerald-400 text-2xl whitespace-nowrap">{fmt(p.paid_amount)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                    <td className="px-5 py-6 font-black text-amber-500 text-2xl whitespace-nowrap">{fmt(p.due_amount)} <span className="text-sm font-bold opacity-75">د.ل</span></td>
-                                                    <td className="px-5 py-6 whitespace-nowrap">
-                                                        {p.deleted_at ? (
-                                                            <span className="text-base font-black px-4 py-2 rounded-[14px] bg-red-500/10 text-red-500 border border-red-500/20">ملغي</span>
-                                                        ) : (
-                                                            <span className={`text-base font-black px-4 py-2 rounded-[14px] ${statusClass[p.payment_status]}`}>
-                                                                {statusLabel[p.payment_status]}
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-5 py-6 text-slate-500 dark:text-white/60 font-bold text-lg whitespace-nowrap">
-                                                        {fmtDate(p.created_at)}
-                                                    </td>
-                                                    <td className="px-5 py-6 text-center whitespace-nowrap">
-                                                        <div className="flex items-center justify-center gap-3">
-                                                            <Link href={`/purchases/${p.id}`}
-                                                                className="flex items-center gap-2.5 px-6 sm:px-8 h-14 sm:h-16 rounded-[20px] border-2 border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all font-black text-base sm:text-xl active:scale-95 shadow-md">
-                                                                <Eye className="w-5 h-5 sm:w-6 sm:h-6" /> عرض
-                                                            </Link>
-                                                            {p.deleted_at ? (
-                                                                <button onClick={() => router.post(`/purchases/${p.id}/restore`)}
-                                                                    className="flex items-center gap-2.5 px-6 sm:px-8 h-14 sm:h-16 rounded-[20px] border-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-black text-base sm:text-xl active:scale-95 shadow-md">
-                                                                    <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" /> استعادة
-                                                                </button>
-                                                            ) : (
-                                                                <button onClick={() => setCancelTarget(p)}
-                                                                    className="flex items-center gap-2.5 px-6 sm:px-8 h-14 sm:h-16 rounded-[20px] border-2 border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all font-black text-base sm:text-xl active:scale-95 shadow-md">
-                                                                    <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" /> إلغاء
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Mobile Cards */}
-                                <div className="flex flex-col gap-4 lg:hidden">
-                                    {displayPurchases.map(p => (
-                                        <div key={p.id} className={`p-6 rounded-[28px] bg-black/3 dark:bg-white/3 border-2 border-black/5 dark:border-white/10 flex flex-col gap-4 ${p.deleted_at ? 'opacity-60' : ''}`}>
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <span className="font-black text-slate-800 dark:text-white text-2xl">{p.supplier?.name ?? 'مورد غير معروف'}</span>
-                                                    <p className="text-base font-bold text-slate-400 dark:text-white/40 mt-0.5">#{p.id} — {fmtDate(p.created_at)}</p>
-                                                </div>
-                                                {p.deleted_at ? (
-                                                    <span className="text-base font-black px-4 py-2 rounded-[14px] bg-red-500/10 text-red-500 border border-red-500/20">ملغي</span>
-                                                ) : (
-                                                    <span className={`text-base font-black px-4 py-2 rounded-[14px] ${statusClass[p.payment_status]}`}>
-                                                        {statusLabel[p.payment_status]}
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            <div className="grid grid-cols-3 gap-3 p-4 rounded-[20px] bg-black/3 dark:bg-white/5">
-                                                <div>
-                                                    <span className="text-xs font-black text-slate-400 uppercase">الإجمالي</span>
-                                                    <p className="font-black text-xl text-slate-800 dark:text-white">{fmt(p.total)} د.ل</p>
-                                                </div>
-                                                <div>
-                                                    <span className="text-xs font-black text-slate-400 uppercase">المدفوع</span>
-                                                    <p className="font-black text-emerald-600 dark:text-emerald-400">{fmt(p.paid_amount)} د.ل</p>
-                                                </div>
-                                                <div>
-                                                    <span className="text-xs font-black text-slate-400 uppercase">المتبقي</span>
-                                                    <p className="font-black text-xl text-amber-500">{fmt(p.due_amount)} د.ل</p>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center gap-3 pt-2">
-                                                <Link href={`/purchases/${p.id}`}
-                                                    className="flex-1 flex items-center justify-center gap-2.5 h-16 sm:h-18 rounded-[22px] border-2 border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white font-black text-lg sm:text-xl transition-all shadow-md active:scale-95">
-                                                    <Eye className="w-6 h-6" /> عرض
-                                                </Link>
-                                                {p.deleted_at ? (
-                                                    <button onClick={() => router.post(`/purchases/${p.id}/restore`)}
-                                                        className="flex-1 flex items-center justify-center gap-2.5 h-16 sm:h-18 rounded-[22px] border-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white font-black text-lg sm:text-xl transition-all shadow-md active:scale-95">
-                                                        <RotateCcw className="w-6 h-6" /> استعادة
-                                                    </button>
-                                                ) : (
-                                                    <button onClick={() => setCancelTarget(p)}
-                                                        className="flex-1 flex items-center justify-center gap-2.5 h-16 sm:h-18 rounded-[22px] border-2 border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white font-black text-lg sm:text-xl transition-all shadow-md active:scale-95">
-                                                        <Trash2 className="w-6 h-6" /> إلغاء
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {/* Pagination */}
-                                <Pagination links={purchases?.links || []} currentPage={purchases?.current_page} lastPage={purchases?.last_page} />
-                            </>
-                        )}
-                    </SpatialCard>
+                              >
+                                {statusLabel[p.payment_status]}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
+                            <span className="px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-sm font-number font-black text-foreground dir-ltr">
+                              {formatShortDate(p.created_at)}
+                            </span>
+                          </td>
+                          <td className="p-4 modern:px-4 modern:py-3.5 text-center w-px whitespace-nowrap">
+                            <PurchaseActionButtons
+                              purchase={p}
+                              canManagePurchases={canManagePurchases}
+                              onCancel={() => setCancelTarget(p)}
+                              layout="table"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </DashboardDataTable>
                 </div>
 
+                {/* Mobile Cards */}
+                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                  {displayPurchases.map((p) => {
+                    const due = parseFloat(p.due_amount);
+                    return (
+                      <div
+                        key={p.id}
+                        className={cn(
+                          'rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm',
+                          p.deleted_at && 'opacity-70'
+                        )}
+                      >
+                        <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-black text-lg modern:text-base text-foreground">
+                              {p.supplier?.name ?? 'مورد غير معروف'}
+                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-number font-bold text-muted-foreground">
+                                #{p.id}
+                              </span>
+                              <span className="text-xs font-number font-bold text-muted-foreground dir-ltr">
+                                {formatShortDate(p.created_at)}
+                              </span>
+                            </div>
+                          </div>
+                          {p.deleted_at ? (
+                            <span className="px-2.5 py-1 rounded-badge text-xs font-black bg-destructive/12 text-destructive border border-destructive/25 shrink-0">
+                              ملغي
+                            </span>
+                          ) : (
+                            <span
+                              className={cn(
+                                'px-2.5 py-1 rounded-badge text-xs font-black shrink-0',
+                                statusClass[p.payment_status]
+                              )}
+                            >
+                              {statusLabel[p.payment_status]}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-3 px-5 py-4 modern:px-4 modern:py-3.5">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">الإجمالي</span>
+                            <span className="font-number font-black text-base text-foreground">
+                              {formatMoney(p.total)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">المدفوع</span>
+                            <span className="font-number font-black text-base text-success">
+                              {formatMoney(p.paid_amount)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-bold text-muted-foreground">المتبقي</span>
+                            <span
+                              className={cn(
+                                'font-number font-black text-base',
+                                due > 0 ? 'text-warning' : 'text-muted-foreground'
+                              )}
+                            >
+                              {formatMoney(p.due_amount)}{' '}
+                              <span className="text-xs text-muted-foreground">
+                                {CURRENCY_LABEL}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                          <PurchaseActionButtons
+                            purchase={p}
+                            canManagePurchases={canManagePurchases}
+                            onCancel={() => setCancelTarget(p)}
+                            layout="card"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <Pagination links={purchases.links} lastPage={purchases.last_page} />
+              </>
+            )}
+          </SpatialCard>
+        </div>
+      </AppShell>
+
+      {cancelTarget && (
+        <CancelPurchaseModal purchase={cancelTarget} onClose={() => setCancelTarget(null)} />
+      )}
+
+      <FilterDrawer
+        isOpen={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+        title="تصفية فواتير الشراء المتقدمة"
+        subtitle="تخصيص نتائج البحث والفلترة بدقة"
+        activeCount={activeFilterCount}
+        applyFilter={applyFilter}
+        resetFilter={resetFilter}
+        hasFilter={hasFilter}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* البحث والموردين */}
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
+                <Search className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">البحث والمعلومات الأساسية</span>
+            </h4>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-black text-muted-foreground">رقم فاتورة الشراء</label>
+              <button
+                type="button"
+                onClick={() => setShowIdPad(true)}
+                className={cn(
+                  'spatial-input h-11 rounded-control px-3.5 text-sm font-bold cursor-pointer hover:border-primary/40 transition-all flex items-center justify-between border',
+                  fPurchaseId ? 'text-foreground' : 'text-muted-foreground'
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <Hash className="w-4 h-4 text-primary" />
+                  <span className="font-number">
+                    {fPurchaseId ? `#${fPurchaseId}` : 'ادخل رقم الفاتورة...'}
+                  </span>
+                </div>
+                {fPurchaseId && (
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFPurchaseId('');
+                    }}
+                    className="w-6 h-6 rounded-full bg-surface-elevated border border-borderSubtle flex items-center justify-center text-muted-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </span>
+                )}
+              </button>
             </div>
 
-            {cancelTarget && (
-                <CancelPurchaseModal purchase={cancelTarget} onClose={() => setCancelTarget(null)} />
-            )}
-
-            {/* Portal Slide-Over Filter Drawer (Identical structure to Invoices/Index.tsx) */}
-            <FilterDrawer
-                isOpen={filterDrawerOpen}
-                onClose={() => setFilterDrawerOpen(false)}
-                applyFilter={applyFilter}
-                resetFilter={resetFilter}
-                hasFilter={Boolean(hasFilter)}
-            >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                    {/* العمود الأول (اليمين): البحث والمعلومات الأساسية + نطاق المبالغ */}
-                    <div className="flex flex-col gap-6">
-                        {/* قسم البحث والموردين */}
-                        <div className="p-6 sm:p-7 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/6 dark:border-white/10 flex flex-col gap-6">
-                            <h4 className="text-base sm:text-xl font-black flex items-center gap-3 border-b-2 border-black/5 dark:border-white/8 pb-3.5">
-                                <span className="w-9 h-9 rounded-xl bg-primary/10 dark:bg-primary/25 text-primary flex items-center justify-center text-xl shrink-0 border border-primary/20">🔍</span>
-                                <span className="text-slate-900 dark:text-white tracking-wide">البحث والمعلومات الأساسية</span>
-                            </h4>
-
-                            {/* رقم الفاتورة */}
-                            <div className="flex flex-col gap-2.5">
-                                <label className="text-sm sm:text-base font-black text-slate-800 dark:text-white">
-                                    رقم فاتورة الشراء
-                                </label>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowIdPad(true)}
-                                    className={`spatial-input h-16 rounded-[20px] px-5 text-base sm:text-xl font-black cursor-pointer hover:border-primary/40 transition-all shadow-sm active:scale-95 flex items-center justify-between ${
-                                        fPurchaseId ? 'text-slate-800 dark:text-white' : 'text-slate-400 dark:text-white/30'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <Hash className="w-5 h-5 text-primary" />
-                                        <span>{fPurchaseId ? `#${fPurchaseId}` : 'ادخل رقم الفاتورة...'}</span>
-                                    </div>
-                                    {fPurchaseId && (
-                                        <span
-                                            onClick={(e) => { e.stopPropagation(); setFPurchaseId(''); }}
-                                            className="w-7 h-7 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center text-xs text-slate-600 dark:text-white hover:bg-red-500 hover:text-white transition-colors"
-                                        >
-                                            ✕
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
-
-                            <ModernSelect label="المورد" placeholder="الكل"
-                                options={[{ label: 'الكل' }, ...(suppliers || []).map(s => ({ label: s.name }))]}
-                                defaultValue={fSupplier ? ((suppliers || []).find(s => String(s.id) === fSupplier)?.name ?? '') : 'الكل'}
-                                onSelect={val => setFSupplier(val === 'الكل' ? '' : String((suppliers || []).find(s => s.name === val)?.id ?? ''))}
-                            />
-
-                            <ModernSelect label="حالة الدفع" placeholder="الكل"
-                                options={[{ label: 'الكل' }, { label: 'غير مدفوع' }, { label: 'جزئي' }, { label: 'مدفوع' }]}
-                                defaultValue={fStatus === 'unpaid' ? 'غير مدفوع' : fStatus === 'partial' ? 'جزئي' : fStatus === 'paid' ? 'مدفوع' : 'الكل'}
-                                onSelect={val => setFStatus(val === 'غير مدفوع' ? 'unpaid' : val === 'جزئي' ? 'partial' : val === 'مدفوع' ? 'paid' : '')}
-                            />
-                        </div>
-
-                        {/* قسم المبالغ */}
-                        <div className="p-6 sm:p-7 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/6 dark:border-white/10 flex flex-col gap-6">
-                            <h4 className="text-base sm:text-xl font-black flex items-center gap-3 border-b-2 border-black/5 dark:border-white/8 pb-3.5">
-                                <span className="w-9 h-9 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl shrink-0 border border-emerald-500/20">💵</span>
-                                <span className="text-slate-900 dark:text-white tracking-wide">نطاق المبالغ</span>
-                            </h4>
-                            <AmountRangeInput label="الإجمالي (من — إلى)" valueFrom={fAmountFrom} valueTo={fAmountTo}
-                                onChange={(from, to) => { setFAmountFrom(from); setFAmountTo(to); }} />
-                        </div>
-                    </div>
-
-                    {/* العمود الثاني (اليسار): طريقة الدفع والمنتجات + نطاق التواريخ */}
-                    <div className="flex flex-col gap-6">
-                        {/* قسم الأصناف والدفع */}
-                        <div className="p-6 sm:p-7 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/6 dark:border-white/10 flex flex-col gap-6">
-                            <h4 className="text-base sm:text-xl font-black flex items-center gap-3 border-b-2 border-black/5 dark:border-white/8 pb-3.5">
-                                <span className="w-9 h-9 rounded-xl bg-purple-500/10 dark:bg-purple-500/25 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl shrink-0 border border-purple-500/20">💳</span>
-                                <span className="text-slate-900 dark:text-white tracking-wide">طريقة الدفع والمنتجات</span>
-                            </h4>
-
-                            <ModernSelect label="المنتج" placeholder="الكل"
-                                options={[{ label: 'الكل' }, ...(products || []).map(p => ({ label: p.name }))]}
-                                defaultValue={fProduct ? ((products || []).find(p => String(p.id) === fProduct)?.name ?? '') : 'الكل'}
-                                onSelect={val => setFProduct(val === 'الكل' ? '' : String((products || []).find(p => p.name === val)?.id ?? ''))}
-                            />
-                            <ModernSelect label="طريقة الدفع" placeholder="الكل"
-                                options={[{ label: 'الكل' }, { label: 'هجين', badge: '🔀' }, ...(paymentMethods || []).map(m => ({ label: m.name }))]}
-                                defaultValue={fPayMethod === 'hybrid' ? 'هجين' : fPayMethod ? ((paymentMethods || []).find(m => String(m.id) === fPayMethod)?.name ?? '') : 'الكل'}
-                                onSelect={val => setFPayMethod(val === 'الكل' ? '' : val === 'هجين' ? 'hybrid' : String((paymentMethods || []).find(m => m.name === val)?.id ?? ''))}
-                            />
-                        </div>
-
-                        {/* قسم التواريخ */}
-                        <div className="p-6 sm:p-7 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/6 dark:border-white/10 flex flex-col gap-6">
-                            <h4 className="text-base sm:text-xl font-black flex items-center gap-3 border-b-2 border-black/5 dark:border-white/8 pb-3.5">
-                                <span className="w-9 h-9 rounded-xl bg-amber-500/10 dark:bg-amber-500/25 text-amber-500 flex items-center justify-center text-xl shrink-0 border border-amber-500/20">📅</span>
-                                <span className="text-slate-900 dark:text-white tracking-wide">نطاق التواريخ</span>
-                            </h4>
-                            <DateFilterInput label="من تاريخ" value={fDateFrom} onChange={setFDateFrom} />
-                            <DateFilterInput label="إلى تاريخ" value={fDateTo}   onChange={setFDateTo} />
-                        </div>
-                    </div>
-                </div>
-            </FilterDrawer>
-
-            <NumberPadModal
-                isOpen={showIdPad}
-                title="البحث برقم فاتورة الشراء"
-                initialValue={fPurchaseId}
-                onClose={() => setShowIdPad(false)}
-                onConfirm={v => { setFPurchaseId(v); setShowIdPad(false); }}
+            <ModernSelect
+              compact
+              label="المورد"
+              placeholder="الكل"
+              options={[{ label: 'الكل' }, ...suppliers.map((s) => ({ label: s.name }))]}
+              defaultValue={
+                fSupplier ? suppliers.find((s) => String(s.id) === fSupplier)?.name ?? '' : 'الكل'
+              }
+              onSelect={(val) =>
+                setFSupplier(
+                  val === 'الكل' ? '' : String(suppliers.find((s) => s.name === val)?.id ?? '')
+                )
+              }
             />
-        </AppShell>
-    );
+
+            <ModernSelect
+              compact
+              label="حالة الدفع"
+              placeholder="الكل"
+              options={[
+                { label: 'الكل' },
+                { label: 'غير مدفوع' },
+                { label: 'جزئي' },
+                { label: 'مدفوع' },
+              ]}
+              defaultValue={fStatus ? statusLabel[fStatus as keyof typeof statusLabel] : 'الكل'}
+              onSelect={(val) =>
+                setFStatus(
+                  val === 'غير مدفوع'
+                    ? 'unpaid'
+                    : val === 'جزئي'
+                      ? 'partial'
+                      : val === 'مدفوع'
+                        ? 'paid'
+                        : ''
+                )
+              }
+            />
+          </div>
+
+          {/* طريقة الدفع والمنتجات */}
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-info/15 text-info flex items-center justify-center shrink-0 border border-info/25">
+                <CreditCard className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">طريقة الدفع والمنتجات</span>
+            </h4>
+
+            <ModernSelect
+              compact
+              label="طريقة الدفع"
+              placeholder="الكل"
+              options={[
+                { label: 'الكل' },
+                { label: 'هجين' },
+                ...paymentMethods.map((m) => ({ label: m.name })),
+              ]}
+              defaultValue={
+                fPayMethod === 'hybrid'
+                  ? 'هجين'
+                  : fPayMethod
+                    ? paymentMethods.find((m) => String(m.id) === fPayMethod)?.name ?? ''
+                    : 'الكل'
+              }
+              onSelect={(val) =>
+                setFPayMethod(
+                  val === 'الكل'
+                    ? ''
+                    : val === 'هجين'
+                      ? 'hybrid'
+                      : String(paymentMethods.find((m) => m.name === val)?.id ?? '')
+                )
+              }
+            />
+
+            <ModernSelect
+              compact
+              label="المنتج"
+              placeholder="الكل"
+              options={[{ label: 'الكل' }, ...products.map((p) => ({ label: p.name }))]}
+              defaultValue={
+                fProduct ? products.find((p) => String(p.id) === fProduct)?.name ?? '' : 'الكل'
+              }
+              onSelect={(val) =>
+                setFProduct(
+                  val === 'الكل' ? '' : String(products.find((p) => p.name === val)?.id ?? '')
+                )
+              }
+            />
+          </div>
+
+          {/* نطاق المبالغ */}
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/25">
+                <Banknote className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">نطاق المبالغ</span>
+            </h4>
+            <AmountRangeInput
+              compact
+              label="الإجمالي (من — إلى)"
+              valueFrom={fAmountFrom}
+              valueTo={fAmountTo}
+              onChange={(from, to) => {
+                setFAmountFrom(from);
+                setFAmountTo(to);
+              }}
+            />
+          </div>
+
+          {/* نطاق التواريخ */}
+          <div className={FILTER_BOX_CLS}>
+            <h4 className={FILTER_HEADING_CLS}>
+              <span className="w-7 h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
+                <CalendarDays className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">نطاق التواريخ</span>
+            </h4>
+            <DateFilterInput compact label="من تاريخ" value={fDateFrom} onChange={setFDateFrom} />
+            <DateFilterInput compact label="إلى تاريخ" value={fDateTo} onChange={setFDateTo} />
+          </div>
+        </div>
+      </FilterDrawer>
+
+      <NumberPadModal
+        isOpen={showIdPad}
+        title="البحث برقم فاتورة الشراء"
+        initialValue={fPurchaseId}
+        onClose={() => setShowIdPad(false)}
+        onConfirm={(v) => {
+          setFPurchaseId(v);
+          setShowIdPad(false);
+        }}
+      />
+    </>
+  );
 }

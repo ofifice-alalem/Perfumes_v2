@@ -183,9 +183,9 @@ Route::middleware('auth')->group(function () {
         Route::resource('suppliers', SupplierController::class)->except(['create', 'edit', 'show', 'destroy']);
 
         // Purchases
-        Route::resource('purchases', PurchaseController::class)->except(['edit']);
-        Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit');
-        Route::post('purchases/{id}/restore', [PurchaseController::class, 'restore'])->name('purchases.restore');
+        Route::resource('purchases', PurchaseController::class)->except(['edit'])->whereNumber('purchase');
+        Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->whereNumber('purchase')->name('purchases.edit');
+        Route::post('purchases/{id}/restore', [PurchaseController::class, 'restore'])->whereNumber('id')->name('purchases.restore');
 
         // Supplier Payments
         Route::get('supplier-payments', [SupplierPaymentController::class, 'index'])->name('supplier-payments.index');

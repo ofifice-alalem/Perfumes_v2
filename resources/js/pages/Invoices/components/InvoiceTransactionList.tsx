@@ -19,7 +19,7 @@ interface InvoiceTransactionListProps {
   methodColumnLabel: string;
   emptyMessage: string;
   deleteButtonLabel: string;
-  deleteEndpointPrefix: '/payments' | '/settlements';
+  deleteEndpointPrefix: '/payments' | '/settlements' | '/supplier-payments' | '/supplier-settlements';
   amountTone: 'success' | 'info';
   currencyLabel: string;
   canDelete: boolean;

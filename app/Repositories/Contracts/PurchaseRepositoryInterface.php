@@ -7,5 +7,6 @@ use Prettus\Repository\Contracts\Repository;
 interface PurchaseRepositoryInterface extends Repository
 {
     public function paginated(int $perPage = 20);
+    public function getStatusCounts(): array;
     public function findWithRelations(int $id);
 }

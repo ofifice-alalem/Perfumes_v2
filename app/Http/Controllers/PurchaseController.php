@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PurchaseRequest;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\SupplierPayment;
 use App\Models\SupplierSettlement;
@@ -12,7 +13,9 @@ use App\Observers\PurchaseItemObserver;
 use App\Repositories\Contracts\PurchaseRepositoryInterface;
 use App\Repositories\Contracts\SupplierRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,10 +29,12 @@ class PurchaseController extends Controller
     public function index(): Response
     {
         return Inertia::render('Purchases/Index', [
-            'purchases'      => $this->purchases->paginated(30),
-            'suppliers'      => $this->suppliers->forSelectList(),
-            'products'       => Product::orderBy('name')->get(['id', 'name']),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'purchases'          => $this->purchases->paginated(30),
+            'counts'             => fn() => $this->purchases->getStatusCounts(),
+            'suppliers'          => fn() => $this->suppliers->forSelectList(),
+            'products'           => fn() => Product::orderBy('name')->get(['id', 'name']),
+            'paymentMethods'     => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManagePurchases' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -103,8 +108,9 @@ class PurchaseController extends Controller
     public function show(int $id): Response
     {
         return Inertia::render('Purchases/Show', [
-            'purchase'       => $this->purchases->findWithRelations($id),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'purchase'           => $this->purchases->findWithRelations($id),
+            'paymentMethods'     => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManagePurchases' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -124,19 +130,31 @@ class PurchaseController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
-        $purchase          = $this->purchases->findWithRelations($id);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح بإلغاء فاتورة الشراء');
+
         $deletePayments    = request()->boolean('delete_payments', false);
         $deleteSettlements = request()->boolean('delete_settlements', false);
 
-        DB::transaction(function () use ($purchase, $deletePayments, $deleteSettlements) {
+        DB::transaction(function () use ($id, $deletePayments, $deleteSettlements) {
+            $purchase = Purchase::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if ($purchase->trashed()) {
+                throw ValidationException::withMessages(['purchase' => 'فاتورة الشراء ملغاة مسبقاً']);
+            }
+
+            $isCash = (int) $purchase->supplier_id === 1;
+
             // 1. Restore stock manually — do NOT delete items (they stay as historical record)
             foreach ($purchase->items as $item) {
-                \App\Models\Product::where('id', $item->product_id)
+                Product::where('id', $item->product_id)
                     ->decrement('stock', $item->quantity);
             }
 
             // 2. Handle linked payments
-            if ($deletePayments) {
+            if ($isCash || $deletePayments) {
                 SupplierPayment::where('purchase_id', $purchase->id)->delete();
             } else {
                 SupplierPayment::where('purchase_id', $purchase->id)
@@ -144,7 +162,7 @@ class PurchaseController extends Controller
             }
 
             // 3. Handle linked settlements
-            if ($deleteSettlements) {
+            if ($isCash || $deleteSettlements) {
                 SupplierSettlement::where('purchase_id', $purchase->id)->delete();
             } else {
                 SupplierSettlement::where('purchase_id', $purchase->id)
@@ -160,38 +178,46 @@ class PurchaseController extends Controller
             }
         });
 
-        \Illuminate\Support\Facades\Cache::forget('pos_products_catalog_base');
+        Cache::forget('pos_products_catalog_base');
 
         return redirect()->route('purchases.index')->with('success', 'تم إلغاء الفاتورة بنجاح');
     }
 
     public function restore(int $id): RedirectResponse
     {
-        $purchase = \App\Models\Purchase::withTrashed()->findOrFail($id);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح باستعادة فاتورة الشراء');
 
-        DB::transaction(function () use ($purchase) {
+        DB::transaction(function () use ($id) {
+            $purchase = Purchase::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if (!$purchase->trashed()) {
+                throw ValidationException::withMessages(['purchase' => 'فاتورة الشراء نشطة بالفعل ولا تحتاج لاستعادة']);
+            }
+
             // 1. Restore purchase
             $purchase->restore();
 
-            // 2. Restore linked payments
-            SupplierPayment::withTrashed()->where('purchase_id', $purchase->id)->restore();
+            // 2. Restore soft-deleted linked payments & settlements
+            SupplierPayment::onlyTrashed()->where('purchase_id', $purchase->id)->restore();
+            SupplierSettlement::onlyTrashed()->where('purchase_id', $purchase->id)->restore();
 
-            // 3. Restore linked settlements
-            SupplierSettlement::withTrashed()->where('purchase_id', $purchase->id)->restore();
-
-            // 4. Re-add stock for all items (items were never deleted)
+            // 3. Re-add stock for all items (items were never deleted)
             foreach ($purchase->items as $item) {
-                \App\Models\Product::where('id', $item->product_id)
+                Product::where('id', $item->product_id)
                     ->increment('stock', $item->quantity);
             }
 
-            // 5. Recalculate supplier totals
+            // 4. Sync totals and supplier balance
+            $purchase->recalculate();
             if ($purchase->supplier_id) {
                 PurchaseItemObserver::recalculateSupplier($purchase->supplier_id);
             }
         });
 
-        \Illuminate\Support\Facades\Cache::forget('pos_products_catalog_base');
+        Cache::forget('pos_products_catalog_base');
 
         return redirect()->route('purchases.show', $id)->with('success', 'تم استعادة الفاتورة بنجاح');
     }

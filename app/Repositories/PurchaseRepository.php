@@ -18,9 +18,22 @@ class PurchaseRepository extends Repository implements PurchaseRepositoryInterfa
     public function paginated(int $perPage = 20)
     {
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $tab = request()->input('filter.tab', 'active');
 
-        return QueryBuilder::for($this->model->withTrashed()->where('period_id', $periodId)->with(['supplier'])->withSum('payments as paid_amount_sum', 'amount')->withSum('settlements as settlements_total', 'amount'))
+        $query = $this->model->where('period_id', $periodId)
+            ->with(['supplier'])
+            ->withSum('payments as paid_amount_sum', 'amount')
+            ->withSum('settlements as settlements_total', 'amount');
+
+        if ($tab === 'deleted') {
+            $query->onlyTrashed();
+        } else {
+            $query->withoutTrashed();
+        }
+
+        return QueryBuilder::for($query)
             ->allowedFilters(
+                AllowedFilter::callback('tab', fn($q, $v) => $v === 'deleted' ? $q->onlyTrashed() : $q->withoutTrashed()),
                 AllowedFilter::exact('id'),
                 AllowedFilter::exact('supplier_id'),
                 AllowedFilter::exact('payment_status'),
@@ -44,6 +57,17 @@ class PurchaseRepository extends Repository implements PurchaseRepositoryInterfa
             ->withQueryString();
     }
 
+    public function getStatusCounts(): array
+    {
+        $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $base = $this->model->where('period_id', $periodId);
+
+        return [
+            'active'  => (clone $base)->withoutTrashed()->count(),
+            'deleted' => (clone $base)->onlyTrashed()->count(),
+        ];
+    }
+
     public function findWithRelations(int $id)
     {
         return $this->model
@@ -51,11 +75,13 @@ class PurchaseRepository extends Repository implements PurchaseRepositoryInterfa
             ->with([
                 'supplier',
                 'user',
-                'items.product',
+                'items.product.category',
                 'payments.paymentMethod',
-                'returns.items.product',
+                'payments.user',
+                'returns.items.product.category',
                 'returns.settlement',
             ])
+            ->withSum('settlements as settlements_total', 'amount')
             ->findOrFail($id);
     }
 }

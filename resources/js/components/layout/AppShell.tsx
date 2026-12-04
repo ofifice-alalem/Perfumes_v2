@@ -35,6 +35,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
         if (!/^\/invoice-returns\/\d+$/.test(path)) {
           sessionStorage.setItem('invoice_return_show_return_url', path + window.location.search);
         }
+        if (!/^\/purchases\/\d+(\/edit)?$/.test(path)) {
+          sessionStorage.setItem('purchase_show_return_url', path + window.location.search);
+        }
       } catch {
         // Ignore storage errors in restricted environments
       }
