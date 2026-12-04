@@ -50,6 +50,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
         if (!/^\/waste-logs\/(\d+|create)$/.test(path)) {
           sessionStorage.setItem('waste_log_show_return_url', path + window.location.search);
         }
+        if (!/^\/consumption-logs\/(\d+|create)$/.test(path)) {
+          sessionStorage.setItem('consumption_log_show_return_url', path + window.location.search);
+        }
       } catch {
         // Ignore storage errors in restricted environments
       }

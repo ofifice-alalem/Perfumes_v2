@@ -506,13 +506,18 @@ export default function WasteLogsIndex({
                 setFReason(match ? match.value : '');
               }}
             />
-            <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground pt-1">
-              <CalendarDays className="w-4 h-4 text-primary" />
-              <span>النطاق الزمني للتسجيل</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <DateFilterInput label="من تاريخ" value={fDateFrom} onChange={setFDateFrom} />
-              <DateFilterInput label="إلى تاريخ" value={fDateTo} onChange={setFDateTo} />
+          </div>
+
+          <div className={cn(FILTER_BOX_CLS, 'lg:col-span-2')}>
+            <h4 className={cn(FILTER_HEADING_CLS, 'text-foreground')}>
+              <span className="w-7 h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
+                <CalendarDays className="w-4 h-4" />
+              </span>
+              <span>نطاق التواريخ</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <DateFilterInput compact label="من تاريخ" value={fDateFrom} onChange={setFDateFrom} />
+              <DateFilterInput compact label="إلى تاريخ" value={fDateTo} onChange={setFDateTo} />
             </div>
           </div>
         </div>
