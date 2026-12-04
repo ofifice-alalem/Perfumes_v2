@@ -26,7 +26,7 @@ export function InvoiceActionButtons({
   onRequestCancel,
 }: InvoiceActionButtonsProps) {
   const isCard = layout === 'card';
-  const sizeVariant = isCard ? 'dashboard' : 'dashboard-xs';
+  const sizeVariant = isCard ? 'dashboard' : 'dashboard-sm';
 
   return (
     <div className={cn('flex items-center', isCard ? 'gap-3 w-full' : 'justify-center gap-2')}>
@@ -34,10 +34,11 @@ export function InvoiceActionButtons({
         href={`/invoices/${invoice.id}`}
         className={cn(
           buttonVariants({ variant: 'dashboard-soft', size: sizeVariant }),
+          'modern:h-9 modern:px-3.5 modern:text-xs modern:font-extrabold',
           isCard && 'flex-1 justify-center'
         )}
       >
-        <Eye className="w-5 h-5 modern:w-3.5 modern:h-3.5" />
+        <Eye className="w-5 h-5 modern:w-4 modern:h-4" />
         <span>عرض</span>
       </Link>
 
@@ -53,10 +54,11 @@ export function InvoiceActionButtons({
                 type="button"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-success', size: sizeVariant }),
+                  'modern:h-9 modern:px-3.5 modern:text-xs modern:font-extrabold',
                   isCard && 'w-full justify-center'
                 )}
               >
-                <RotateCcw className="w-5 h-5 modern:w-3.5 modern:h-3.5" />
+                <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
                 <span>استعادة</span>
               </button>
             }
@@ -67,10 +69,11 @@ export function InvoiceActionButtons({
             onClick={onRequestCancel}
             className={cn(
               buttonVariants({ variant: 'dashboard-destructive', size: sizeVariant }),
+              'modern:h-9 modern:px-3.5 modern:text-xs modern:font-extrabold',
               isCard && 'flex-1 justify-center'
             )}
           >
-            <Trash2 className="w-5 h-5 modern:w-3.5 modern:h-3.5" />
+            <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />
             <span>إلغاء</span>
           </button>
         ))}

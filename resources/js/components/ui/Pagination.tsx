@@ -85,7 +85,7 @@ export function Pagination({
 
     if (isDisabled) {
       return (
-        <span className="h-16 sm:h-20 modern:h-9 px-5 sm:px-8 modern:px-3.5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-xs flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
+        <span className="h-16 sm:h-20 modern:h-10 px-5 sm:px-8 modern:px-4 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-sm flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
           {text}
         </span>
       );
@@ -96,7 +96,7 @@ export function Pagination({
         <button
           type="button"
           onClick={() => onPageChange(targetPage)}
-          className="spatial-input h-16 sm:h-20 modern:h-9 px-5 sm:px-8 modern:px-3.5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-xs flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0 cursor-pointer"
+          className="spatial-input h-16 sm:h-20 modern:h-10 px-5 sm:px-8 modern:px-4 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-sm flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0 cursor-pointer"
         >
           {text}
         </button>
@@ -105,7 +105,7 @@ export function Pagination({
 
     if (!link || !link.url) {
       return (
-        <span className="h-16 sm:h-20 modern:h-9 px-5 sm:px-8 modern:px-3.5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-xs flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
+        <span className="h-16 sm:h-20 modern:h-10 px-5 sm:px-8 modern:px-4 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-sm flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
           {text}
         </span>
       );
@@ -114,7 +114,7 @@ export function Pagination({
     return (
       <Link
         href={link.url}
-        className="spatial-input h-16 sm:h-20 modern:h-9 px-5 sm:px-8 modern:px-3.5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-xs flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0"
+        className="spatial-input h-16 sm:h-20 modern:h-10 px-5 sm:px-8 modern:px-4 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-sm flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0"
       >
         {text}
       </Link>
@@ -138,7 +138,7 @@ export function Pagination({
               return (
                 <span
                   key={i}
-                  className="h-16 sm:h-20 modern:h-9 min-w-[60px] sm:min-w-[72px] modern:min-w-[36px] px-3.5 modern:px-2.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-xs flex items-center justify-center bg-primary text-primary-foreground shadow-xl modern:shadow-none border-2 modern:border border-primary shrink-0"
+                  className="h-16 sm:h-20 modern:h-10 min-w-[60px] sm:min-w-[72px] modern:min-w-[40px] px-3.5 modern:px-3 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-sm flex items-center justify-center bg-primary text-primary-foreground shadow-xl modern:shadow-none border-2 modern:border border-primary shrink-0"
                 >
                   {label}
                 </span>
@@ -151,7 +151,7 @@ export function Pagination({
                   key={i}
                   type="button"
                   onClick={() => onPageChange(pageNum)}
-                  className="spatial-input h-16 sm:h-20 modern:h-9 min-w-[60px] sm:min-w-[72px] modern:min-w-[36px] px-3.5 modern:px-2.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-xs flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0 cursor-pointer"
+                  className="spatial-input h-16 sm:h-20 modern:h-10 min-w-[60px] sm:min-w-[72px] modern:min-w-[40px] px-3.5 modern:px-3 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-sm flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0 cursor-pointer"
                 >
                   {label}
                 </button>
@@ -162,7 +162,7 @@ export function Pagination({
               return (
                 <span
                   key={i}
-                  className="h-16 sm:h-20 modern:h-9 min-w-[60px] sm:min-w-[72px] modern:min-w-[36px] px-3.5 modern:px-2.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-xs flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed shrink-0"
+                  className="h-16 sm:h-20 modern:h-10 min-w-[60px] sm:min-w-[72px] modern:min-w-[40px] px-3.5 modern:px-3 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-sm flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed shrink-0"
                 >
                   {label}
                 </span>
@@ -173,7 +173,7 @@ export function Pagination({
               <Link
                 key={i}
                 href={link.url}
-                className="spatial-input h-16 sm:h-20 modern:h-9 min-w-[60px] sm:min-w-[72px] modern:min-w-[36px] px-3.5 modern:px-2.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-xs flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0"
+                className="spatial-input h-16 sm:h-20 modern:h-10 min-w-[60px] sm:min-w-[72px] modern:min-w-[40px] px-3.5 modern:px-3 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-sm flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0"
               >
                 {label}
               </Link>
@@ -190,7 +190,7 @@ export function Pagination({
         <button
           type="button"
           onClick={() => setShowJumpPad(true)}
-          className="spatial-input h-16 sm:h-20 modern:h-9 rounded-control px-6 modern:px-4 text-base sm:text-xl modern:text-xs font-black modern:font-bold text-foreground hover:border-primary/50 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-center gap-3 modern:gap-2 border-2 modern:border border-primary/20 modern:border-borderSubtle bg-primary/5 modern:bg-surface-elevated max-w-md modern:max-w-xs w-full cursor-pointer"
+          className="spatial-input h-16 sm:h-20 modern:h-10 rounded-control px-6 modern:px-4 text-base sm:text-xl modern:text-sm font-black modern:font-bold text-foreground hover:border-primary/50 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-center gap-3 modern:gap-2 border-2 modern:border border-primary/20 modern:border-borderSubtle bg-primary/5 modern:bg-surface-elevated max-w-md modern:max-w-xs w-full cursor-pointer"
         >
           <span>الانتقال السريع للصفحة: <strong className="text-primary font-number font-black dir-ltr inline-block">({curPage} من {maxPage})</strong></span>
         </button>

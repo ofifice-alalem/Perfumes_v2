@@ -58,12 +58,12 @@ export function DashboardCard({
             )}
             <div className="min-w-0">
               {title && (
-                <h2 className="text-[17px] font-bold text-foreground tracking-wide truncate modern:text-xs modern:font-black modern:tracking-normal">
+                <h2 className="text-[17px] font-bold text-foreground tracking-wide truncate modern:text-sm modern:font-black modern:tracking-normal">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <span className="block text-xs font-bold text-muted-foreground modern:text-[10px]">
+                <span className="block text-xs font-bold text-muted-foreground modern:text-xs">
                   {subtitle}
                 </span>
               )}

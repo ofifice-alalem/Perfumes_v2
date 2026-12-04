@@ -30,7 +30,7 @@ export function AmountRangeInput({
         <button
           type="button"
           onClick={() => setActivePad('from')}
-          className={`spatial-input flex-1 min-w-0 h-14 sm:h-16 modern:h-10 rounded-control px-4 modern:px-3 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 ${
+          className={`spatial-input flex-1 min-w-0 h-14 sm:h-16 modern:h-11 rounded-control px-4 modern:px-3 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 ${
             valueFrom ? 'text-foreground' : 'text-muted-foreground/60'
           }`}
         >
@@ -44,7 +44,7 @@ export function AmountRangeInput({
         <button
           type="button"
           onClick={() => setActivePad('to')}
-          className={`spatial-input flex-1 min-w-0 h-14 sm:h-16 modern:h-10 rounded-control px-4 modern:px-3 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 ${
+          className={`spatial-input flex-1 min-w-0 h-14 sm:h-16 modern:h-11 rounded-control px-4 modern:px-3 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 ${
             valueTo ? 'text-foreground' : 'text-muted-foreground/60'
           }`}
         >

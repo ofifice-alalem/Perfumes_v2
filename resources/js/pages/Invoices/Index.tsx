@@ -119,17 +119,18 @@ export default function InvoicesIndex({
   const [fAmountTo, setFAmountTo] = useState(params.get('filter[amount_to]') ?? '');
   const [fPayMethod, setFPayMethod] = useState(params.get('filter[payment_method_id]') ?? '');
 
-  const hasFilter = Boolean(
-    fInvoiceId ||
-      fCustomer ||
-      fUser ||
-      fProduct ||
-      fDateFrom ||
-      fDateTo ||
-      fAmountFrom ||
-      fAmountTo ||
-      fPayMethod
-  );
+  const activeFilterCount = [
+    fInvoiceId,
+    fCustomer,
+    fUser,
+    fProduct,
+    fDateFrom,
+    fDateTo,
+    fAmountFrom,
+    fAmountTo,
+    fPayMethod,
+  ].filter(Boolean).length;
+  const hasFilter = activeFilterCount > 0;
 
   const displayInvoices = invoices.data;
   const activeCount = counts?.active ?? (activeTab === 'active' ? invoices.total : 0);
@@ -187,10 +188,10 @@ export default function InvoicesIndex({
                 <FileText className="w-6 h-6 modern:w-5 modern:h-5" />
               </div>
               <div>
-                <h1 className="text-2xl sm:text-3xl modern:text-lg font-black text-foreground">
+                <h1 className="text-2xl sm:text-3xl modern:text-xl sm:modern:text-2xl font-black text-foreground">
                   فواتير البيع
                 </h1>
-                <p className="text-sm sm:text-base modern:text-xs font-bold text-muted-foreground mt-0.5">
+                <p className="text-sm sm:text-base modern:text-sm font-bold text-muted-foreground mt-0.5">
                   إدارة مبيعات العملاء والمخزون
                 </p>
               </div>
@@ -266,14 +267,22 @@ export default function InvoicesIndex({
             <button
               type="button"
               onClick={() => setFilterDrawerOpen(true)}
-              className={buttonVariants({
-                variant: hasFilter ? 'dashboard-soft' : 'dashboard-secondary',
-                size: 'dashboard',
-              })}
+              className={cn(
+                'h-14 px-5 modern:h-11 modern:px-4 rounded-control border font-black modern:font-bold text-base modern:text-sm flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                hasFilter
+                  ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
+                  : 'bg-card border-borderSubtle text-foreground hover:border-primary/50 hover:bg-surface-elevated'
+              )}
             >
-              <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />
+              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <SlidersHorizontal className="w-4 h-4" />
+              </span>
               <span>تصفية الفواتير</span>
-              {hasFilter && <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />}
+              {hasFilter && (
+                <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -300,14 +309,14 @@ export default function InvoicesIndex({
                     minWidthClass="min-w-[820px]"
                     headerRow={
                       <>
-                        <th className="p-4 modern:p-3">#</th>
-                        <th className="p-4 modern:p-3">العميل</th>
-                        <th className="p-4 modern:p-3">البائع</th>
-                        <th className="p-4 text-center modern:p-3">الإجمالي</th>
-                        <th className="p-4 text-center modern:p-3">المدفوع</th>
-                        <th className="p-4 text-center modern:p-3">المتبقي</th>
-                        <th className="p-4 text-center modern:p-3">التاريخ</th>
-                        <th className="p-4 text-center modern:p-3">الإجراءات</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5">#</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5">العميل</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5">البائع</th>
+                        <th className="p-4 text-center modern:px-4 modern:py-3.5">الإجمالي</th>
+                        <th className="p-4 text-center modern:px-4 modern:py-3.5">المدفوع</th>
+                        <th className="p-4 text-center modern:px-4 modern:py-3.5">المتبقي</th>
+                        <th className="p-4 text-center modern:px-4 modern:py-3.5">التاريخ</th>
+                        <th className="p-4 text-center modern:px-4 modern:py-3.5">الإجراءات</th>
                       </>
                     }
                   >
@@ -319,39 +328,39 @@ export default function InvoicesIndex({
                           inv.deleted_at && 'opacity-60'
                         )}
                       >
-                        <td className="p-4 modern:p-3 font-number font-black text-muted-foreground whitespace-nowrap">
+                        <td className="p-4 modern:px-4 modern:py-3.5 font-number font-black text-muted-foreground whitespace-nowrap">
                           #{inv.invoice_number || inv.id}
                         </td>
-                        <td className="p-4 modern:p-3 font-black text-foreground">
+                        <td className="p-4 modern:px-4 modern:py-3.5 font-black text-foreground modern:text-[15px]">
                           {inv.customer?.name ?? 'زبون نقدي'}
                         </td>
-                        <td className="p-4 modern:p-3 font-bold text-muted-foreground">
+                        <td className="p-4 modern:px-4 modern:py-3.5 font-bold text-muted-foreground">
                           {inv.user?.name ?? '—'}
                         </td>
-                        <td className="p-4 modern:p-3 text-center font-number font-black text-foreground whitespace-nowrap">
+                        <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-foreground modern:text-base whitespace-nowrap">
                           {fmt(inv.total)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground modern:text-[10px]">
+                          <span className="text-xs font-bold text-muted-foreground">
                             {CURRENCY_LABEL}
                           </span>
                         </td>
-                        <td className="p-4 modern:p-3 text-center font-number font-black text-success whitespace-nowrap">
+                        <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-success modern:text-base whitespace-nowrap">
                           {fmt(inv.paid_amount)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground modern:text-[10px]">
+                          <span className="text-xs font-bold text-muted-foreground">
                             {CURRENCY_LABEL}
                           </span>
                         </td>
-                        <td className="p-4 modern:p-3 text-center font-number font-black text-warning whitespace-nowrap">
+                        <td className="p-4 modern:px-4 modern:py-3.5 text-center font-number font-black text-warning modern:text-base whitespace-nowrap">
                           {fmt(inv.due_amount)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground modern:text-[10px]">
+                          <span className="text-xs font-bold text-muted-foreground">
                             {CURRENCY_LABEL}
                           </span>
                         </td>
-                        <td className="p-4 modern:p-3 text-center whitespace-nowrap">
-                          <span className="px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-sm modern:text-xs font-number font-black text-foreground">
+                        <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
+                          <span className="px-3 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-sm font-number font-black text-foreground">
                             {fmtDate(inv.created_at)}
                           </span>
                         </td>
-                        <td className="p-4 modern:p-3 text-center whitespace-nowrap">
+                        <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
                           <InvoiceActionButtons
                             invoice={inv}
                             canManageInvoices={canManageInvoices}
@@ -454,51 +463,53 @@ export default function InvoicesIndex({
 
       <InvoicesFilterDrawer
         isOpen={filterDrawerOpen}
+        activeCount={activeFilterCount}
         onClose={() => setFilterDrawerOpen(false)}
         applyFilter={applyFilter}
         resetFilter={resetFilter}
         hasFilter={hasFilter}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 modern:gap-4 items-start">
-          <div className="flex flex-col gap-6 modern:gap-4">
-            <div className="p-6 sm:p-7 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-5 modern:gap-4">
-              <h4 className="text-base sm:text-xl modern:text-sm font-black flex items-center gap-3 border-b border-borderSubtle pb-3">
-                <span className="w-9 h-9 modern:w-7 modern:h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
-                  <Search className="w-4 h-4" />
-                </span>
-                <span className="text-foreground tracking-wide">البحث والمعلومات الأساسية</span>
-              </h4>
+        <div className="flex flex-col gap-4">
+          {/* قسم البحث والعملاء */}
+          <div className="p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-4">
+            <h4 className="text-base sm:text-lg modern:text-sm font-black flex items-center gap-2.5 border-b border-borderSubtle pb-3">
+              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
+                <Search className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">البحث والمعلومات الأساسية</span>
+            </h4>
 
-              <div className="flex flex-col gap-2">
-                <label className="text-sm sm:text-base modern:text-xs font-black text-foreground">
-                  رقم الفاتورة
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowIdPad(true)}
-                  className={cn(
-                    'spatial-input h-16 modern:h-10 rounded-control px-5 modern:px-3.5 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-between',
-                    fInvoiceId ? 'text-foreground' : 'text-muted-foreground/60'
-                  )}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Hash className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />
-                    <span>{fInvoiceId ? `#${fInvoiceId}` : 'ادخل رقم الفاتورة...'}</span>
-                  </div>
-                  {fInvoiceId && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFInvoiceId('');
-                      }}
-                      className="w-7 h-7 modern:w-6 modern:h-6 rounded-badge bg-muted flex items-center justify-center text-xs text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                    >
-                      ✕
-                    </span>
-                  )}
-                </button>
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm modern:text-xs font-bold text-foreground">
+                رقم الفاتورة
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowIdPad(true)}
+                className={cn(
+                  'spatial-input h-16 modern:h-11 rounded-control px-5 modern:px-3.5 text-base sm:text-xl modern:text-sm font-number font-black modern:font-bold cursor-pointer hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-between',
+                  fInvoiceId ? 'text-foreground' : 'text-muted-foreground/60'
+                )}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Hash className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />
+                  <span>{fInvoiceId ? `#${fInvoiceId}` : 'ادخل رقم الفاتورة...'}</span>
+                </div>
+                {fInvoiceId && (
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFInvoiceId('');
+                    }}
+                    className="w-7 h-7 modern:w-6 modern:h-6 rounded-badge bg-muted flex items-center justify-center text-xs text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                  >
+                    ✕
+                  </span>
+                )}
+              </button>
+            </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <ModernSelect
                 label="العميل"
                 placeholder="الكل"
@@ -524,35 +535,18 @@ export default function InvoicesIndex({
                 }
               />
             </div>
-
-            <div className="p-6 sm:p-7 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-5 modern:gap-4">
-              <h4 className="text-base sm:text-xl modern:text-sm font-black flex items-center gap-3 border-b border-borderSubtle pb-3">
-                <span className="w-9 h-9 modern:w-7 modern:h-7 rounded-control bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/25">
-                  <Banknote className="w-4 h-4" />
-                </span>
-                <span className="text-foreground tracking-wide">نطاق المبالغ</span>
-              </h4>
-              <AmountRangeInput
-                label="الإجمالي (من — إلى)"
-                valueFrom={fAmountFrom}
-                valueTo={fAmountTo}
-                onChange={(from, to) => {
-                  setFAmountFrom(from);
-                  setFAmountTo(to);
-                }}
-              />
-            </div>
           </div>
 
-          <div className="flex flex-col gap-6 modern:gap-4">
-            <div className="p-6 sm:p-7 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-5 modern:gap-4">
-              <h4 className="text-base sm:text-xl modern:text-sm font-black flex items-center gap-3 border-b border-borderSubtle pb-3">
-                <span className="w-9 h-9 modern:w-7 modern:h-7 rounded-control bg-info/15 text-info flex items-center justify-center shrink-0 border border-info/25">
-                  <CreditCard className="w-4 h-4" />
-                </span>
-                <span className="text-foreground tracking-wide">طريقة الدفع والمنتجات</span>
-              </h4>
+          {/* قسم الأصناف وطريقة الدفع */}
+          <div className="p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-4">
+            <h4 className="text-base sm:text-lg modern:text-sm font-black flex items-center gap-2.5 border-b border-borderSubtle pb-3">
+              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-control bg-info/15 text-info flex items-center justify-center shrink-0 border border-info/25">
+                <CreditCard className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">طريقة الدفع والمنتجات</span>
+            </h4>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <ModernSelect
                 label="المنتج"
                 placeholder="الكل"
@@ -592,14 +586,36 @@ export default function InvoicesIndex({
                 }
               />
             </div>
+          </div>
 
-            <div className="p-6 sm:p-7 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-5 modern:gap-4">
-              <h4 className="text-base sm:text-xl modern:text-sm font-black flex items-center gap-3 border-b border-borderSubtle pb-3">
-                <span className="w-9 h-9 modern:w-7 modern:h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
-                  <CalendarDays className="w-4 h-4" />
-                </span>
-                <span className="text-foreground tracking-wide">نطاق التواريخ</span>
-              </h4>
+          {/* قسم نطاق المبالغ */}
+          <div className="p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-4">
+            <h4 className="text-base sm:text-lg modern:text-sm font-black flex items-center gap-2.5 border-b border-borderSubtle pb-3">
+              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-control bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/25">
+                <Banknote className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">نطاق المبالغ</span>
+            </h4>
+            <AmountRangeInput
+              label="الإجمالي (من — إلى)"
+              valueFrom={fAmountFrom}
+              valueTo={fAmountTo}
+              onChange={(from, to) => {
+                setFAmountFrom(from);
+                setFAmountTo(to);
+              }}
+            />
+          </div>
+
+          {/* قسم نطاق التواريخ */}
+          <div className="p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle flex flex-col gap-4">
+            <h4 className="text-base sm:text-lg modern:text-sm font-black flex items-center gap-2.5 border-b border-borderSubtle pb-3">
+              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
+                <CalendarDays className="w-4 h-4" />
+              </span>
+              <span className="text-foreground">نطاق التواريخ</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <DateFilterInput label="من تاريخ" value={fDateFrom} onChange={setFDateFrom} />
               <DateFilterInput label="إلى تاريخ" value={fDateTo} onChange={setFDateTo} />
             </div>

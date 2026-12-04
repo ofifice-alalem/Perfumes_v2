@@ -47,7 +47,7 @@ export function DateFilterInput({ label, value, onChange }: Props) {
   }
 
   const fieldCls =
-    'spatial-input h-16 sm:h-20 modern:h-10 rounded-control text-xl sm:text-2xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/50 transition-all flex items-center justify-center select-none shadow-md modern:shadow-none active:scale-95 border-2 modern:border';
+    'spatial-input h-16 sm:h-20 modern:h-11 rounded-control text-xl sm:text-2xl modern:text-sm font-number font-black modern:font-bold text-center cursor-pointer hover:border-primary/50 transition-all flex items-center justify-center select-none shadow-md modern:shadow-none active:scale-95 border-2 modern:border';
   const placeholder = 'text-muted-foreground/50 font-bold text-base sm:text-lg modern:text-xs';
 
   return (
