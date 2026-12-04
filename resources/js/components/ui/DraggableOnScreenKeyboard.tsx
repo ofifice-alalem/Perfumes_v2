@@ -84,8 +84,8 @@ export function DraggableOnScreenKeyboard({
   );
 
   const style: React.CSSProperties = pos
-    ? { position: 'fixed', left: `${pos.x}px`, top: `${pos.y}px`, zIndex: 99999 }
-    : { position: 'fixed', bottom: '16px', left: '16px', zIndex: 99999 };
+    ? { position: 'fixed', left: `${pos.x}px`, top: `${pos.y}px`, zIndex: 10000000 }
+    : { position: 'fixed', bottom: '16px', left: '16px', zIndex: 10000000 };
 
   return createPortal(
     <div

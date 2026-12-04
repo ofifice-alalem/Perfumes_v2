@@ -20,8 +20,21 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
   );
 
   useEffect(() => {
+    const syncReturnUrl = () => {
+      try {
+        const path = window.location.pathname;
+        if (!/^\/invoices\/\d+(\/edit)?$/.test(path)) {
+          sessionStorage.setItem('invoice_show_return_url', path + window.location.search);
+        }
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+    };
+
+    syncReturnUrl();
     return router.on('navigate', () => {
       if (window.innerWidth < 1024) setIsSidebarOpen(false);
+      syncReturnUrl();
     });
   }, []);
 

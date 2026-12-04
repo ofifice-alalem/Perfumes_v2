@@ -285,6 +285,22 @@ export default function InvoicesShow({
   const firstPageError = errors ? Object.values(errors)[0] : undefined;
   const activeError = validationError || flash?.error || firstPageError;
 
+  const backUrl = (() => {
+    try {
+      const saved = sessionStorage.getItem('invoice_show_return_url');
+      if (
+        saved &&
+        saved.startsWith('/') &&
+        !/^\/invoices\/\d+(\/edit)?$/.test(saved.split('?')[0])
+      ) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return '/invoices';
+  })();
+
   return (
     <>
       <AppShell pageTitle={`فاتورة #${invoice.invoice_number || invoice.id}`}>
@@ -294,13 +310,13 @@ export default function InvoicesShow({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-3 flex-wrap">
                 <Link
-                  href="/invoices"
+                  href={backUrl}
                   className={cn(
                     buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
                     'modern:h-10 modern:w-10 modern:px-0 shrink-0'
                   )}
-                  title="رجوع للفواتير"
-                  aria-label="رجوع للفواتير"
+                  title="رجوع"
+                  aria-label="رجوع"
                 >
                   <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
                 </Link>

@@ -78,58 +78,50 @@ export function Pagination({
     }
   }
 
+  const navDisabledCls =
+    'h-11 sm:h-12 px-4 sm:px-5 rounded-control font-bold text-sm sm:text-base flex items-center justify-center text-muted-foreground/40 legacy:bg-black/5 dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle cursor-not-allowed text-center shrink-0';
+  const navActiveCls =
+    'spatial-input h-11 sm:h-12 px-4 sm:px-5 rounded-control font-bold text-sm sm:text-base flex items-center justify-center transition-all shadow-sm modern:shadow-none active:scale-95 border legacy:border-2 bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0 cursor-pointer';
+  const pageIdleCls =
+    'spatial-input h-11 sm:h-12 min-w-[44px] sm:min-w-[48px] px-3.5 rounded-control font-number font-bold text-sm sm:text-base flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-sm modern:shadow-none active:scale-95 border legacy:border-2 shrink-0 cursor-pointer';
+
   const renderNavBtn = (link: PaginationLink | undefined, isPrevious: boolean) => {
     const text = isPrevious ? 'السابق →' : '← التالي';
     const targetPage = isPrevious ? curPage - 1 : curPage + 1;
     const isDisabled = isPrevious ? curPage <= 1 : curPage >= maxPage;
 
     if (isDisabled) {
-      return (
-        <span className="h-16 sm:h-20 modern:h-12 px-5 sm:px-8 modern:px-5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-base flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
-          {text}
-        </span>
-      );
+      return <span className={navDisabledCls}>{text}</span>;
     }
 
     if (onPageChange) {
       return (
-        <button
-          type="button"
-          onClick={() => onPageChange(targetPage)}
-          className="spatial-input h-16 sm:h-20 modern:h-12 px-5 sm:px-8 modern:px-5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-base flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0 cursor-pointer"
-        >
+        <button type="button" onClick={() => onPageChange(targetPage)} className={navActiveCls}>
           {text}
         </button>
       );
     }
 
     if (!link || !link.url) {
-      return (
-        <span className="h-16 sm:h-20 modern:h-12 px-5 sm:px-8 modern:px-5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-base flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed text-center shrink-0">
-          {text}
-        </span>
-      );
+      return <span className={navDisabledCls}>{text}</span>;
     }
 
     return (
-      <Link
-        href={link.url}
-        className="spatial-input h-16 sm:h-20 modern:h-12 px-5 sm:px-8 modern:px-5 rounded-control font-black modern:font-bold text-lg sm:text-2xl modern:text-base flex items-center justify-center transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border bg-primary/10 text-primary border-primary/30 hover:bg-primary hover:text-primary-foreground hover:border-primary text-center shrink-0"
-      >
+      <Link href={link.url} className={navActiveCls}>
         {text}
       </Link>
     );
   };
 
   return (
-    <div className="flex flex-col items-center gap-5 modern:gap-4 pt-6 modern:pt-5 select-none w-full max-w-full overflow-hidden dir-rtl">
+    <div className="flex flex-col items-center gap-4 pt-5 select-none w-full max-w-full overflow-hidden dir-rtl">
       {/* Top Row: Previous (Right) | Exactly 10 Page Numbers (Scrollable container) | Next (Left) */}
-      <div className="flex items-center justify-between gap-2.5 sm:gap-4 modern:gap-3 w-full max-w-full">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3 w-full max-w-full">
         {/* Previous Button (Start of Line - RTL Right) */}
         {renderNavBtn(prevLink, true)}
 
         {/* Exactly Max 10 Page Numbers */}
-        <div className="flex items-center justify-start sm:justify-center gap-2.5 modern:gap-2 overflow-x-auto overflow-y-hidden max-w-full flex-1 min-w-0 py-1.5 px-1 scrollbar-thin">
+        <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto overflow-y-hidden max-w-full flex-1 min-w-0 py-1.5 px-1 scrollbar-thin">
           {max10PageLinks.map((link, i) => {
             const label = formatLabel(link.label);
             const pageNum = link.page ?? parseInt(label);
@@ -138,7 +130,7 @@ export function Pagination({
               return (
                 <span
                   key={i}
-                  className="h-16 sm:h-20 modern:h-12 min-w-[60px] sm:min-w-[72px] modern:min-w-[48px] px-3.5 modern:px-3.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-base flex items-center justify-center bg-primary text-primary-foreground shadow-xl modern:shadow-none border-2 modern:border border-primary shrink-0"
+                  className="h-11 sm:h-12 min-w-[44px] sm:min-w-[48px] px-3.5 rounded-control font-number font-bold text-sm sm:text-base flex items-center justify-center bg-primary text-primary-foreground shadow-sm modern:shadow-none border legacy:border-2 border-primary shrink-0"
                 >
                   {label}
                 </span>
@@ -151,7 +143,7 @@ export function Pagination({
                   key={i}
                   type="button"
                   onClick={() => onPageChange(pageNum)}
-                  className="spatial-input h-16 sm:h-20 modern:h-12 min-w-[60px] sm:min-w-[72px] modern:min-w-[48px] px-3.5 modern:px-3.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-base flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0 cursor-pointer"
+                  className={pageIdleCls}
                 >
                   {label}
                 </button>
@@ -162,7 +154,7 @@ export function Pagination({
               return (
                 <span
                   key={i}
-                  className="h-16 sm:h-20 modern:h-12 min-w-[60px] sm:min-w-[72px] modern:min-w-[48px] px-3.5 modern:px-3.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-base flex items-center justify-center text-muted-foreground/40 bg-surface-subtle border-2 modern:border border-borderSubtle cursor-not-allowed shrink-0"
+                  className="h-11 sm:h-12 min-w-[44px] sm:min-w-[48px] px-3.5 rounded-control font-number font-bold text-sm sm:text-base flex items-center justify-center text-muted-foreground/40 legacy:bg-black/5 dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle cursor-not-allowed shrink-0"
                 >
                   {label}
                 </span>
@@ -170,11 +162,7 @@ export function Pagination({
             }
 
             return (
-              <Link
-                key={i}
-                href={link.url}
-                className="spatial-input h-16 sm:h-20 modern:h-12 min-w-[60px] sm:min-w-[72px] modern:min-w-[48px] px-3.5 modern:px-3.5 rounded-control font-number font-black modern:font-bold text-xl sm:text-2xl modern:text-base flex items-center justify-center text-foreground hover:border-primary/40 transition-all shadow-md modern:shadow-none active:scale-95 border-2 modern:border shrink-0"
-              >
+              <Link key={i} href={link.url} className={pageIdleCls}>
                 {label}
               </Link>
             );
@@ -190,7 +178,7 @@ export function Pagination({
         <button
           type="button"
           onClick={() => setShowJumpPad(true)}
-          className="spatial-input h-16 sm:h-20 modern:h-11 rounded-control px-6 modern:px-5 text-base sm:text-xl modern:text-[15px] font-black modern:font-bold text-foreground hover:border-primary/50 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-center gap-3 modern:gap-2 border-2 modern:border border-primary/20 modern:border-borderSubtle bg-primary/5 modern:bg-surface-elevated max-w-md modern:max-w-sm w-full cursor-pointer"
+          className="spatial-input h-11 rounded-control px-5 text-sm sm:text-[15px] font-bold text-foreground hover:border-primary/50 transition-all shadow-sm modern:shadow-none active:scale-95 flex items-center justify-center gap-2 border legacy:border-2 border-primary/20 modern:border-borderSubtle bg-primary/5 modern:bg-surface-elevated max-w-sm w-full cursor-pointer"
         >
           <span>الانتقال السريع للصفحة: <strong className="text-primary font-number font-black dir-ltr inline-block">({curPage} من {maxPage})</strong></span>
         </button>
