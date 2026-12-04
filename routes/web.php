@@ -211,7 +211,7 @@ Route::middleware('auth')->group(function () {
         Route::post('purchase-returns/{id}/restore', [PurchaseReturnController::class, 'restore'])->whereNumber('id')->name('purchase-returns.restore');
 
         // Waste Logs
-        Route::resource('waste-logs', WasteLogController::class)->except(['edit', 'update']);
+        Route::resource('waste-logs', WasteLogController::class)->except(['edit', 'update'])->whereNumber('waste_log');
     });
 
     // ── عمليات العملاء — super-admin + admin + saler + cashier ────────────────────

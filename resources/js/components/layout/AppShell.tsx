@@ -47,6 +47,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
         if (!/^\/purchase-returns\/\d+$/.test(path)) {
           sessionStorage.setItem('purchase_return_show_return_url', path + window.location.search);
         }
+        if (!/^\/waste-logs\/(\d+|create)$/.test(path)) {
+          sessionStorage.setItem('waste_log_show_return_url', path + window.location.search);
+        }
       } catch {
         // Ignore storage errors in restricted environments
       }
