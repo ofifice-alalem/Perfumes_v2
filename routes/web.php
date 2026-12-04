@@ -189,10 +189,10 @@ Route::middleware('auth')->group(function () {
 
         // Supplier Payments
         Route::get('supplier-payments', [SupplierPaymentController::class, 'index'])->name('supplier-payments.index');
-        Route::get('supplier-payments/{id}', [SupplierPaymentController::class, 'show'])->name('supplier-payments.show');
+        Route::get('supplier-payments/{id}', [SupplierPaymentController::class, 'show'])->whereNumber('id')->name('supplier-payments.show');
         Route::post('supplier-payments', [SupplierPaymentController::class, 'store'])->name('supplier-payments.store');
-        Route::delete('supplier-payments/{id}', [SupplierPaymentController::class, 'destroy'])->name('supplier-payments.destroy');
-        Route::post('supplier-payments/{id}/restore', [SupplierPaymentController::class, 'restore'])->name('supplier-payments.restore');
+        Route::delete('supplier-payments/{id}', [SupplierPaymentController::class, 'destroy'])->whereNumber('id')->name('supplier-payments.destroy');
+        Route::post('supplier-payments/{id}/restore', [SupplierPaymentController::class, 'restore'])->whereNumber('id')->name('supplier-payments.restore');
 
         // Supplier Settlements
         Route::get('supplier-settlements', [SupplierSettlementController::class, 'index'])->name('supplier-settlements.index');

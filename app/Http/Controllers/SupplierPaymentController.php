@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SupplierPaymentRequest;
 use App\Models\PaymentMethod;
+use App\Models\Product;
 use App\Models\SupplierPayment;
-use App\Repositories\Contracts\PaymentMethodRepositoryInterface;
 use App\Repositories\Contracts\SupplierPaymentRepositoryInterface;
 use App\Repositories\Contracts\SupplierRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,25 +19,34 @@ class SupplierPaymentController extends Controller
     public function __construct(
         private SupplierPaymentRepositoryInterface $payments,
         private SupplierRepositoryInterface $suppliers,
-        private PaymentMethodRepositoryInterface $paymentMethods,
     ) {}
 
     public function index(): Response
     {
         return Inertia::render('SupplierPayments/Index', [
-            'payments'       => $this->payments->paginated(20),
-            'suppliers'      => $this->suppliers->forSelectList(),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'products'       => \App\Models\Product::orderBy('name')->get(['id', 'name']),
+            'payments'          => $this->payments->paginated(30),
+            'counts'            => fn() => $this->payments->getStatusCounts(),
+            'suppliers'         => fn() => $this->suppliers->forSelectList(),
+            'paymentMethods'    => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'products'          => fn() => Product::orderBy('name')->get(['id', 'name']),
+            'canManagePayments' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
     public function show(int $id): Response
     {
-        $payment = \App\Models\SupplierPayment::withTrashed()->with(['supplier', 'purchase', 'paymentMethod'])->findOrFail($id);
+        $payment = SupplierPayment::withTrashed()
+            ->with([
+                'supplier',
+                'purchase' => fn($q) => $q->withTrashed(),
+                'paymentMethod',
+                'user',
+            ])
+            ->findOrFail($id);
 
         return Inertia::render('SupplierPayments/Show', [
-            'payment' => $payment,
+            'payment'           => $payment,
+            'canManagePayments' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -62,10 +73,20 @@ class SupplierPaymentController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
-        $payment = $this->payments->find($id);
-        $purchaseId = $payment->purchase_id;
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح بحذف الدفعة');
 
-        $payment->delete();
+        $purchaseId = DB::transaction(function () use ($id) {
+            $payment = SupplierPayment::withTrashed()->lockForUpdate()->findOrFail($id);
+
+            if ($payment->trashed()) {
+                throw ValidationException::withMessages(['payment' => 'الدفعة محذوفة مسبقاً']);
+            }
+
+            $purchaseId = $payment->purchase_id;
+            $payment->delete();
+
+            return $purchaseId;
+        });
 
         return ($purchaseId ? redirect()->route('purchases.show', $purchaseId) : back())
             ->with('success', 'تم حذف الدفعة بنجاح');
@@ -73,12 +94,18 @@ class SupplierPaymentController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
-        $payment = \App\Models\SupplierPayment::withTrashed()->findOrFail($id);
-        $purchaseId = $payment->purchase_id;
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح باستعادة الدفعة');
 
-        $payment->restore();
+        DB::transaction(function () use ($id) {
+            $payment = SupplierPayment::withTrashed()->lockForUpdate()->findOrFail($id);
 
-        return ($purchaseId ? redirect()->route('purchases.show', $purchaseId) : back())
-            ->with('success', 'تم استعادة الدفعة بنجاح');
+            if (!$payment->trashed()) {
+                throw ValidationException::withMessages(['payment' => 'الدفعة نشطة بالفعل ولا تحتاج لاستعادة']);
+            }
+
+            $payment->restore();
+        });
+
+        return back()->with('success', 'تم استعادة الدفعة بنجاح');
     }
 }

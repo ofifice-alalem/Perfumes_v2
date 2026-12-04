@@ -1,180 +1,399 @@
-import { Link } from '@inertiajs/react';
+import React from 'react';
+import { Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { ArrowRight, CreditCard, User, FileText, Calendar, Wallet, StickyNote } from 'lucide-react';
+import { DeleteModal } from '@/components/ui/DeleteModal';
+import { RestoreModal } from '@/components/ui/RestoreModal';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatDateTime, formatMoney } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+import {
+  ArrowRight,
+  CreditCard,
+  User,
+  FileText,
+  Calendar,
+  Wallet,
+  StickyNote,
+  Link2,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 
-interface Supplier      { id: number; name: string; phone: string | null; total_debt: string; }
-interface Purchase      { id: number; total: string; payment_status: string; }
-interface PaymentMethod { id: number; name: string; }
+interface Supplier {
+  id: number;
+  name: string;
+  phone: string | null;
+  total_debt: string;
+}
+interface Purchase {
+  id: number;
+  total: string;
+  payment_status: string;
+  deleted_at?: string | null;
+}
+interface PaymentMethod {
+  id: number;
+  name: string;
+}
+interface PaymentUser {
+  id: number;
+  name: string;
+}
 
 interface SupplierPayment {
-    id: number;
-    supplier: Supplier;
-    purchase: Purchase | null;
-    payment_method: PaymentMethod;
-    amount: string;
-    notes: string | null;
-    created_at: string;
-    deleted_at: string | null;
+  id: number;
+  supplier: Supplier | null;
+  purchase: Purchase | null;
+  payment_method: PaymentMethod | null;
+  user: PaymentUser | null;
+  amount: string;
+  notes: string | null;
+  created_at: string;
+  deleted_at: string | null;
 }
 
 interface Props {
-    payment: SupplierPayment;
-    flash?: { success?: string; error?: string };
+  payment: SupplierPayment;
+  canManagePayments?: boolean;
+  flash?: { success?: string; error?: string };
 }
 
-function fmt(v: string | number) {
-    const n = typeof v === 'string' ? parseFloat(v) : v;
-    return isNaN(n) ? '0' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PURCHASE_STATUS_META: Record<string, { label: string; cls: string }> = {
+  paid: { label: 'مدفوع', cls: 'bg-success/15 text-success border-success/30' },
+  partial: { label: 'جزئي', cls: 'bg-warning/15 text-warning border-warning/30' },
+  unpaid: { label: 'غير مدفوع', cls: 'bg-destructive/15 text-destructive border-destructive/30' },
+};
+
+const ROW_SURFACE_CLS =
+  'flex items-center justify-between gap-3 p-4 modern:p-3.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle';
+
+function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className={ROW_SURFACE_CLS}>
+      <span className="text-sm font-bold text-muted-foreground">{label}</span>
+      <div>{children}</div>
+    </div>
+  );
 }
 
-function fmtDate(v: string | null): string {
-    if (!v) return '—';
-    const d = new Date(v.replace(' ', 'T'));
-    return isNaN(d.getTime()) || d.getFullYear() < 2000 ? '—' : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '-');
-}
+export default function SupplierPaymentsShow({
+  payment,
+  canManagePayments = false,
+  flash,
+}: Props) {
+  const isSoftDeleted = !!payment.deleted_at;
+  const supplierDebt = parseFloat(payment.supplier?.total_debt ?? '0');
 
-export default function SupplierPaymentsShow({ payment, flash }: Props) {
-    const isSoftDeleted = !!payment.deleted_at;
+  const backUrl = (() => {
+    try {
+      const saved = sessionStorage.getItem('supplier_payment_show_return_url');
+      if (saved && saved.startsWith('/') && !/^\/supplier-payments\/\d+$/.test(saved.split('?')[0])) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return '/supplier-payments';
+  })();
 
-    return (
-        <AppShell pageTitle={`دفعة مورد #${payment.id}`}>
-            <div className="flex flex-col gap-8 pb-32 lg:pb-0">
+  const purchaseStatus = payment.purchase
+    ? PURCHASE_STATUS_META[payment.purchase.payment_status]
+    : null;
 
-                {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                        <Link href="/supplier-payments"
-                            className="w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] bg-black/5 dark:bg-white/8 hover:bg-primary/10 hover:text-primary border-2 border-black/5 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-white/70 transition-all shrink-0 active:scale-95 shadow-sm">
-                            <ArrowRight className="w-7 h-7 sm:w-8 sm:h-8" />
-                        </Link>
-                        <div>
-                            <div className="flex items-center gap-3 flex-wrap">
-                                <h1 className="text-3xl sm:text-4xl font-black text-slate-800 dark:text-white">تفاصيل دفعة المورد #{payment.id}</h1>
-                                {isSoftDeleted && (
-                                    <span className="text-base font-black px-4 py-1.5 rounded-[14px] bg-red-500/10 text-red-500 border border-red-500/20">
-                                        ملغية / محذوفة
-                                    </span>
-                                )}
-                            </div>
-                            <p className="text-base sm:text-lg font-bold text-slate-400 dark:text-white/40 mt-1">
-                                {payment.supplier?.name ?? 'مورد غير معروف'}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="px-6 py-4 rounded-[22px] bg-emerald-500/10 border-2 border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black text-lg sm:text-xl shadow-sm">
-                        {flash.success}
-                    </div>
+  return (
+    <AppShell pageTitle={`دفعة مورد #${payment.id}`}>
+      <div className="flex flex-col gap-5 modern:gap-4 pb-32 lg:pb-8">
+        {/* Header Section */}
+        <SpatialCard hideHeader>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <Link
+                href={backUrl}
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
+                  'modern:h-10 modern:w-10 modern:px-0 shrink-0'
                 )}
-                {flash?.error && (
-                    <div className="px-6 py-4 rounded-[22px] bg-red-500/10 border-2 border-red-500/20 text-red-600 dark:text-red-400 font-black text-lg sm:text-xl shadow-sm">
-                        {flash.error}
-                    </div>
-                )}
+                title="رجوع"
+                aria-label="رجوع"
+              >
+                <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+              </Link>
 
-                {/* Summary Cards Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                    <div className="p-6 sm:p-8 rounded-[28px] bg-emerald-500/10 border-2 border-emerald-500/20 flex flex-col gap-2 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">مبلغ الدفعة</span>
-                            <Wallet className="w-7 h-7 text-emerald-500" />
-                        </div>
-                        <span className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400">
-                            {fmt(payment.amount)} <span className="text-xl font-bold">د.ل</span>
-                        </span>
-                    </div>
-
-                    <div className="p-6 sm:p-8 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/5 dark:border-white/10 flex flex-col gap-2 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <span className="text-sm font-black text-slate-400 dark:text-white/40 uppercase tracking-widest">وسيلة الدفع</span>
-                            <CreditCard className="w-7 h-7 text-primary" />
-                        </div>
-                        <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white">
-                            {payment.payment_method?.name ?? '—'}
-                        </span>
-                    </div>
-
-                    <div className="p-6 sm:p-8 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/5 dark:border-white/10 flex flex-col gap-2 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <span className="text-sm font-black text-slate-400 dark:text-white/40 uppercase tracking-widest">تاريخ السداد</span>
-                            <Calendar className="w-7 h-7 text-purple-500" />
-                        </div>
-                        <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tracking-wide">
-                            {fmtDate(payment.created_at)}
-                        </span>
-                    </div>
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
+                    تفاصيل دفعة المورد
+                  </h1>
+                  <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-base modern:text-sm">
+                    #{payment.id}
+                  </span>
+                  {isSoftDeleted && (
+                    <span className="text-sm font-black px-3 py-1 rounded-badge bg-destructive/15 text-destructive border border-destructive/30">
+                      ملغية / محذوفة
+                    </span>
+                  )}
                 </div>
-
-                {/* Details Section */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Supplier Info */}
-                    <SpatialCard title="بيانات المورد" icon={<User className="w-6 h-6 text-primary" />}>
-                        <div className="flex flex-col gap-6 p-2">
-                            <div className="flex items-center justify-between p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8">
-                                <span className="text-base font-bold text-slate-400 dark:text-white/50">اسم المورد</span>
-                                <Link href="/suppliers" className="text-xl font-black text-slate-800 dark:text-white hover:text-primary transition-colors">
-                                    {payment.supplier?.name ?? 'مورد غير معروف'}
-                                </Link>
-                            </div>
-
-                            {payment.supplier?.phone && (
-                                <div className="flex items-center justify-between p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8">
-                                    <span className="text-base font-bold text-slate-400 dark:text-white/50">رقم الهاتف</span>
-                                    <span className="text-xl font-black text-slate-800 dark:text-white">{payment.supplier.phone}</span>
-                                </div>
-                            )}
-
-                            <div className="flex items-center justify-between p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8">
-                                <span className="text-base font-bold text-slate-400 dark:text-white/50">إجمالي ديون المورد الحالية</span>
-                                <span className={`text-2xl font-black ${parseFloat(payment.supplier?.total_debt ?? '0') > 0 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                    {fmt(payment.supplier?.total_debt ?? '0')} د.ل
-                                </span>
-                            </div>
-                        </div>
-                    </SpatialCard>
-
-                    {/* Linked Purchase or Independent Status */}
-                    <SpatialCard title="ربط الفاتورة" icon={<FileText className="w-6 h-6 text-primary" />}>
-                        <div className="flex flex-col gap-6 p-2">
-                            {payment.purchase ? (
-                                <>
-                                    <div className="flex items-center justify-between p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8">
-                                        <span className="text-base font-bold text-slate-400 dark:text-white/50">رقم فاتورة الشراء</span>
-                                        <Link href={`/purchases/${payment.purchase.id}`} className="text-2xl font-black text-primary hover:underline">
-                                            #{payment.purchase.id}
-                                        </Link>
-                                    </div>
-                                    <div className="flex items-center justify-between p-5 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8">
-                                        <span className="text-base font-bold text-slate-400 dark:text-white/50">إجمالي قيمة الفاتورة</span>
-                                        <span className="text-2xl font-black text-slate-800 dark:text-white">{fmt(payment.purchase.total)} د.ل</span>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="p-8 rounded-[24px] bg-primary/5 border-2 border-primary/20 flex flex-col items-center justify-center text-center gap-3">
-                                    <span className="text-4xl">🔗</span>
-                                    <h3 className="text-xl font-black text-slate-800 dark:text-white">دفعة مستقلة</h3>
-                                    <p className="text-base font-bold text-slate-500 dark:text-white/60">
-                                        هذه الدفعة سُجلت كدفعة عامة لحساب المورد وغير مرتبطة برقم فاتورة شراء محددة.
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    </SpatialCard>
-                </div>
-
-                {/* Notes Card */}
-                {payment.notes && (
-                    <SpatialCard title="ملاحظات الدفعة" icon={<StickyNote className="w-6 h-6 text-amber-500" />}>
-                        <div className="p-6 rounded-[22px] bg-black/3 dark:bg-white/5 border border-black/5 dark:border-white/8 text-lg font-bold text-slate-700 dark:text-white/80 leading-relaxed">
-                            {payment.notes}
-                        </div>
-                    </SpatialCard>
-                )}
+                <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  {payment.supplier?.name ?? 'مورد غير معروف'}
+                </p>
+              </div>
             </div>
-        </AppShell>
-    );
+
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {payment.purchase && (
+                <Link
+                  href={`/purchases/${payment.purchase.id}`}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
+                    'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm font-number'
+                  )}
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>عرض فاتورة الشراء #{payment.purchase.id}</span>
+                </Link>
+              )}
+
+              {canManagePayments &&
+                (isSoftDeleted ? (
+                  <RestoreModal
+                    title="استعادة الدفعة"
+                    description="هل أنت متأكد من استعادة هذه الدفعة؟ سيتم إعادة احتساب رصيد المورد والفاتورة المرتبطة تلقائياً."
+                    onConfirm={() => router.post(`/supplier-payments/${payment.id}/restore`)}
+                    trigger={
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
+                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                        )}
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>استعادة</span>
+                      </button>
+                    }
+                  />
+                ) : (
+                  <DeleteModal
+                    title="حذف دفعة المورد"
+                    subtitle="تأكيد حذف الدفعة وإعادة احتساب الأرصدة"
+                    badge={`#${payment.id}`}
+                    description="هل أنت متأكد من حذف هذه الدفعة؟ سيتم إعادة احتساب رصيد المورد والفاتورة المرتبطة تلقائياً."
+                    onConfirm={() => router.delete(`/supplier-payments/${payment.id}`)}
+                    trigger={
+                      <button
+                        type="button"
+                        className={cn(
+                          buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard' }),
+                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm modern:shadow-sm'
+                        )}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>حذف الدفعة</span>
+                      </button>
+                    }
+                  />
+                ))}
+            </div>
+          </div>
+        </SpatialCard>
+
+        {flash?.success && (
+          <div className="px-5 py-3.5 modern:px-4 modern:py-2.5 rounded-control bg-success/15 border border-success/30 text-success font-bold text-base modern:text-sm">
+            {flash.success}
+          </div>
+        )}
+        {flash?.error && (
+          <div className="px-5 py-3.5 modern:px-4 modern:py-2.5 rounded-control bg-destructive/15 border border-destructive/30 text-destructive font-bold text-base modern:text-sm">
+            {flash.error}
+          </div>
+        )}
+
+        {/* Summary KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3">
+          <div className="p-5 modern:p-4 rounded-card bg-success/10 border border-success/30 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs modern:text-sm font-black text-success uppercase tracking-wider modern:tracking-normal">
+                مبلغ الدفعة
+              </span>
+              <Wallet className="w-5 h-5 text-success" />
+            </div>
+            <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-success">
+              {formatMoney(payment.amount)}{' '}
+              <span className="text-sm font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+            </span>
+          </div>
+
+          <SpatialCard hideHeader>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                  وسيلة الدفع
+                </span>
+                <CreditCard className="w-5 h-5 text-primary" />
+              </div>
+              <span className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
+                {payment.payment_method?.name ?? '—'}
+              </span>
+            </div>
+          </SpatialCard>
+
+          <SpatialCard hideHeader>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                  الموظف
+                </span>
+                <User className="w-5 h-5 text-info" />
+              </div>
+              <span className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
+                {payment.user?.name ?? '—'}
+              </span>
+            </div>
+          </SpatialCard>
+
+          <SpatialCard hideHeader>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                  تاريخ السداد
+                </span>
+                <Calendar className="w-5 h-5 text-warning" />
+              </div>
+              <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr text-right">
+                {formatDateTime(payment.created_at)}
+              </span>
+            </div>
+          </SpatialCard>
+        </div>
+
+        {/* Details Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 modern:gap-4">
+          {/* Supplier Info */}
+          <SpatialCard
+            headerDot={false}
+            title="بيانات المورد"
+            icon={<User className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
+          >
+            <div className="flex flex-col gap-3">
+              {payment.supplier ? (
+                <>
+                  <InfoRow label="اسم المورد">
+                    <Link
+                      href={`/supplier-payments?filter[supplier_id]=${payment.supplier.id}`}
+                      className="text-base sm:text-lg modern:text-base font-black text-foreground hover:text-primary transition-colors"
+                      title="عرض جميع دفعات هذا المورد"
+                    >
+                      {payment.supplier.name}
+                    </Link>
+                  </InfoRow>
+
+                  {payment.supplier.phone && (
+                    <InfoRow label="رقم الهاتف">
+                      <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr inline-block">
+                        {payment.supplier.phone}
+                      </span>
+                    </InfoRow>
+                  )}
+
+                  <InfoRow label="إجمالي ديون المورد الحالية">
+                    <span
+                      className={cn(
+                        'text-lg sm:text-xl modern:text-lg font-number font-black',
+                        supplierDebt > 0
+                          ? 'text-warning'
+                          : supplierDebt < 0
+                            ? 'text-info'
+                            : 'text-success'
+                      )}
+                    >
+                      {formatMoney(payment.supplier.total_debt ?? '0')} {CURRENCY_LABEL}
+                    </span>
+                  </InfoRow>
+                </>
+              ) : (
+                <div className="p-6 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle flex flex-col items-center justify-center text-center gap-2.5">
+                  <div className="w-12 h-12 rounded-control bg-primary/10 text-primary flex items-center justify-center">
+                    <User className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-black text-foreground">مورد غير محدد</h3>
+                </div>
+              )}
+            </div>
+          </SpatialCard>
+
+          {/* Linked Purchase or Independent Status */}
+          <SpatialCard
+            headerDot={false}
+            title="ربط الفاتورة"
+            icon={<FileText className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
+          >
+            <div className="flex flex-col gap-3">
+              {payment.purchase ? (
+                <>
+                  <InfoRow label="رقم فاتورة الشراء">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/purchases/${payment.purchase.id}`}
+                        className="text-lg sm:text-xl modern:text-lg font-number font-black text-primary hover:underline"
+                      >
+                        #{payment.purchase.id}
+                      </Link>
+                      {payment.purchase.deleted_at && (
+                        <span className="text-xs font-black px-2 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/30">
+                          ملغية
+                        </span>
+                      )}
+                    </div>
+                  </InfoRow>
+
+                  {purchaseStatus && (
+                    <InfoRow label="حالة الفاتورة">
+                      <span
+                        className={cn(
+                          'text-xs sm:text-sm font-black px-2.5 py-1 rounded-badge border',
+                          purchaseStatus.cls
+                        )}
+                      >
+                        {purchaseStatus.label}
+                      </span>
+                    </InfoRow>
+                  )}
+
+                  <InfoRow label="إجمالي قيمة الفاتورة">
+                    <span className="text-lg sm:text-xl modern:text-lg font-number font-black text-foreground">
+                      {formatMoney(payment.purchase.total)} {CURRENCY_LABEL}
+                    </span>
+                  </InfoRow>
+                </>
+              ) : (
+                <div className="p-6 rounded-control bg-primary/5 border border-primary/25 flex flex-col items-center justify-center text-center gap-2.5">
+                  <div className="w-12 h-12 rounded-control bg-primary/15 text-primary flex items-center justify-center">
+                    <Link2 className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-black text-foreground">دفعة مستقلة</h3>
+                  <p className="text-sm font-bold text-muted-foreground">
+                    هذه الدفعة سُجلت كدفعة عامة لحساب المورد وغير مرتبطة برقم فاتورة شراء محددة.
+                  </p>
+                </div>
+              )}
+            </div>
+          </SpatialCard>
+        </div>
+
+        {/* Notes Card */}
+        {payment.notes && (
+          <SpatialCard
+            headerDot={false}
+            title="ملاحظات الدفعة"
+            icon={<StickyNote className="w-5 h-5 modern:w-4 modern:h-4 text-warning" />}
+          >
+            <p className="text-base sm:text-lg modern:text-[15px] font-bold text-foreground leading-relaxed">
+              {payment.notes}
+            </p>
+          </SpatialCard>
+        )}
+      </div>
+    </AppShell>
+  );
 }
