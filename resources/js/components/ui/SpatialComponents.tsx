@@ -13,7 +13,7 @@ export function SpatialCard({
   transparent = false,
   className = "",
 }: {
-  title: string;
+  title?: string;
   icon?: React.ReactNode;
   children: React.ReactNode;
   action?: React.ReactNode;
@@ -24,13 +24,13 @@ export function SpatialCard({
 }) {
   return (
     <div className={`spatial-card ${transparent ? 'transparent' : ''} ${className}`}>
-      <div className="p-4 lg:p-6 flex flex-col h-full">
-        {!hideHeader && (
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
+      <div className="p-4 lg:p-6 modern:p-4 flex flex-col h-full">
+        {!hideHeader && title && (
+          <div className="flex items-center justify-between mb-6 modern:mb-3.5 modern:pb-3 modern:border-b modern:border-borderSubtle">
+            <div className="flex items-center gap-3 modern:gap-2">
               {headerDot && <span className="w-2 h-2 rounded-full bg-primary" />}
-              {icon && <div className="text-slate-500 dark:text-white/70">{icon}</div>}
-              <h2 className="text-[17px] font-bold text-slate-800 dark:text-white tracking-wide transition-colors">
+              {icon && <div className="text-muted-foreground modern:text-primary">{icon}</div>}
+              <h2 className="text-[17px] modern:text-sm font-bold modern:font-black text-foreground tracking-wide modern:tracking-normal transition-colors">
                 {title}
               </h2>
             </div>
@@ -335,9 +335,9 @@ export function ModernSelect({
             }
             setIsOpen(!isOpen);
           }}
-          className={`spatial-input h-16 sm:h-20 rounded-[22px] px-5 sm:px-6 text-base sm:text-lg font-black w-full flex items-center justify-between cursor-pointer select-none border-2 transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary/50 dark:border-primary/40 bg-white dark:bg-black/40 shadow-lg' : 'hover:border-primary/30'}`}
+          className={`spatial-input h-16 sm:h-20 modern:h-10 rounded-control px-5 sm:px-6 modern:px-3.5 text-base sm:text-lg modern:text-sm font-black modern:font-bold w-full flex items-center justify-between cursor-pointer select-none border-2 modern:border transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary/50 bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/30'}`}
         >
-          <span className={selected ? 'text-slate-800 dark:text-white' : 'text-slate-500 dark:text-white/50'}>{selected || placeholder}</span>
+          <span className={selected ? 'text-foreground' : 'text-muted-foreground'}>{selected || placeholder}</span>
           <div className="text-slate-400 dark:text-white/50 transition-transform duration-300 shrink-0" style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
           </div>
@@ -345,9 +345,9 @@ export function ModernSelect({
 
         {isOpen && !isMobile && dropdownPos && createPortal(
           <div data-dropdown-portal style={{ position: 'fixed', top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width, zIndex: 1000000 }}
-            className="spatial-card rounded-[24px] overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.12)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in-95 duration-200"
+            className="spatial-card rounded-card overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="border-b border-black/5 dark:border-white/5">{searchInputHeader}</div>
+            <div className="border-b border-borderSubtle">{searchInputHeader}</div>
             {optionsList('sm')}
           </div>,
           document.body

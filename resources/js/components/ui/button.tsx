@@ -26,6 +26,12 @@ const buttonVariants = cva(
           "rounded-control modern:rounded-control bg-primary/15 text-primary border border-primary/35 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
         "dashboard-warning":
           "rounded-control modern:rounded-control bg-warning/15 text-warning border border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
+        "dashboard-success":
+          "rounded-control modern:rounded-control bg-success/15 text-success border border-success/30 font-black hover:bg-success hover:text-success-foreground active:scale-95 modern:font-bold",
+        "dashboard-destructive":
+          "rounded-control modern:rounded-control bg-destructive/15 text-destructive border border-destructive/30 font-black hover:bg-destructive hover:text-destructive-foreground active:scale-95 modern:font-bold",
+        "dashboard-destructive-solid":
+          "rounded-control modern:rounded-control bg-destructive text-destructive-foreground font-black hover:bg-destructive/90 active:scale-95 modern:font-bold",
       },
       size: {
         default:
