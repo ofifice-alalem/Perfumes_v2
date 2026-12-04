@@ -94,8 +94,9 @@ class InvoiceController extends Controller
     public function show(int $id): Response
     {
         return Inertia::render('Invoices/Show', [
-            'invoice'        => $this->invoices->findWithRelations($id),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'invoice'           => $this->invoices->findWithRelations($id),
+            'paymentMethods'    => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageInvoices' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 

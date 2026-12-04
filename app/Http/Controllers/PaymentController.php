@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Repositories\Contracts\PaymentRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,10 +40,12 @@ class PaymentController extends Controller
     {
         $data = $request->validate([
             'customer_id'       => 'required|exists:customers,id',
-            'invoice_id'        => 'nullable|exists:invoices,id',
+            'invoice_id'        => ['nullable', Rule::exists('invoices', 'id')->whereNull('deleted_at')],
             'payment_method_id' => 'required|exists:payment_methods,id',
             'amount'            => 'required|numeric|min:0.01',
             'notes'             => 'nullable|string',
+        ], [
+            'invoice_id.exists' => 'لا يمكن تسجيل دفعة لفاتورة غير موجودة أو ملغية.',
         ]);
 
         Payment::create([

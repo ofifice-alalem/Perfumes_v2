@@ -130,9 +130,9 @@
     --destructive: 0 86% 64%;
     --destructive-foreground: 0 0% 100%;
     --success: 158 68% 54%;
-    --success-foreground: 0 0% 100%;
+    --success-foreground: 162 60% 8%;
     --warning: 38 95% 58%;
-    --warning-foreground: 0 0% 100%;
+    --warning-foreground: 28 70% 8%;
     --info: 200 95% 58%;
     --info-foreground: 0 0% 100%;
     --surface-subtle: 219 38% 10%;
