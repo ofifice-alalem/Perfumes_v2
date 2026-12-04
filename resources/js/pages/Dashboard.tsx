@@ -12,7 +12,6 @@ import {
 } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 import {
-  LayoutDashboard,
   TrendingUp,
   Truck,
   Users,
@@ -21,7 +20,6 @@ import {
   CalendarDays,
   ShoppingCart,
   FileText,
-  Sparkles,
   ChevronRight,
   PlusCircle,
   CheckCircle2,
@@ -67,6 +65,8 @@ interface DashboardProps {
   daily_stats: DailyStatRow[];
 }
 
+const CURRENCY_LABEL = 'دينار';
+
 function fmt(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
   const isWhole = n % 1 === 0;
@@ -76,8 +76,12 @@ function fmt(n: number | null | undefined): string {
 }
 
 export default function Dashboard() {
+  const page = usePage();
   const { today, month, debts, recent_invoices, low_stock, daily_stats } =
-    usePage().props as unknown as DashboardProps;
+    page.props as unknown as DashboardProps;
+  const storeBranding = (page.props as { storeBranding?: { name?: string; logo?: string | null } })
+    .storeBranding;
+  const companyLogoSrc = storeBranding?.logo || '/images/taqniya-logo.png';
 
   const collectPct = today.sales > 0 ? Math.min((today.received / today.sales) * 100, 100) : 0;
   const duePct =
@@ -99,19 +103,17 @@ export default function Dashboard() {
         <DashboardCard bodyClassName="p-6 sm:p-8 modern:p-5">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 modern:gap-4">
             <div className="flex items-center gap-5 modern:gap-4">
-              <div className="w-16 h-16 rounded-control bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shadow-inner shrink-0 modern:w-12 modern:h-12 modern:shadow-none">
-                <LayoutDashboard className="w-8 h-8 modern:w-6 modern:h-6" />
+              <div className="w-16 h-16 rounded-control bg-surface-subtle border border-borderSubtle flex items-center justify-center p-2 shrink-0 overflow-hidden modern:w-14 modern:h-14">
+                <img
+                  src={companyLogoSrc}
+                  alt={storeBranding?.name || 'شعار الشركة'}
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight modern:text-lg modern:sm:text-xl">
-                    لوحة التحكم الرئيسية
-                  </h1>
-                  <span className="px-3 py-1 rounded-badge bg-primary/10 text-primary font-black text-xs border border-primary/20 flex items-center gap-1.5 modern:px-2 modern:py-0.5 modern:text-[10px] modern:font-bold">
-                    <Sparkles className="w-3.5 h-3.5 modern:w-3 modern:h-3" />
-                    <span>تحديث مباشر</span>
-                  </span>
-                </div>
+                <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight modern:text-lg modern:sm:text-xl">
+                  لوحة التحكم الرئيسية
+                </h1>
                 <p className="text-sm sm:text-base font-bold text-muted-foreground mt-1 modern:text-xs">
                   ملخص حركة المبيعات، التدفقات النقدية، المشتريات والديون اليوم والشهر الحالي
                 </p>
@@ -148,27 +150,29 @@ export default function Dashboard() {
           <DashboardKpiCard
             label="إجمالي البيع اليوم"
             value={fmt(today.sales)}
-            unit="د.ل"
+            unit={CURRENCY_LABEL}
             icon={<TrendingUp className="w-6 h-6 modern:w-4 modern:h-4" />}
             tone="primary"
             progressPct={today.sales > 0 ? Math.max(collectPct, 12) : 0}
-            pulse
+            showProgressPct={today.sales > 0}
           />
           <DashboardKpiCard
             label="تم استلامه اليوم"
             value={fmt(today.received)}
-            unit="د.ل"
+            unit={CURRENCY_LABEL}
             icon={<CheckCircle2 className="w-6 h-6 modern:w-4 modern:h-4" />}
             tone="success"
-            progressPct={today.received > 0 ? 100 : 0}
+            progressPct={today.sales > 0 ? collectPct : today.received > 0 ? 100 : 0}
+            showProgressPct={today.sales > 0}
           />
           <DashboardKpiCard
             label="دين اليوم الآجل"
             value={fmt(today.due)}
-            unit="د.ل"
+            unit={CURRENCY_LABEL}
             icon={<Users className="w-6 h-6 modern:w-4 modern:h-4" />}
             tone="warning"
             progressPct={duePct}
+            showProgressPct={today.sales > 0 && today.due > 0}
           />
           <DashboardKpiCard
             label="فواتير اليوم"
@@ -200,9 +204,9 @@ export default function Dashboard() {
           >
             <MetricSummaryList
               rows={[
-                { label: 'الإجمالي الكلي', value: fmt(month.sales), unit: 'د.ل', tone: 'default' },
-                { label: 'المستلم والمحصّل', value: fmt(month.received), unit: 'د.ل', tone: 'success' },
-                { label: 'المتبقي (ديون جديدة)', value: fmt(month.due), unit: 'د.ل', tone: 'warning' },
+                { label: 'الإجمالي الكلي', value: fmt(month.sales), unit: CURRENCY_LABEL, tone: 'default' },
+                { label: 'المستلم والمحصّل', value: fmt(month.received), unit: CURRENCY_LABEL, tone: 'success' },
+                { label: 'المتبقي (ديون جديدة)', value: fmt(month.due), unit: CURRENCY_LABEL, tone: 'warning' },
               ]}
             />
           </DashboardCard>
@@ -225,9 +229,9 @@ export default function Dashboard() {
           >
             <MetricSummaryList
               rows={[
-                { label: 'إجمالي المشتريات', value: fmt(month.purchases_total), unit: 'د.ل', tone: 'default' },
-                { label: 'المدفوع للموردين', value: fmt(month.purchases_paid), unit: 'د.ل', tone: 'success' },
-                { label: 'المتبقي للموردين', value: fmt(month.purchases_due), unit: 'د.ل', tone: 'destructive' },
+                { label: 'إجمالي المشتريات', value: fmt(month.purchases_total), unit: CURRENCY_LABEL, tone: 'default' },
+                { label: 'المدفوع للموردين', value: fmt(month.purchases_paid), unit: CURRENCY_LABEL, tone: 'success' },
+                { label: 'المتبقي للموردين', value: fmt(month.purchases_due), unit: CURRENCY_LABEL, tone: 'destructive' },
               ]}
             />
           </DashboardCard>
@@ -238,7 +242,7 @@ export default function Dashboard() {
             title="ديون العملاء الإجمالية"
             icon={<Users className="w-6 h-6 text-primary modern:w-4 modern:h-4" />}
             value={fmt(debts.customers)}
-            unit="د.ل"
+            unit={CURRENCY_LABEL}
             href="/reports/customer-aging"
             actionLabel="تفاصيل أعمار الديون"
           />
@@ -246,7 +250,7 @@ export default function Dashboard() {
             title="ديون الموردين الإجمالية"
             icon={<Truck className="w-6 h-6 text-primary modern:w-4 modern:h-4" />}
             value={fmt(debts.suppliers)}
-            unit="د.ل"
+            unit={CURRENCY_LABEL}
             href="/reports/supplier-aging"
             actionLabel="تفاصيل ديون الموردين"
           />
@@ -306,7 +310,7 @@ export default function Dashboard() {
                   <td className="p-4 text-center font-black font-number text-foreground text-xl whitespace-nowrap modern:p-2.5 modern:text-xs">
                     {fmt(inv.total)}{' '}
                     <span className="text-xs font-bold text-muted-foreground modern:text-[10px] modern:font-normal">
-                      د.ل
+                      {CURRENCY_LABEL}
                     </span>
                   </td>
                   <td className="p-4 text-center whitespace-nowrap modern:p-2.5">
@@ -374,16 +378,16 @@ export default function Dashboard() {
                 <>
                   <td className="p-5 text-foreground modern:p-3">الإجمالي الكلي للشهر</td>
                   <td className="p-5 text-center font-number text-foreground whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.sales, 0))} د.ل
+                    {fmt(daily_stats.reduce((s, r) => s + r.sales, 0))} {CURRENCY_LABEL}
                   </td>
                   <td className="p-5 text-center font-number text-success whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.received, 0))} د.ل
+                    {fmt(daily_stats.reduce((s, r) => s + r.received, 0))} {CURRENCY_LABEL}
                   </td>
                   <td className="p-5 text-center font-number text-warning whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.due, 0))} د.ل
+                    {fmt(daily_stats.reduce((s, r) => s + r.due, 0))} {CURRENCY_LABEL}
                   </td>
                   <td className="p-5 text-center font-number text-destructive whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.returns, 0))} د.ل
+                    {fmt(daily_stats.reduce((s, r) => s + r.returns, 0))} {CURRENCY_LABEL}
                   </td>
                   <td className="p-5 text-center font-number text-primary whitespace-nowrap modern:p-3">
                     {daily_stats.reduce((s, r) => s + r.count, 0)} فاتورة
@@ -425,16 +429,16 @@ export default function Dashboard() {
                       </div>
                     </td>
                     <td className="p-4 text-center font-number font-black text-foreground whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.sales)} د.ل` : <span className="text-muted-foreground/40">—</span>}
+                      {hasData ? `${fmt(row.sales)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
                     </td>
                     <td className="p-4 text-center font-number font-black text-success whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.received)} د.ل` : <span className="text-muted-foreground/40">—</span>}
+                      {hasData ? `${fmt(row.received)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
                     </td>
                     <td className="p-4 text-center font-number font-black text-warning whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.due)} د.ل` : <span className="text-muted-foreground/40">—</span>}
+                      {hasData ? `${fmt(row.due)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
                     </td>
                     <td className="p-4 text-center font-number font-black text-destructive whitespace-nowrap modern:p-2.5">
-                      {row.returns > 0 ? `${fmt(row.returns)} د.ل` : <span className="text-muted-foreground/40">—</span>}
+                      {row.returns > 0 ? `${fmt(row.returns)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
                     </td>
                     <td className="p-4 text-center whitespace-nowrap modern:p-2.5">
                       {hasData ? (

@@ -112,32 +112,32 @@
 
   [data-visual-theme="modern"].dark,
   [data-visual-theme="modern"][data-color-mode="dark"] {
-    --background: 218 52% 10%;
+    --background: 220 45% 7%;
     --foreground: 210 40% 98%;
-    --card: 217 40% 11%;
+    --card: 217 34% 13%;
     --card-foreground: 210 40% 98%;
-    --popover: 217 40% 11%;
+    --popover: 217 34% 13%;
     --popover-foreground: 210 40% 98%;
-    --primary: 210 100% 52%;
+    --primary: 212 100% 54%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 35% 15%;
-    --secondary-foreground: 210 25% 85%;
-    --muted: 217 38% 13%;
-    --muted-foreground: 212 24% 63%;
-    --accent: 210 100% 52%;
+    --secondary: 216 32% 19%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 216 30% 16%;
+    --muted-foreground: 214 25% 74%;
+    --accent: 212 100% 54%;
     --accent-foreground: 0 0% 100%;
-    --ring: 210 100% 52%;
-    --destructive: 0 84% 62%;
+    --ring: 212 100% 54%;
+    --destructive: 0 86% 64%;
     --destructive-foreground: 0 0% 100%;
-    --success: 158 64% 52%;
+    --success: 158 68% 54%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 55%;
+    --warning: 38 95% 58%;
     --warning-foreground: 0 0% 100%;
-    --info: 199 89% 55%;
+    --info: 200 95% 58%;
     --info-foreground: 0 0% 100%;
-    --surface-subtle: 218 48% 9%;
-    --surface-elevated: 215 38% 12%;
-    --border-subtle: 213 39% 18%;
+    --surface-subtle: 219 38% 10%;
+    --surface-elevated: 216 32% 17%;
+    --border-subtle: 215 30% 25%;
   }
 
   body {
@@ -259,11 +259,11 @@
   [data-visual-theme="modern"].dark .dashboard-card {
     background: hsl(var(--card));
     border-color: hsl(var(--border-subtle));
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.5);
   }
   [data-visual-theme="modern"].dark .dashboard-card:hover {
     background: hsl(var(--surface-elevated));
-    border-color: hsl(var(--primary) / 0.35);
+    border-color: hsl(var(--primary) / 0.45);
   }
 
   [data-visual-theme="modern"] .body-bg-light {
