@@ -195,7 +195,7 @@ export function CategoryDrawer({
               className={cn(
                 'w-full flex items-center justify-between gap-4 p-4 rounded-card border transition-all text-start cursor-pointer',
                 form.data.is_operational
-                  ? 'bg-success/10 border-success/35'
+                  ? 'bg-primary/10 border-primary/35'
                   : 'bg-surface-subtle border-borderSubtle hover:border-primary/40'
               )}
             >
@@ -209,7 +209,7 @@ export function CategoryDrawer({
               <span
                 className={cn(
                   'w-14 h-8 legacy:rounded-full modern:rounded-control transition-colors duration-200 flex items-center px-1 shrink-0',
-                  form.data.is_operational ? 'bg-success' : 'bg-muted-foreground/30'
+                  form.data.is_operational ? 'bg-primary' : 'bg-muted-foreground/30'
                 )}
               >
                 <span

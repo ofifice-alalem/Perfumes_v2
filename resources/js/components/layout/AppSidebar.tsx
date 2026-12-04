@@ -23,6 +23,7 @@ import {
   BookOpen,
   Settings,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 
 interface AppSidebarProps {
@@ -254,19 +255,19 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
               aria-pressed={isSimpleMode}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-control border transition-all duration-200 cursor-pointer group ${
                 isSimpleMode
-                  ? 'bg-primary/12 border-primary/45 text-primary'
+                  ? 'bg-primary/12 border-primary/45 text-foreground'
                   : 'bg-surface-elevated border-borderSubtle text-foreground hover:border-primary/50 hover:bg-primary/5 shadow-xs'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div
-                  className={`w-8 h-8 rounded-badge border flex items-center justify-center shrink-0 transition-colors ${
+                  className={`w-8 h-8 rounded-control border flex items-center justify-center shrink-0 transition-all duration-200 ${
                     isSimpleMode
-                      ? 'bg-primary border-primary text-primary-foreground'
+                      ? 'bg-primary border-primary text-primary-foreground shadow-xs'
                       : 'bg-card border-borderSubtle text-primary group-hover:bg-primary/10'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Zap className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
                 </div>
                 <div className="flex flex-col text-right min-w-0">
                   <span className="text-xs font-black leading-tight truncate">الوضع المبسط</span>
@@ -276,20 +277,18 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 </div>
               </div>
 
-              {/* High-contrast switch indicator */}
-              <div
-                className={`w-10 h-5 rounded-badge p-0.5 border transition-colors duration-200 flex items-center shrink-0 ${
-                  isSimpleMode
-                    ? 'bg-primary border-primary justify-end'
-                    : 'bg-muted border-borderSubtle justify-start'
+              {/* Animated Toggle Switch */}
+              <span
+                className={`w-11 h-6 legacy:rounded-full modern:rounded-control transition-colors duration-200 flex items-center px-1 shrink-0 ${
+                  isSimpleMode ? 'bg-primary' : 'bg-muted-foreground/30'
                 }`}
               >
-                <div
-                  className={`w-3.5 h-3.5 rounded-[3px] shadow-xs transition-colors ${
-                    isSimpleMode ? 'bg-primary-foreground' : 'bg-foreground/70'
+                <span
+                  className={`w-4 h-4 legacy:rounded-full modern:rounded-badge bg-card shadow-sm transition-transform duration-200 ${
+                    isSimpleMode ? '-translate-x-5' : 'translate-x-0'
                   }`}
                 />
-              </div>
+              </span>
             </button>
           ) : (
             <button
@@ -297,17 +296,17 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
               onClick={toggleSimpleMode}
               aria-pressed={isSimpleMode}
               title={isSimpleMode ? 'الوضع المبسط: مُفعّل (اضغط لإلغاء التفعيل)' : 'الوضع المبسط: غير مُفعّل (اضغط للتفعيل)'}
-              className={`w-10 h-10 rounded-control border flex items-center justify-center relative transition-all duration-200 cursor-pointer ${
+              className={`w-10 h-10 rounded-control border flex items-center justify-center relative transition-all duration-200 cursor-pointer group ${
                 isSimpleMode
                   ? 'bg-primary border-primary text-primary-foreground shadow-sm'
                   : 'bg-surface-elevated border-borderSubtle text-foreground hover:border-primary hover:text-primary hover:bg-primary/10 shadow-xs'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
+              <Zap className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
               <span
-                className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ${
+                className={`absolute top-1.5 right-1.5 w-2 h-2 legacy:rounded-full modern:rounded-badge ring-2 transition-colors duration-200 ${
                   isSimpleMode
-                    ? 'bg-success ring-primary'
+                    ? 'bg-primary-foreground ring-primary'
                     : 'bg-muted-foreground/50 ring-surface-elevated'
                 }`}
               />
