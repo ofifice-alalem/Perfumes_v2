@@ -23,7 +23,7 @@ const buttonVariants = cva(
         "dashboard-secondary":
           "rounded-control modern:rounded-control bg-secondary text-secondary-foreground border border-borderSubtle font-black hover:bg-secondary/80 active:scale-95 modern:bg-surface-elevated modern:font-bold",
         "dashboard-soft":
-          "rounded-control modern:rounded-control bg-primary/10 text-primary border border-primary/25 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-primary/15 text-primary border border-primary/35 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
         "dashboard-warning":
           "rounded-control modern:rounded-control bg-warning/15 text-warning border border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
       },

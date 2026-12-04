@@ -8,8 +8,9 @@ import {
   RefreshCw, HardDrive, BookOpen, ChevronLeft, Store,
   FileText, CheckCircle2, Save, Upload, Eye, ArrowRight, Type, QrCode,
   Sliders, Tag, Sparkles, Copy, Check, Barcode as BarcodeIcon,
-  Maximize2, RotateCw, Layers
+  Maximize2, RotateCw, Layers, Palette
 } from 'lucide-react';
+import { ThemeSelectorView } from './components/ThemeSelectorView';
 
 const PERFUME_SVG_B64 = "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect x="22" y="18" width="20" height="32" rx="6" fill="#1e293b"/><rect x="26" y="10" width="12" height="10" rx="3" fill="#1e293b"/><rect x="29" y="6" width="6" height="6" rx="2" fill="#475569"/><ellipse cx="32" cy="34" rx="6" ry="8" fill="white" opacity="0.15"/><rect x="28" y="8" width="2" height="4" rx="1" fill="white" opacity="0.4"/></svg>`);
 
@@ -39,6 +40,7 @@ interface SettingsProps {
     label_rotation?: string;
     label_qr_size?: string;
     label_title_font_size?: string;
+    visual_theme?: string;
   };
   products?: Array<{
     id: number;
@@ -86,8 +88,8 @@ function toEan13(code: string): string {
 export default function SettingsIndex({ settings, products = [] }: SettingsProps) {
   const { flash } = usePage<{ flash: { success?: string } }>().props;
 
-  // View state: 'grid' | 'receipt' | 'node_receipt' | 'label_printer'
-  const [activeTab, setActiveTab] = useState<'grid' | 'receipt' | 'node_receipt' | 'label_printer'>('grid');
+  // View state: 'grid' | 'receipt' | 'node_receipt' | 'label_printer' | 'theme'
+  const [activeTab, setActiveTab] = useState<'grid' | 'receipt' | 'node_receipt' | 'label_printer' | 'theme'>('grid');
 
   const [previewLogo, setPreviewLogo] = useState<string>(settings.store_logo || '/images/taqniya-logo.png');
 
@@ -481,6 +483,15 @@ export default function SettingsIndex({ settings, products = [] }: SettingsProps
   // Modular Cards List matching Reports design
   const settingCards = [
     {
+      id: 'theme',
+      icon: <Palette className="w-8 h-8" />,
+      label: 'اختيار الثيم أو التصميم',
+      desc: 'التبديل بين التصميم الأول القديم (الزجاجي) والتصميم الجديد الحديث (المكتبي)، مع حفظ الاختيار واعتماده على المنظومة.',
+      action: () => setActiveTab('theme'),
+      badge: 'المظهر والتصميم',
+      active: true,
+    },
+    {
       id: 'receipt',
       icon: <Printer className="w-8 h-8" />,
       label: 'إعدادات الفاتورة الحرارية وترويسة المحل',
@@ -664,6 +675,14 @@ export default function SettingsIndex({ settings, products = [] }: SettingsProps
               );
             })}
           </div>
+        )}
+
+        {/* ─── THEME SELECTOR VIEW ─── */}
+        {activeTab === 'theme' && (
+          <ThemeSelectorView
+            initialTheme={settings.visual_theme}
+            onBack={() => setActiveTab('grid')}
+          />
         )}
 
         {/* ─── RECEIPT SETTINGS FORM EDITOR ─── */}

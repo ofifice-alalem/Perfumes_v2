@@ -51,6 +51,14 @@ class HandleInertiaRequests extends Middleware
                     ];
                 }
             })(),
+            'visualTheme' => (function() {
+                try {
+                    $theme = \App\Models\Setting::get('visual_theme', 'modern');
+                    return in_array($theme, ['legacy', 'modern'], true) ? $theme : 'modern';
+                } catch (\Throwable $e) {
+                    return 'modern';
+                }
+            })(),
         ];
     }
 }

@@ -13,8 +13,10 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
   const page = usePage();
   const [isDark, setIsDark] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const serverVisualTheme = (page.props as { visualTheme?: string }).visualTheme;
   const { visualTheme, toggleVisualTheme, isThemeSwitcherEnabled } = useVisualTheme(
-    isDark ? 'dark' : 'light'
+    isDark ? 'dark' : 'light',
+    serverVisualTheme
   );
 
   useEffect(() => {

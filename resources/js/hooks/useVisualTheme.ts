@@ -6,23 +6,29 @@ export type ColorMode = 'light' | 'dark';
 const VISUAL_THEME_STORAGE_KEY = 'visual_theme';
 const DEFAULT_VISUAL_THEME: VisualTheme = 'modern';
 
-function isValidVisualTheme(value: string | null): value is VisualTheme {
+export function isValidVisualTheme(value: unknown): value is VisualTheme {
   return value === 'legacy' || value === 'modern';
 }
 
-export function resolveInitialVisualTheme(): VisualTheme {
-  if (typeof window === 'undefined') return DEFAULT_VISUAL_THEME;
-
-  const params = new URLSearchParams(window.location.search);
-  const queryTheme = params.get('visual_theme');
-  if (isValidVisualTheme(queryTheme)) {
-    window.localStorage.setItem(VISUAL_THEME_STORAGE_KEY, queryTheme);
-    return queryTheme;
+export function resolveInitialVisualTheme(serverTheme?: unknown): VisualTheme {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const queryTheme = params.get('visual_theme');
+    if (isValidVisualTheme(queryTheme)) {
+      window.localStorage.setItem(VISUAL_THEME_STORAGE_KEY, queryTheme);
+      return queryTheme;
+    }
   }
 
-  const stored = window.localStorage.getItem(VISUAL_THEME_STORAGE_KEY);
-  if (isValidVisualTheme(stored)) {
-    return stored;
+  if (isValidVisualTheme(serverTheme)) {
+    return serverTheme;
+  }
+
+  if (typeof window !== 'undefined') {
+    const stored = window.localStorage.getItem(VISUAL_THEME_STORAGE_KEY);
+    if (isValidVisualTheme(stored)) {
+      return stored;
+    }
   }
 
   return DEFAULT_VISUAL_THEME;
@@ -51,10 +57,26 @@ export function isThemeSwitcherFeatureEnabled(): boolean {
 
 /**
  * Manages the visual theme layer ('legacy' | 'modern') separately from
- * the light/dark color mode, applying data-* attributes on <html>.
+ * the light/dark color mode, syncing with server settings and applying data-* attributes on <html>.
  */
-export function useVisualTheme(colorMode: ColorMode) {
-  const [visualTheme, setVisualThemeState] = useState<VisualTheme>(resolveInitialVisualTheme);
+export function useVisualTheme(colorMode: ColorMode, serverTheme?: unknown) {
+  const [visualTheme, setVisualThemeState] = useState<VisualTheme>(() =>
+    resolveInitialVisualTheme(serverTheme)
+  );
+
+  // Keep local state & storage aligned with the database-persisted theme unless overridden by URL query
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const queryTheme = new URLSearchParams(window.location.search).get('visual_theme');
+      if (isValidVisualTheme(queryTheme)) return;
+    }
+    if (isValidVisualTheme(serverTheme)) {
+      setVisualThemeState(serverTheme);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(VISUAL_THEME_STORAGE_KEY, serverTheme);
+      }
+    }
+  }, [serverTheme]);
 
   useEffect(() => {
     applyVisualThemeAttributes(visualTheme, colorMode);

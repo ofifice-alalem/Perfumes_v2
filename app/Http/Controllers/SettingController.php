@@ -58,6 +58,7 @@ class SettingController extends Controller
             'label_default_tab' => 'nullable|string|in:ean13,serial,classic',
             'label_qr_size' => 'nullable|numeric|min:5|max:60',
             'label_title_font_size' => 'nullable|numeric|min:4|max:30',
+            'visual_theme' => 'nullable|string|in:legacy,modern',
         ]);
 
         if ($request->hasFile('store_logo_file')) {
@@ -88,6 +89,7 @@ class SettingController extends Controller
             'label_rotation',
             'label_qr_size',
             'label_title_font_size',
+            'visual_theme',
         ];
 
         foreach ($fields as $field) {
