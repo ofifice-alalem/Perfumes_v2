@@ -165,9 +165,9 @@ export function TierPricesDrawer({
             className="relative w-full md:w-[92vw] max-w-6xl h-full spatial-drawer shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-4 px-6 py-5 modern:px-5 modern:py-4 border-b border-borderSubtle shrink-0">
+            <div className="flex items-center justify-between gap-4 px-6 py-5 modern:px-5 modern:py-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-11 h-11 modern:w-10 modern:h-10 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+                <span className="w-11 h-11 modern:w-10 modern:h-10 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
                   <Tags className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
@@ -175,7 +175,7 @@ export function TierPricesDrawer({
                     <h2 className="text-xl sm:text-2xl modern:text-lg font-black text-foreground truncate">
                       أسعار التير &quot;{tier.name}&quot;
                     </h2>
-                    <span className="px-2.5 py-0.5 rounded-badge bg-primary/12 text-primary border border-primary/25 font-number text-xs font-black">
+                    <span className="px-2.5 py-0.5 rounded-badge bg-warning/15 text-warning border border-warning/35 font-number text-xs font-black">
                       {pricedCount} / {sizes.length} مسعّر
                     </span>
                   </div>
@@ -203,7 +203,7 @@ export function TierPricesDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-10 h-10 legacy:rounded-full modern:rounded-control bg-surface-subtle hover:bg-muted border border-borderSubtle text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0"
+                  className="w-10 h-10 legacy:rounded-full modern:rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 modern:bg-surface-subtle hover:bg-muted border legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0"
                   aria-label="إغلاق"
                 >
                   <X className="w-5 h-5" />
@@ -222,7 +222,7 @@ export function TierPricesDrawer({
             <div className="flex-1 overflow-y-auto p-6 modern:p-5">
               {sizes.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-                  <div className="w-14 h-14 rounded-card bg-surface-subtle border border-borderSubtle flex items-center justify-center">
+                  <div className="w-14 h-14 rounded-card legacy:bg-black/5 dark:legacy:bg-white/5 modern:bg-surface-subtle border border-borderSubtle flex items-center justify-center">
                     <Ruler className="w-7 h-7" />
                   </div>
                   <span className="font-bold text-base">
@@ -247,18 +247,20 @@ export function TierPricesDrawer({
                       <div
                         key={size.id}
                         className={cn(
-                          'rounded-card bg-card border shadow-xs overflow-hidden flex flex-col transition-all',
+                          'rounded-card overflow-hidden flex flex-col transition-all shadow-sm',
+                          'legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2',
+                          'modern:bg-card modern:border modern:shadow-xs',
                           hasRowConflict
-                            ? 'border-destructive/60 ring-1 ring-destructive/20'
+                            ? 'legacy:border-destructive/60 modern:border-destructive/60 ring-1 ring-destructive/20'
                             : isPriced
-                              ? 'border-primary/35 hover:border-primary/60'
-                              : 'border-borderSubtle hover:border-primary/35'
+                              ? 'legacy:border-black/15 dark:legacy:border-white/20 modern:border-primary/35 hover:border-primary/50'
+                              : 'legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle hover:border-primary/35'
                         )}
                       >
                         {/* Card Top Header Strip */}
-                        <div className="px-4 py-3 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-2.5">
+                        <div className="px-4 py-3 legacy:bg-black/[0.04] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-9 h-9 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center font-number font-black text-xs uppercase shrink-0">
+                            <span className="w-9 h-9 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center font-number font-black text-xs uppercase shrink-0">
                               ml
                             </span>
                             <div className="min-w-0">
@@ -277,7 +279,7 @@ export function TierPricesDrawer({
                               hasRowConflict
                                 ? 'bg-destructive/15 text-destructive border border-destructive/30'
                                 : isPriced
-                                  ? 'bg-primary/12 text-primary border border-primary/25'
+                                  ? 'bg-success/15 text-success border border-success/30'
                                   : 'bg-muted text-muted-foreground border border-borderSubtle'
                             )}
                           >
@@ -298,30 +300,17 @@ export function TierPricesDrawer({
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <div className="relative flex-1 min-w-0">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  value={entry.price_regular}
-                                  onChange={(e) =>
-                                    setPriceValue(size.id, 'price_regular', e.target.value)
-                                  }
-                                  placeholder="0"
-                                  className="spatial-input w-full h-12 rounded-control px-3.5 pl-9 text-lg font-number font-black text-foreground"
-                                />
-                                {entry.price_regular && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setPriceValue(size.id, 'price_regular', '')}
-                                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-badge bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
-                                    title="مسح السعر العادي"
-                                    aria-label="مسح السعر العادي"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                )}
-                              </div>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={entry.price_regular}
+                                onChange={(e) =>
+                                  setPriceValue(size.id, 'price_regular', e.target.value)
+                                }
+                                placeholder="0"
+                                className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-number font-black text-foreground"
+                              />
                               <button
                                 type="button"
                                 onClick={() =>
@@ -342,45 +331,32 @@ export function TierPricesDrawer({
                           {/* Minimum Allowed Price (DB column: price_vip) */}
                           <div className="flex flex-col gap-1.5">
                             <div className="flex items-center justify-between">
-                              <label className="text-xs font-black text-primary">
+                              <label className="text-xs font-black text-warning">
                                 أقل سعر
                               </label>
-                              <span className="text-[11px] font-bold text-primary/75">
+                              <span className="text-[11px] font-bold text-warning/85">
                                 {CURRENCY_LABEL}
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <div className="relative flex-1 min-w-0">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  value={entry.price_vip}
-                                  onChange={(e) =>
-                                    setPriceValue(size.id, 'price_vip', e.target.value)
-                                  }
-                                  placeholder="0"
-                                  className="spatial-input w-full h-12 rounded-control px-3.5 pl-9 text-lg font-number font-black text-primary border-primary/35"
-                                />
-                                {entry.price_vip && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setPriceValue(size.id, 'price_vip', '')}
-                                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-badge bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
-                                    title="مسح أقل سعر"
-                                    aria-label="مسح أقل سعر"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                )}
-                              </div>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={entry.price_vip}
+                                onChange={(e) =>
+                                  setPriceValue(size.id, 'price_vip', e.target.value)
+                                }
+                                placeholder="0"
+                                className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-number font-black text-warning border-warning/40"
+                              />
                               <button
                                 type="button"
                                 onClick={() =>
                                   setPadField({ sizeId: size.id, field: 'price_vip' })
                                 }
                                 className={cn(
-                                  buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
+                                  buttonVariants({ variant: 'dashboard-warning', size: 'icon' }),
                                   'w-12 h-12 rounded-control shrink-0'
                                 )}
                                 title="لوحة الأرقام"
@@ -410,7 +386,7 @@ export function TierPricesDrawer({
             </div>
 
             {/* Footer */}
-            <div className="flex flex-col sm:flex-row gap-3 px-6 py-4 border-t border-borderSubtle shrink-0">
+            <div className="flex flex-col sm:flex-row gap-3 px-6 py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0">
               <button
                 type="button"
                 onClick={onClose}

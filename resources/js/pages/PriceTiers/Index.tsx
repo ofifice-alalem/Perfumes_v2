@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { DashboardDataTable } from '@/components/dashboard';
-import { AdminKpiCard, AdminFlashAlert } from '@/components/admin';
+import { AdminFlashAlert } from '@/components/admin';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatQuantity } from '@/lib/formatters';
 import { matchesSearchText } from '@/lib/textUtils';
 import { cn } from '@/lib/utils';
-import { Plus, Pencil, Tags, Search, X, Ruler, Package } from 'lucide-react';
+import { Plus, Pencil, Tags, Search, X } from 'lucide-react';
 import {
   TierActionButtons,
   type SizeRecord,
@@ -39,11 +39,6 @@ export default function PriceTiersIndex({
   const [pricesDrawerOpen, setPricesDrawerOpen] = useState(false);
   const [pricingTier, setPricingTier] = useState<TierRecord | null>(null);
   const [search, setSearch] = useState('');
-
-  const linkedProductsCount = useMemo(
-    () => tiers.reduce((sum, t) => sum + (t.products_count ?? 0), 0),
-    [tiers]
-  );
 
   const filteredTiers = useMemo(() => {
     if (!search.trim()) return tiers;
@@ -114,30 +109,6 @@ export default function PriceTiersIndex({
 
           <AdminFlashAlert flash={flash} />
 
-          {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 modern:gap-3">
-            <AdminKpiCard
-              title="إجمالي التيرات"
-              value={tiers.length}
-              icon={<Tags className="w-5 h-5 text-primary" />}
-              subtitle="مستويات التسعير المعرفة"
-            />
-            <AdminKpiCard
-              title="أحجام التقسيم (ملي)"
-              value={sizes.length}
-              icon={<Ruler className="w-5 h-5 text-info" />}
-              highlightColor="text-info"
-              subtitle="الأحجام المشمولة بالتسعير"
-            />
-            <AdminKpiCard
-              title="المنتجات المرتبطة بالتيرات"
-              value={linkedProductsCount}
-              icon={<Package className="w-5 h-5 text-success" />}
-              highlightColor="text-success"
-              subtitle="منتجات عطرية مسعرة حسب التير"
-            />
-          </div>
-
           {/* Search Bar */}
           <div className="flex items-center justify-end">
             <div className="relative w-full lg:w-80">
@@ -188,20 +159,22 @@ export default function PriceTiersIndex({
                     <div className="flex flex-col gap-4">
                       {/* Tier Card Header */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-borderSubtle">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="px-3.5 py-1.5 rounded-control bg-primary text-primary-foreground font-black text-lg modern:text-base shadow-sm shrink-0">
-                            {tier.name}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-black text-lg modern:text-base text-foreground truncate">
-                                {tier.description || `تير ${tier.name}`}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-badge bg-surface-subtle border border-borderSubtle font-number text-xs font-bold text-muted-foreground">
-                                {count} منتج
-                              </span>
-                            </div>
+                        <div className="flex items-center gap-3 min-w-0 flex-wrap">
+                          <div className="inline-flex items-stretch rounded-control bg-primary text-primary-foreground shadow-sm overflow-hidden border border-primary/80 shrink-0">
+                            <span className="px-4 py-1.5 font-black text-lg modern:text-base flex items-center">
+                              {tier.name}
+                            </span>
+                            <span className="w-px bg-primary-foreground/35 self-stretch" />
+                            <span className="px-3.5 py-1.5 bg-primary-foreground/10 font-number font-black text-sm modern:text-xs flex items-center whitespace-nowrap">
+                              {count} منتج
+                            </span>
                           </div>
+
+                          {tier.description && tier.description.trim() !== tier.name.trim() && (
+                            <span className="text-sm sm:text-base modern:text-sm font-bold text-muted-foreground truncate">
+                              {tier.description}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
@@ -226,7 +199,7 @@ export default function PriceTiersIndex({
                                   <th className="p-4 modern:px-4 modern:py-3 text-center">
                                     السعر العادي
                                   </th>
-                                  <th className="p-4 modern:px-4 modern:py-3 text-center text-primary">
+                                  <th className="p-4 modern:px-4 modern:py-3 text-center text-warning">
                                     أقل سعر
                                   </th>
                                 </>
@@ -259,11 +232,11 @@ export default function PriceTiersIndex({
                                         <span className="text-muted-foreground/50">—</span>
                                       )}
                                     </td>
-                                    <td className="p-4 modern:px-4 modern:py-3 text-center font-number font-black text-primary whitespace-nowrap">
+                                    <td className="p-4 modern:px-4 modern:py-3 text-center font-number font-black text-warning whitespace-nowrap">
                                       {vipFormatted ? (
                                         <>
                                           {vipFormatted}{' '}
-                                          <span className="text-xs font-bold text-primary/75">
+                                          <span className="text-xs font-bold text-warning/80">
                                             {CURRENCY_LABEL}
                                           </span>
                                         </>
@@ -306,8 +279,8 @@ export default function PriceTiersIndex({
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-between text-xs font-bold">
-                                    <span className="text-primary">أقل سعر</span>
-                                    <span className="font-number font-black text-primary text-sm">
+                                    <span className="text-warning">أقل سعر</span>
+                                    <span className="font-number font-black text-warning text-sm">
                                       {vipFormatted ? `${vipFormatted} ${CURRENCY_LABEL}` : '—'}
                                     </span>
                                   </div>
