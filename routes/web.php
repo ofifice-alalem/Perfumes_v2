@@ -101,7 +101,7 @@ Route::middleware('auth')->group(function () {
     });
 
         Route::resource('categories', CategoryController::class)->except(['create', 'edit', 'show'])->whereNumber('category');
-        Route::resource('sizes', SizeController::class)->except(['create', 'edit', 'show']);
+        Route::resource('sizes', SizeController::class)->except(['create', 'edit', 'show'])->whereNumber('size');
         Route::resource('price-tiers', PriceTierController::class)->except(['create', 'edit', 'show']);
         Route::put('price-tiers/{id}/prices', [PriceTierController::class, 'updatePrices'])->name('price-tiers.prices');
         Route::match(['get', 'post'], 'products/export/excel', [ProductController::class, 'exportExcel'])->name('products.export.excel');
