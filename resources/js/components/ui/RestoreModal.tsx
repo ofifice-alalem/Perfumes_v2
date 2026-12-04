@@ -53,7 +53,7 @@ export function RestoreModal({
               onClick={() => setOpen(false)}
             />
 
-            <div className="relative w-full sm:max-w-md rounded-card p-7 sm:p-8 modern:p-6 flex flex-col gap-6 modern:gap-4 animate-in fade-in zoom-in-95 duration-200 border border-borderSubtle bg-card shadow-2xl">
+            <div className="relative w-full sm:max-w-md rounded-card p-7 sm:p-8 modern:p-6 flex flex-col gap-6 modern:gap-4 animate-in fade-in zoom-in-95 duration-200 spatial-drawer shadow-2xl">
               <div className="flex items-center justify-between">
                 <div className="w-16 h-16 modern:w-11 modern:h-11 rounded-control bg-success/15 border border-success/25 flex items-center justify-center">
                   <AlertTriangle className="w-8 h-8 modern:w-5 modern:h-5 text-success" />
@@ -61,7 +61,7 @@ export function RestoreModal({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="w-12 h-12 modern:w-9 modern:h-9 rounded-control bg-surface-elevated border border-borderSubtle hover:border-primary/40 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                  className="w-12 h-12 modern:w-9 modern:h-9 rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 legacy:border-black/10 dark:legacy:border-white/15 modern:bg-surface-elevated border modern:border-borderSubtle hover:border-primary/40 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                 >
                   <X className="w-6 h-6 modern:w-4 modern:h-4" />
                 </button>

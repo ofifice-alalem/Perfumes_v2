@@ -21,17 +21,17 @@ const buttonVariants = cva(
         "dashboard-primary":
           "rounded-control modern:rounded-control bg-primary text-primary-foreground font-black shadow-sm hover:bg-primary/90 active:scale-95 modern:font-bold",
         "dashboard-secondary":
-          "rounded-control modern:rounded-control bg-secondary text-secondary-foreground border border-borderSubtle font-black hover:bg-secondary/80 active:scale-95 modern:bg-surface-elevated modern:font-bold",
+          "rounded-control modern:rounded-control bg-secondary text-secondary-foreground border legacy:border-2 border-borderSubtle font-black hover:bg-secondary/80 active:scale-95 modern:bg-surface-elevated modern:font-bold",
         "dashboard-soft":
-          "rounded-control modern:rounded-control bg-primary/15 text-primary border border-primary/35 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-primary/15 text-primary border legacy:border-2 border-primary/35 font-black hover:bg-primary hover:text-primary-foreground active:scale-95 modern:font-bold",
         "dashboard-warning":
-          "rounded-control modern:rounded-control bg-warning/15 text-warning border border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-warning/15 text-warning border legacy:border-2 border-warning/30 font-black hover:bg-warning hover:text-warning-foreground active:scale-95 modern:font-bold",
         "dashboard-success":
-          "rounded-control modern:rounded-control bg-success/15 text-success border border-success/30 font-black hover:bg-success hover:text-success-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-success/15 text-success border legacy:border-2 border-success/30 font-black hover:bg-success hover:text-success-foreground active:scale-95 modern:font-bold",
         "dashboard-success-solid":
           "rounded-control modern:rounded-control bg-success text-success-foreground font-black hover:bg-success/90 active:scale-95 modern:font-bold",
         "dashboard-destructive":
-          "rounded-control modern:rounded-control bg-destructive/15 text-destructive border border-destructive/30 font-black hover:bg-destructive hover:text-destructive-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-destructive/15 text-destructive border legacy:border-2 border-destructive/30 font-black hover:bg-destructive hover:text-destructive-foreground active:scale-95 modern:font-bold",
         "dashboard-destructive-solid":
           "rounded-control modern:rounded-control bg-destructive text-destructive-foreground font-black hover:bg-destructive/90 active:scale-95 modern:font-bold",
       },

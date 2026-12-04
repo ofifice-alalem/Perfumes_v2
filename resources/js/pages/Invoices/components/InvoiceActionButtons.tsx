@@ -29,7 +29,7 @@ export function InvoiceActionButtons({
   const sizeVariant = isCard ? 'dashboard' : 'dashboard-sm';
 
   const tableActionCls =
-    'modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:bg-surface-elevated modern:shadow-sm';
+    'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:bg-surface-elevated modern:shadow-sm';
 
   return (
     <div

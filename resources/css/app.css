@@ -225,6 +225,14 @@
     @apply w-12 h-12 flex items-center justify-center rounded-full bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/15 border border-transparent dark:border-white/10 text-slate-600 hover:text-slate-900 dark:text-white/70 dark:hover:text-white transition-all;
   }
 
+  .spatial-drawer {
+    @apply backdrop-blur-3xl border border-black/10 dark:border-white/[0.15];
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 242, 252, 0.94) 100%);
+  }
+  .dark .spatial-drawer {
+    background: linear-gradient(145deg, rgba(30, 42, 85, 0.96) 0%, rgba(13, 18, 40, 0.96) 100%);
+  }
+
   /* Tabular numerals for financial metrics */
   .font-number {
     font-feature-settings: "tnum" 1, "lnum" 1;
@@ -342,6 +350,13 @@
   [data-visual-theme="modern"] .spatial-icon-btn:hover {
     color: hsl(var(--foreground));
     border-color: hsl(var(--primary) / 0.4);
+  }
+
+  [data-visual-theme="modern"] .spatial-drawer,
+  [data-visual-theme="modern"].dark .spatial-drawer {
+    backdrop-filter: none;
+    background: hsl(var(--card));
+    border-color: hsl(var(--border-subtle));
   }
 }
 

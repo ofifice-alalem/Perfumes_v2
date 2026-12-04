@@ -38,10 +38,10 @@ export function InvoicesFilterDrawer({
 
       <div
         data-drawer-panel
-        className="relative w-full sm:w-[760px] lg:w-[1040px] max-w-[95vw] h-full bg-card shadow-xl border-e border-borderSubtle flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
+        className="relative w-full sm:w-[760px] lg:w-[1040px] max-w-[95vw] h-full spatial-drawer shadow-xl flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 modern:px-6 modern:py-4 border-b border-borderSubtle shrink-0 bg-surface-subtle">
+        <div className="flex items-center justify-between px-6 py-5 modern:px-6 modern:py-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0 bg-transparent modern:bg-surface-subtle">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/12 border border-primary/25 flex items-center justify-center text-primary shrink-0">
               <SlidersHorizontal className="w-6 h-6 modern:w-5 modern:h-5" />
@@ -78,7 +78,7 @@ export function InvoicesFilterDrawer({
         </div>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-4 modern:py-4 border-t border-borderSubtle bg-surface-subtle flex items-center gap-3 shrink-0">
+        <div className="px-6 py-4 modern:py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle bg-transparent modern:bg-surface-subtle flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={applyFilter}

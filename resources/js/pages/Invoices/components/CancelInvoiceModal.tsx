@@ -45,10 +45,10 @@ function RadioChoiceGroup({
         aria-checked={value}
         onClick={() => onChange(true)}
         className={cn(
-          'flex items-center gap-3.5 text-start cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control p-1 modern:p-3 modern:border modern:transition-all',
+          'flex items-center gap-3.5 text-start cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control p-2.5 modern:p-3 border transition-all',
           value
-            ? 'modern:border-destructive/45 modern:bg-destructive/10'
-            : 'modern:border-borderSubtle modern:bg-card modern:hover:border-destructive/30'
+            ? 'border-destructive/45 bg-destructive/10'
+            : 'border-black/10 dark:border-white/10 hover:border-destructive/30 modern:border-borderSubtle modern:bg-card modern:hover:border-destructive/30'
         )}
       >
         <div
@@ -77,10 +77,10 @@ function RadioChoiceGroup({
         aria-checked={!value}
         onClick={() => onChange(false)}
         className={cn(
-          'flex items-center gap-3.5 text-start cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control p-1 modern:p-3 modern:border modern:transition-all',
+          'flex items-center gap-3.5 text-start cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control p-2.5 modern:p-3 border transition-all',
           !value
-            ? 'modern:border-primary/45 modern:bg-primary/10'
-            : 'modern:border-borderSubtle modern:bg-card modern:hover:border-primary/30'
+            ? 'border-primary/45 bg-primary/10'
+            : 'border-black/10 dark:border-white/10 hover:border-primary/30 modern:border-borderSubtle modern:bg-card modern:hover:border-primary/30'
         )}
       >
         <div
@@ -144,9 +144,9 @@ export function CancelInvoiceModal({
         onClick={() => !isSubmitting && onClose()}
       />
 
-      <div className="relative w-full sm:max-w-xl rounded-card overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 border border-borderSubtle bg-card shadow-2xl">
+      <div className="relative w-full sm:max-w-xl rounded-card overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 spatial-drawer shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-4 modern:px-6 modern:py-4 modern:bg-destructive/5 modern:border-b modern:border-borderSubtle">
+        <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-4 modern:px-6 modern:py-4 bg-transparent modern:bg-destructive/5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
           <div className="flex items-center gap-3.5">
             <div className="w-14 h-14 modern:w-11 modern:h-11 rounded-control bg-destructive/15 border border-destructive/30 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-7 h-7 modern:w-5 modern:h-5 text-destructive" />
@@ -156,7 +156,7 @@ export function CancelInvoiceModal({
                 <h3 className="text-xl sm:text-2xl modern:text-lg font-black text-foreground">
                   إلغاء فاتورة البيع
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-badge bg-surface-elevated border border-borderSubtle font-number text-xs font-black text-muted-foreground">
+                <span className="px-2.5 py-0.5 rounded-badge legacy:bg-black/5 dark:legacy:bg-white/10 legacy:border-black/10 dark:legacy:border-white/15 modern:bg-surface-elevated border modern:border-borderSubtle font-number text-xs font-black text-muted-foreground">
                   #{displayNumber}
                 </span>
               </div>
@@ -170,7 +170,7 @@ export function CancelInvoiceModal({
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="w-11 h-11 modern:w-9 modern:h-9 rounded-control bg-surface-elevated border border-borderSubtle hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground text-muted-foreground flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+            className="w-11 h-11 modern:w-9 modern:h-9 rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 legacy:border-black/10 dark:legacy:border-white/15 modern:bg-surface-elevated border modern:border-borderSubtle hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground text-muted-foreground flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5 modern:w-4 modern:h-4" />
           </button>
@@ -186,7 +186,7 @@ export function CancelInvoiceModal({
           </div>
 
           {hasPayments && (
-            <div className="flex flex-col gap-3.5 modern:gap-3 p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle">
+            <div className="flex flex-col gap-3.5 modern:gap-3 p-5 modern:p-4 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-base sm:text-lg modern:text-[15px] font-black text-foreground">
                   الدفعات المرتبطة
@@ -195,7 +195,7 @@ export function CancelInvoiceModal({
                   {formatAmount(invoice.paid_amount)} {currencyLabel}
                 </span>
               </div>
-              <div className="h-px bg-borderSubtle" />
+              <div className="h-px legacy:bg-black/10 dark:legacy:bg-white/10 modern:bg-borderSubtle" />
               <RadioChoiceGroup
                 value={deletePayments}
                 onChange={setDeletePayments}
@@ -208,7 +208,7 @@ export function CancelInvoiceModal({
           )}
 
           {hasSettlements && (
-            <div className="flex flex-col gap-3.5 modern:gap-3 p-5 modern:p-4 rounded-card bg-surface-subtle border border-borderSubtle">
+            <div className="flex flex-col gap-3.5 modern:gap-3 p-5 modern:p-4 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-base sm:text-lg modern:text-[15px] font-black text-foreground">
                   التسويات المرتبطة
@@ -217,7 +217,7 @@ export function CancelInvoiceModal({
                   {formatAmount(String(settlementsTotal))} {currencyLabel}
                 </span>
               </div>
-              <div className="h-px bg-borderSubtle" />
+              <div className="h-px legacy:bg-black/10 dark:legacy:bg-white/10 modern:bg-borderSubtle" />
               <RadioChoiceGroup
                 value={deleteSettlements}
                 onChange={setDeleteSettlements}
@@ -231,7 +231,7 @@ export function CancelInvoiceModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 modern:px-6 modern:py-4 border-t border-borderSubtle bg-surface-subtle flex items-center gap-3 shrink-0">
+        <div className="px-6 py-4 modern:px-6 modern:py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle bg-transparent modern:bg-surface-subtle flex items-center gap-3 shrink-0">
           <button
             type="button"
             disabled={isSubmitting}

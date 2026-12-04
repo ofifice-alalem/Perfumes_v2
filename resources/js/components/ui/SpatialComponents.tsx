@@ -3,6 +3,38 @@ import { createPortal } from 'react-dom';
 import { DraggableOnScreenKeyboard } from './DraggableOnScreenKeyboard';
 import { matchesSearchText, normalizeSearchText } from '@/lib/textUtils';
 
+function calcDropdownPosition(triggerEl: HTMLElement) {
+  const rect = triggerEl.getBoundingClientRect();
+  const legacyDrawer = triggerEl.closest('[data-drawer], .max-w-lg, .shadow-2xl, [role="dialog"]');
+  const drawerPanel = triggerEl.closest('[data-drawer-panel]');
+
+  let width: number;
+  let left: number;
+
+  if (legacyDrawer) {
+    const drawerRect = legacyDrawer.getBoundingClientRect();
+    width = drawerRect.width - 40;
+    left = drawerRect.left + 20;
+  } else if (drawerPanel) {
+    const drawerRect = drawerPanel.getBoundingClientRect();
+    width = Math.min(Math.max(rect.width, 340), drawerRect.width - 40);
+    left = Math.min(Math.max(rect.left, drawerRect.left + 20), drawerRect.right - width - 20);
+  } else {
+    width = Math.max(rect.width, 320);
+    left = rect.left;
+    if (left + width > window.innerWidth - 10) {
+      left = Math.max(10, window.innerWidth - width - 10);
+    }
+  }
+
+  let top = rect.bottom + 8;
+  if (top + 380 > window.innerHeight && rect.top > 300) {
+    top = Math.max(10, rect.top - 390);
+  }
+
+  return { top, left, width };
+}
+
 export function SpatialCard({
   title,
   icon,
@@ -97,6 +129,7 @@ export function ModernSelect({
   value,
   allowFreeText = false,
   enableVirtualKeyboard = true,
+  compact = false,
 }: {
   label: string;
   options: string[] | { label: string; meta?: string; badge?: string; price?: string; searchKey?: string }[];
@@ -107,6 +140,7 @@ export function ModernSelect({
   value?: string;
   allowFreeText?: boolean;
   enableVirtualKeyboard?: boolean;
+  compact?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selected, setSelected] = useState(value !== undefined ? value : defaultValue);
@@ -156,21 +190,21 @@ export function ModernSelect({
   });
 
   const optionsList = (size: 'sm' | 'lg') => (
-    <ul className={`overflow-y-auto p-2.5 modern:p-2 notranslate ${size === 'sm' ? 'max-h-[520px] sm:max-h-[600px] modern:max-h-[300px]' : 'flex-1'}`} translate="no">
+    <ul className={`overflow-y-auto p-2 notranslate ${size === 'sm' ? 'max-h-[320px]' : 'flex-1'}`} translate="no">
       {allowFreeText && search && (
         <div key="freetext_entry">
           <li
             onClick={() => { setSelected(search); onSelect?.(search); setIsOpen(false); setSearch(''); setShowKeyboard(false); }}
-            className={`flex items-center gap-3 px-4 modern:px-3 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 ${size === 'lg' ? 'py-4.5 text-[17px]' : 'py-4 text-[16px]'} modern:py-2.5 modern:text-sm text-primary hover:bg-primary/10`}
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-control cursor-pointer font-bold transition-all duration-150 text-sm text-primary hover:bg-primary/10"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
             البحث عن "{search}"
           </li>
-          {filtered.length > 0 && <div className="h-px bg-borderSubtle my-2 modern:my-1 mx-3 modern:mx-1" />}
+          {filtered.length > 0 && <div className="h-px bg-borderSubtle my-1 mx-1" />}
         </div>
       )}
       {filtered.length === 0 ? (
-        (!allowFreeText || !search) ? <li className="px-4 py-6 modern:py-4 text-center text-base modern:text-sm font-bold text-muted-foreground">لا توجد نتائج</li> : null
+        (!allowFreeText || !search) ? <li className="px-4 py-4 text-center text-sm font-bold text-muted-foreground">لا توجد نتائج</li> : null
       ) : (
         filtered.map((opt, idx) => {
           const itemKey = `${opt.label}__${opt.searchKey ?? ''}__${idx}`;
@@ -179,10 +213,10 @@ export function ModernSelect({
             <div key={itemKey}>
               <li
                 onClick={() => { setSelected(opt.label); onSelect?.(opt.label); setIsOpen(false); setSearch(''); setShowKeyboard(false); }}
-                className={`flex items-center justify-between gap-4 modern:gap-2.5 px-6 py-5 modern:px-3 modern:py-2.5 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 text-xl sm:text-2xl modern:text-[15px] min-h-[76px] modern:min-h-0 ${isSelected ? 'bg-primary text-primary-foreground shadow-lg modern:shadow-none' : 'text-foreground hover:bg-surface-elevated'}`}
+                className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-control cursor-pointer font-bold transition-all duration-150 text-[15px] ${isSelected ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-surface-elevated'}`}
               >
-                <div className="flex items-center gap-3.5 modern:gap-2.5 min-w-0 flex-1">
-                  <span className={`shrink-0 rounded-full modern:rounded-badge border-2 flex items-center justify-center transition-all ${size === 'lg' ? 'w-7 h-7' : 'w-6 h-6'} modern:w-5 modern:h-5 ${isSelected ? 'border-primary-foreground bg-primary-foreground/25' : 'border-borderSubtle bg-card'}`}>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span className={`shrink-0 rounded-full modern:rounded-badge border-2 flex items-center justify-center transition-all w-5 h-5 ${isSelected ? 'border-primary-foreground bg-primary-foreground/25' : 'border-borderSubtle bg-transparent modern:bg-card'}`}>
                     {isSelected && (
                       <svg width="12" height="12" viewBox="0 0 10 10" fill="none">
                         <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -190,24 +224,24 @@ export function ModernSelect({
                     )}
                   </span>
                   {opt.badge && (
-                    <span className={`text-sm sm:text-base modern:text-xs font-bold shrink-0 px-3 py-1 modern:px-2 modern:py-0.5 rounded-badge ${isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/10 text-primary border border-primary/20'}`}>
+                    <span className={`text-xs font-bold shrink-0 px-2 py-0.5 rounded-badge ${isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/10 text-primary border border-primary/20'}`}>
                       {opt.badge}
                     </span>
                   )}
-                  <span className="leading-snug truncate font-black modern:font-bold text-xl sm:text-2xl modern:text-[15px]">{opt.label}</span>
+                  <span className="leading-snug truncate font-bold text-[15px]">{opt.label}</span>
                 </div>
-                <div className="flex items-center gap-3 modern:gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   {opt.price && (
-                    <span className={`text-xl sm:text-3xl modern:text-xs font-number font-black px-4 py-2 modern:px-2.5 modern:py-1 rounded-control ${isSelected ? 'bg-primary-foreground/25 text-primary-foreground' : 'bg-success/15 text-success border border-success/30 shadow-sm modern:shadow-none'}`}>
+                    <span className={`text-xs font-number font-black px-2.5 py-1 rounded-control ${isSelected ? 'bg-primary-foreground/25 text-primary-foreground' : 'bg-success/15 text-success border border-success/30'}`}>
                       {opt.price}
                     </span>
                   )}
                   {opt.meta && (
-                    <span className={`text-lg sm:text-2xl modern:text-xs font-black shrink-0 px-4 py-2 modern:px-2.5 modern:py-1 rounded-control ${isSelected ? 'bg-primary-foreground/25 text-primary-foreground' : 'bg-warning/15 text-warning border border-warning/30 shadow-sm modern:shadow-none'}`}>{opt.meta}</span>
+                    <span className={`text-xs font-black shrink-0 px-2.5 py-1 rounded-control ${isSelected ? 'bg-primary-foreground/25 text-primary-foreground' : 'bg-warning/15 text-warning border border-warning/30'}`}>{opt.meta}</span>
                   )}
                 </div>
               </li>
-              {idx < filtered.length - 1 && <div className="h-px bg-borderSubtle my-1.5 modern:my-0.5 mx-1" />}
+              {idx < filtered.length - 1 && <div className="h-px bg-borderSubtle/60 my-0.5 mx-1" />}
             </div>
           );
         })
@@ -217,9 +251,9 @@ export function ModernSelect({
 
   const searchInputHeader = (
     <div className="flex flex-col notranslate" translate="no">
-      <div className="flex items-center gap-3 modern:gap-2 p-3.5 modern:p-2.5">
+      <div className="flex items-center gap-2 p-2.5">
         <div className="relative flex-1">
-          <svg className="absolute right-4 modern:right-3 top-1/2 -translate-y-1/2 w-5 h-5 modern:w-4 modern:h-4 text-muted-foreground pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
           </svg>
           <input
@@ -233,7 +267,7 @@ export function ModernSelect({
             autoCapitalize="off"
             spellCheck={false}
             translate="no"
-            className="notranslate w-full rounded-control pr-12 modern:pr-9 pl-4 modern:pl-3 bg-surface-subtle border border-borderSubtle focus:border-primary font-bold text-foreground placeholder:text-muted-foreground outline-none transition-all h-16 sm:h-20 modern:h-10 text-base sm:text-lg modern:text-sm"
+            className="notranslate w-full rounded-control pr-9 pl-3 bg-surface-subtle border border-borderSubtle focus:border-primary font-bold text-foreground placeholder:text-muted-foreground outline-none transition-all h-10 text-sm"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -273,14 +307,14 @@ export function ModernSelect({
               e.stopPropagation();
               setShowKeyboard(!showKeyboard);
             }}
-            className={`h-16 sm:h-20 modern:h-10 px-5 sm:px-7 modern:px-3 rounded-control border-2 modern:border flex items-center gap-2.5 modern:gap-1.5 font-black modern:font-bold text-base sm:text-lg modern:text-xs transition-all shrink-0 cursor-pointer shadow-lg modern:shadow-none active:scale-95 ${
+            className={`h-10 px-3 rounded-control border flex items-center gap-1.5 font-bold text-xs transition-all shrink-0 cursor-pointer active:scale-95 ${
               showKeyboard
                 ? 'bg-warning text-warning-foreground border-warning'
                 : 'bg-warning/15 hover:bg-warning/25 text-warning border-warning/35'
             }`}
             title="لوحة مفاتيح الشاشة"
           >
-            <svg className="w-7 h-7 modern:w-4 modern:h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <rect width="20" height="16" x="2" y="4" rx="2" /><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10" />
             </svg>
             <span className="inline">لوحة المفاتيح</span>
@@ -303,39 +337,31 @@ export function ModernSelect({
   );
 
   return (
-    <div className={`flex flex-col gap-2 modern:gap-1.5 ${className}`} ref={ref}>
-      {label && <label className="text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
+    <div className={`${compact ? 'flex flex-col gap-1.5' : 'flex flex-col gap-2 modern:gap-1.5'} ${className}`} ref={ref}>
+      {label && (
+        <label
+          className={
+            compact
+              ? 'text-sm font-bold text-foreground'
+              : 'text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal'
+          }
+        >
+          {label}
+        </label>
+      )}
       <div className="relative">
         <div ref={triggerRef}
           onClick={() => {
             if (!isOpen && !isMobile && triggerRef.current) {
-              const rect = triggerRef.current.getBoundingClientRect();
-              const drawerEl = triggerRef.current.closest('[data-drawer], .max-w-lg, .shadow-2xl, [role="dialog"]');
-              let width: number;
-              let left: number;
-
-              if (drawerEl) {
-                const drawerRect = drawerEl.getBoundingClientRect();
-                width = drawerRect.width - 40;
-                left = drawerRect.left + 20;
-              } else {
-                width = Math.max(rect.width, 300);
-                left = rect.left;
-                if (left + width > window.innerWidth - 10) {
-                  left = Math.max(10, window.innerWidth - width - 10);
-                }
-              }
-
-              let top = rect.bottom + 8;
-              if (top + 380 > window.innerHeight && rect.top > 300) {
-                top = Math.max(10, rect.top - 390);
-              }
-
-              setDropdownPos({ top, left, width });
+              setDropdownPos(calcDropdownPosition(triggerRef.current));
             }
             setIsOpen(!isOpen);
           }}
-          className={`spatial-input h-16 sm:h-20 modern:h-11 rounded-control px-5 sm:px-6 modern:px-3.5 text-base sm:text-lg modern:text-[15px] font-black modern:font-bold w-full flex items-center justify-between gap-2 cursor-pointer select-none border-2 modern:border transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
+          className={`spatial-input ${
+            compact
+              ? 'h-11 rounded-control px-3.5 text-[15px] font-bold border'
+              : 'h-16 sm:h-20 modern:h-11 rounded-control px-5 sm:px-6 modern:px-3.5 text-base sm:text-lg modern:text-[15px] font-black modern:font-bold border-2 modern:border'
+          } w-full flex items-center justify-between gap-2 cursor-pointer select-none transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
         >
           <span className={`truncate ${selected ? 'text-foreground' : 'text-muted-foreground'}`}>{selected || placeholder}</span>
           <div className="text-muted-foreground transition-transform duration-300 shrink-0" style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
@@ -345,16 +371,16 @@ export function ModernSelect({
 
         {isOpen && !isMobile && dropdownPos && createPortal(
           <div data-dropdown-portal style={{ position: 'fixed', top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width, zIndex: 1000000 }}
-            className="bg-card border border-borderSubtle rounded-card overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+            className="spatial-drawer rounded-card overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="border-b border-borderSubtle bg-surface-subtle/60">{searchInputHeader}</div>
+            <div className="border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle bg-transparent modern:bg-surface-subtle/60">{searchInputHeader}</div>
             {optionsList('sm')}
           </div>,
           document.body
         )}
 
         {isOpen && isMobile && createPortal(
-          <div className="fixed inset-0 z-[1000000] flex flex-col bg-card animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[1000000] flex flex-col spatial-drawer animate-in fade-in duration-200">
             <div className="flex items-center justify-between px-5 py-4 border-b border-borderSubtle shrink-0">
               <span className="text-base font-black text-foreground">{label || placeholder}</span>
               <button type="button" onClick={() => { setIsOpen(false); setSearch(''); setShowKeyboard(false); }} className="w-9 h-9 rounded-control bg-surface-elevated border border-borderSubtle flex items-center justify-center text-muted-foreground">
@@ -444,23 +470,23 @@ export function ModernMultiSelect({
   const showFreeTextOption = allowFreeText && search.trim() && !options.some(o => o.label.toLowerCase() === search.trim().toLowerCase());
 
   const optionsList = (size: 'sm' | 'lg') => (
-    <ul className={`overflow-y-auto p-2.5 modern:p-2 notranslate ${size === 'sm' ? 'max-h-[380px] sm:max-h-[460px] modern:max-h-[300px]' : 'flex-1'}`} translate="no">
+    <ul className={`overflow-y-auto p-2 notranslate ${size === 'sm' ? 'max-h-[320px]' : 'flex-1'}`} translate="no">
       {filtered.length === 0 && !showFreeTextOption ? (
-        <li className="px-4 py-6 modern:py-4 text-center text-base modern:text-sm font-bold text-muted-foreground">لا توجد نتائج</li>
+        <li className="px-4 py-4 text-center text-sm font-bold text-muted-foreground">لا توجد نتائج</li>
       ) : (
         <>
           {showFreeTextOption && (
             <div key="free-text-entry">
               <li
                 onClick={() => { toggleOption(search.trim()); setSearch(''); searchRef.current?.focus(); }}
-                className={`flex items-center justify-between gap-3 px-4 modern:px-3 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 ${size === 'lg' ? 'py-4 text-[17px]' : 'py-3.5 text-[16px]'} modern:py-2.5 modern:text-sm text-primary hover:bg-primary/10`}
+                className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-control cursor-pointer font-bold transition-all duration-150 text-sm text-primary hover:bg-primary/10"
               >
-                <div className="flex items-center gap-3 modern:gap-2">
-                  <div className="w-6 h-6 modern:w-5 modern:h-5 rounded-badge border-2 border-borderSubtle flex items-center justify-center transition-all"></div>
+                <div className="flex items-center gap-2">
+                  <div className="w-5 h-5 rounded-badge border-2 border-borderSubtle flex items-center justify-center transition-all"></div>
                   إضافة "{search.trim()}"
                 </div>
               </li>
-              {filtered.length > 0 && <div className="h-px bg-borderSubtle my-1.5 modern:my-0.5 mx-2" />}
+              {filtered.length > 0 && <div className="h-px bg-borderSubtle my-1 mx-1" />}
             </div>
           )}
           {filtered.map((opt, idx) => {
@@ -470,24 +496,24 @@ export function ModernMultiSelect({
             <div key={itemKey}>
               <li
                 onClick={() => toggleOption(opt.value)}
-                className={`flex items-center justify-between gap-3 modern:gap-2 px-4 modern:px-3 rounded-control cursor-pointer font-black modern:font-bold transition-all duration-150 min-h-[56px] modern:min-h-0 ${size === 'lg' ? 'py-4 text-lg' : 'py-3.5 text-base'} modern:py-2.5 modern:text-sm ${isSelected ? 'bg-primary/15 text-primary border border-primary/30' : 'text-foreground hover:bg-surface-elevated'}`}
+                className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-control cursor-pointer font-bold transition-all duration-150 text-[15px] ${isSelected ? 'bg-primary/15 text-primary border border-primary/30' : 'text-foreground hover:bg-surface-elevated'}`}
               >
-                <div className="flex items-center gap-3 modern:gap-2.5 min-w-0 flex-1">
-                  <div className={`w-6 h-6 modern:w-5 modern:h-5 rounded-badge border-2 flex items-center justify-center transition-all shrink-0 ${isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-borderSubtle bg-card'}`}>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className={`w-5 h-5 rounded-badge border-2 flex items-center justify-center transition-all shrink-0 ${isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-borderSubtle bg-transparent modern:bg-card'}`}>
                     {isSelected && (
                       <svg width="12" height="12" viewBox="0 0 10 10" fill="none">
                         <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     )}
                   </div>
-                  {opt.badge && <span className="text-sm modern:text-xs font-bold shrink-0 px-2.5 py-1 modern:px-2 modern:py-0.5 rounded-badge bg-primary/10 text-primary">{opt.badge}</span>}
-                  <span className="truncate font-black modern:font-bold">{opt.label}</span>
+                  {opt.badge && <span className="text-xs font-bold shrink-0 px-2 py-0.5 rounded-badge bg-primary/10 text-primary">{opt.badge}</span>}
+                  <span className="truncate font-bold">{opt.label}</span>
                 </div>
                 {opt.meta && (
-                  <span className={`text-base modern:text-xs font-black shrink-0 px-3 py-1.5 modern:px-2 modern:py-0.5 rounded-badge ${isSelected ? 'bg-primary text-primary-foreground' : 'bg-surface-subtle text-muted-foreground border border-borderSubtle'}`}>{opt.meta}</span>
+                  <span className={`text-xs font-black shrink-0 px-2 py-0.5 rounded-badge ${isSelected ? 'bg-primary text-primary-foreground' : 'bg-surface-subtle text-muted-foreground border border-borderSubtle'}`}>{opt.meta}</span>
                 )}
               </li>
-              {idx < filtered.length - 1 && <div className="h-px bg-borderSubtle my-1 modern:my-0.5 mx-2" />}
+              {idx < filtered.length - 1 && <div className="h-px bg-borderSubtle/60 my-0.5 mx-1" />}
             </div>
           );
         })}
@@ -498,9 +524,9 @@ export function ModernMultiSelect({
 
   const searchInput = (
     <div className="flex flex-col notranslate" translate="no">
-      <div className="flex items-center gap-3 modern:gap-2 p-3 modern:p-2.5">
+      <div className="flex items-center gap-2 p-2.5">
         <div className="relative flex-1">
-          <svg className="absolute right-4 modern:right-3 top-1/2 -translate-y-1/2 w-5 h-5 modern:w-4 modern:h-4 text-muted-foreground pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
           </svg>
           <input
@@ -514,7 +540,7 @@ export function ModernMultiSelect({
             autoCapitalize="off"
             spellCheck={false}
             translate="no"
-            className="notranslate w-full rounded-control pr-12 modern:pr-9 pl-4 modern:pl-3 bg-surface-subtle border border-borderSubtle focus:border-primary font-bold text-foreground placeholder:text-muted-foreground outline-none transition-all h-14 sm:h-16 modern:h-10 text-base sm:text-lg modern:text-sm"
+            className="notranslate w-full rounded-control pr-9 pl-3 bg-surface-subtle border border-borderSubtle focus:border-primary font-bold text-foreground placeholder:text-muted-foreground outline-none transition-all h-10 text-sm"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -534,14 +560,14 @@ export function ModernMultiSelect({
               e.stopPropagation();
               setShowKeyboard(!showKeyboard);
             }}
-            className={`h-14 sm:h-16 modern:h-10 px-4 sm:px-6 modern:px-3 rounded-control border-2 modern:border flex items-center gap-2 modern:gap-1.5 font-black modern:font-bold text-sm sm:text-base modern:text-xs transition-all shrink-0 cursor-pointer shadow-md modern:shadow-none active:scale-95 ${
+            className={`h-10 px-3 rounded-control border flex items-center gap-1.5 font-bold text-xs transition-all shrink-0 cursor-pointer active:scale-95 ${
               showKeyboard
                 ? 'bg-warning text-warning-foreground border-warning'
                 : 'bg-warning/15 hover:bg-warning/25 text-warning border-warning/35'
             }`}
             title="لوحة مفاتيح الشاشة"
           >
-            <svg className="w-6 h-6 modern:w-4 modern:h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <rect width="20" height="16" x="2" y="4" rx="2" /><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10" />
             </svg>
             <span className="hidden sm:inline">الكيبورد</span>
@@ -569,29 +595,7 @@ export function ModernMultiSelect({
         <div ref={triggerRef}
           onClick={() => {
             if (!isOpen && !isMobile && triggerRef.current) {
-              const rect = triggerRef.current.getBoundingClientRect();
-              const drawerEl = triggerRef.current.closest('[data-drawer], .max-w-lg, .shadow-2xl, [role="dialog"]');
-              let width: number;
-              let left: number;
-
-              if (drawerEl) {
-                const drawerRect = drawerEl.getBoundingClientRect();
-                width = drawerRect.width - 40;
-                left = drawerRect.left + 20;
-              } else {
-                width = Math.max(rect.width, 300);
-                left = rect.left;
-                if (left + width > window.innerWidth - 10) {
-                  left = Math.max(10, window.innerWidth - width - 10);
-                }
-              }
-
-              let top = rect.bottom + 8;
-              if (top + 380 > window.innerHeight && rect.top > 300) {
-                top = Math.max(10, rect.top - 390);
-              }
-
-              setDropdownPos({ top, left, width });
+              setDropdownPos(calcDropdownPosition(triggerRef.current));
             }
             setIsOpen(!isOpen);
           }}
@@ -621,16 +625,16 @@ export function ModernMultiSelect({
 
         {isOpen && !isMobile && dropdownPos && createPortal(
           <div data-dropdown-portal style={{ position: 'fixed', top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width, zIndex: 1000000 }}
-            className="bg-card border border-borderSubtle rounded-card overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+            className="spatial-drawer rounded-card overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="p-3 modern:p-2 border-b border-borderSubtle bg-surface-subtle/60">{searchInput}</div>
+            <div className="p-3 modern:p-2 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle bg-transparent modern:bg-surface-subtle/60">{searchInput}</div>
             {optionsList('sm')}
           </div>,
           document.body
         )}
 
         {isOpen && isMobile && createPortal(
-          <div className="fixed inset-0 z-[1000000] flex flex-col bg-card animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[1000000] flex flex-col spatial-drawer animate-in fade-in duration-200">
             <div className="flex items-center justify-between px-5 py-4 border-b border-borderSubtle shrink-0">
               <span className="text-base font-black text-foreground">{label}</span>
               <button type="button" onClick={() => { setIsOpen(false); setSearch(''); }} className="w-9 h-9 rounded-control bg-surface-elevated border border-borderSubtle flex items-center justify-center text-muted-foreground">
