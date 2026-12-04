@@ -44,6 +44,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
         if (!/^\/supplier-settlements\/\d+$/.test(path)) {
           sessionStorage.setItem('supplier_settlement_show_return_url', path + window.location.search);
         }
+        if (!/^\/purchase-returns\/\d+$/.test(path)) {
+          sessionStorage.setItem('purchase_return_show_return_url', path + window.location.search);
+        }
       } catch {
         // Ignore storage errors in restricted environments
       }

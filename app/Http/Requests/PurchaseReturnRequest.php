@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class PurchaseReturnRequest extends FormRequest
@@ -14,7 +15,7 @@ class PurchaseReturnRequest extends FormRequest
     {
         return [
             'supplier_id'                        => 'required|integer|exists:suppliers,id',
-            'purchase_id'                        => 'nullable|integer|exists:purchases,id',
+            'purchase_id'                        => ['nullable', 'integer', Rule::exists('purchases', 'id')->whereNull('deleted_at')],
             'notes'                              => 'nullable|string|max:1000',
             'items'                              => 'required|array|min:1',
             'items.*.product_id'                 => 'required|integer|exists:products,id',
@@ -61,6 +62,7 @@ class PurchaseReturnRequest extends FormRequest
     {
         return [
             'supplier_id.required'        => 'المورد مطلوب',
+            'purchase_id.exists'          => 'فاتورة الشراء غير صالحة أو ملغاة',
             'items.required'              => 'يجب إضافة منتج واحد على الأقل',
             'items.*.product_id.required' => 'المنتج مطلوب',
             'items.*.quantity.min'        => 'الكمية يجب أن تكون أكبر من صفر',

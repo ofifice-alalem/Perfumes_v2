@@ -15,12 +15,27 @@ class PurchaseReturnRepository extends Repository implements PurchaseReturnRepos
         return PurchaseReturn::class;
     }
 
-    public function paginated(int $perPage = 20)
+    public function paginated(int $perPage = 30)
     {
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $tab = request()->input('filter.tab', 'active');
 
-        return QueryBuilder::for($this->model->withTrashed()->where('period_id', $periodId)->with(['supplier', 'purchase'])->withSum('settlements as settlements_total', 'amount'))
+        $query = $this->model->where('period_id', $periodId)
+            ->with([
+                'supplier',
+                'purchase' => fn($q) => $q->withTrashed(),
+            ])
+            ->withSum('settlements as settlements_total', 'amount');
+
+        if ($tab === 'deleted') {
+            $query->onlyTrashed();
+        } else {
+            $query->withoutTrashed();
+        }
+
+        return QueryBuilder::for($query)
             ->allowedFilters(
+                AllowedFilter::callback('tab', fn($q, $v) => $v === 'deleted' ? $q->onlyTrashed() : $q->withoutTrashed()),
                 AllowedFilter::exact('supplier_id'),
                 AllowedFilter::exact('purchase_id'),
                 AllowedFilter::callback('date_from',   fn($q, $v) => $q->whereDate('created_at', '>=', $v)),
@@ -44,11 +59,30 @@ class PurchaseReturnRepository extends Repository implements PurchaseReturnRepos
             ->withQueryString();
     }
 
+    public function getStatusCounts(): array
+    {
+        $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $base = $this->model->where('period_id', $periodId);
+
+        return [
+            'active'  => (clone $base)->withoutTrashed()->count(),
+            'deleted' => (clone $base)->onlyTrashed()->count(),
+        ];
+    }
+
     public function findWithRelations(int $id)
     {
         return $this->model
             ->withTrashed()
-            ->with(['supplier', 'user', 'purchase', 'items.product', 'settlements.paymentMethod'])
+            ->with([
+                'supplier',
+                'user',
+                'purchase' => fn($q) => $q->withTrashed(),
+                'items.product.category',
+                'settlements.paymentMethod',
+                'settlements.user',
+            ])
+            ->withSum('settlements as settlements_total', 'amount')
             ->findOrFail($id);
     }
 }

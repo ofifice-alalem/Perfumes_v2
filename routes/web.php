@@ -205,9 +205,9 @@ Route::middleware('auth')->group(function () {
         Route::get('purchase-returns', [PurchaseReturnController::class, 'index'])->name('purchase-returns.index');
         Route::get('purchase-returns/create', [PurchaseReturnController::class, 'create'])->name('purchase-returns.create');
         Route::post('purchase-returns', [PurchaseReturnController::class, 'store'])->name('purchase-returns.store');
-        Route::get('purchase-returns/{id}', [PurchaseReturnController::class, 'show'])->name('purchase-returns.show');
-        Route::delete('purchase-returns/{id}', [PurchaseReturnController::class, 'destroy'])->name('purchase-returns.destroy');
-        Route::post('purchase-returns/{id}/restore', [PurchaseReturnController::class, 'restore'])->name('purchase-returns.restore');
+        Route::get('purchase-returns/{id}', [PurchaseReturnController::class, 'show'])->whereNumber('id')->name('purchase-returns.show');
+        Route::delete('purchase-returns/{id}', [PurchaseReturnController::class, 'destroy'])->whereNumber('id')->name('purchase-returns.destroy');
+        Route::post('purchase-returns/{id}/restore', [PurchaseReturnController::class, 'restore'])->whereNumber('id')->name('purchase-returns.restore');
 
         // Waste Logs
         Route::resource('waste-logs', WasteLogController::class)->except(['edit', 'update']);

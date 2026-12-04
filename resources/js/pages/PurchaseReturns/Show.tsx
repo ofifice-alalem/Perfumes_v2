@@ -1,464 +1,598 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
-import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
-import { DeleteModal } from '@/components/ui/DeleteModal';
+import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
-import { ArrowRight, Plus, Trash2, Package, RefreshCw, RotateCcw, DollarSign, FileText, User, UserCheck, Clock } from 'lucide-react';
+import { RestoreModal } from '@/components/ui/RestoreModal';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatDateTime, formatMoney, formatShortDate } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+import {
+  ArrowRight,
+  Plus,
+  Trash2,
+  Package,
+  RefreshCw,
+  RotateCcw,
+  FileText,
+  User,
+  UserCheck,
+  Clock,
+  AlertTriangle,
+  StickyNote,
+} from 'lucide-react';
+import {
+  InvoiceTransactionForm,
+  type TransactionDraftRow,
+} from '../Invoices/components/InvoiceTransactionForm';
+import {
+  InvoiceTransactionList,
+  type InvoiceTransactionRecord,
+} from '../Invoices/components/InvoiceTransactionList';
+import { PurchaseItemsList, type PurchaseItemRecord } from '../Purchases/components/PurchaseItemsList';
+import { CancelPurchaseReturnModal } from './components/CancelPurchaseReturnModal';
 
-interface PaymentMethod { id: number; name: string; }
-interface Product       { id: number; name: string; }
-interface Supplier      { id: number; name: string; }
-
-interface ReturnItem {
-    id: number; product: Product;
-    quantity: string; unit_cost: string; line_total: string;
+interface PaymentMethod {
+  id: number;
+  name: string;
 }
-interface Settlement {
-    id: number;
-    payment_method: { name: string };
-    amount: string; notes: string | null; created_at: string;
+interface Supplier {
+  id: number;
+  name: string;
+  total_debt?: string;
+}
+interface PurchaseRef {
+  id: number;
+  deleted_at?: string | null;
 }
 interface PurchaseReturn {
-    id: number;
-    supplier: Supplier;
-    user: { name: string } | null;
-    purchase: { id: number } | null;
-    total: string;
-    recovered_amount: string;
-    due_recovery: string;
-    recovery_status: 'unpaid' | 'partial' | 'paid';
-    notes: string | null;
-    created_at: string;
-    deleted_at: string | null;
-    items: ReturnItem[];
-    settlements: Settlement[];
+  id: number;
+  supplier_id: number | null;
+  supplier: Supplier | null;
+  user: { name: string } | null;
+  purchase: PurchaseRef | null;
+  total: string;
+  recovered_amount: string;
+  due_recovery: string;
+  recovery_status: 'unpaid' | 'partial' | 'paid';
+  notes: string | null;
+  created_at: string;
+  deleted_at: string | null;
+  settlements_total?: string | null;
+  items: PurchaseItemRecord[];
+  settlements: InvoiceTransactionRecord[];
 }
 interface Props {
-    return:         PurchaseReturn;
-    paymentMethods: PaymentMethod[];
-    flash?: { success?: string; error?: string };
+  return: PurchaseReturn;
+  paymentMethods: PaymentMethod[];
+  canManageReturns?: boolean;
+  flash?: { success?: string; error?: string };
+  errors?: Record<string, string>;
 }
 
-interface SettlementRow { payment_method_id: string; amount: string; notes: string; }
-const emptyRow = (): SettlementRow => ({ payment_method_id: '', amount: '', notes: '' });
+const emptyRow = (): TransactionDraftRow => ({ payment_method_id: '', amount: '', notes: '' });
 
-const recoveryLabel = { unpaid: 'لم يُسترد', partial: 'مسترد جزئياً', paid: 'مسترد بالكامل' };
-const recoveryClass  = {
-    unpaid:  'bg-red-500/10 text-red-500 border border-red-500/20',
-    partial: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    paid:    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+const recoveryLabel: Record<PurchaseReturn['recovery_status'], string> = {
+  unpaid: 'لم يُسترد',
+  partial: 'مسترد جزئياً',
+  paid: 'مسترد بالكامل',
 };
 
-function fmt(v: string | number) {
-    const n = typeof v === 'string' ? parseFloat(v) : v;
-    return isNaN(n) ? '0' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const recoveryClass: Record<PurchaseReturn['recovery_status'], string> = {
+  unpaid: 'bg-destructive/12 text-destructive border border-destructive/25',
+  partial: 'bg-warning/15 text-warning border border-warning/30',
+  paid: 'bg-success/15 text-success border border-success/30',
+};
 
-function formatDate(dStr: string) {
-    if (!dStr) return '—';
+const SUMMARY_BOX_CLS =
+  'p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1';
+
+export default function PurchaseReturnsShow({
+  return: ret,
+  paymentMethods = [],
+  canManageReturns = false,
+  flash,
+  errors,
+}: Props) {
+  const [activeTab, setActiveTab] = useState<'items' | 'settlements'>('items');
+  const [showForm, setShowForm] = useState(false);
+  const [rows, setRows] = useState<TransactionDraftRow[]>([emptyRow()]);
+  const [submitting, setSubmitting] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+
+  const [showPad, setShowPad] = useState(false);
+  const [padTitle, setPadTitle] = useState('');
+  const [padInitial, setPadInitial] = useState('');
+  const [padMax, setPadMax] = useState<number | undefined>(undefined);
+  const [padCallback, setPadCallback] = useState<((v: string) => void) | null>(null);
+
+  const backUrl = (() => {
     try {
-        const d = new Date(dStr);
-        if (isNaN(d.getTime())) return dStr;
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        let hours = d.getHours();
-        const minutes = String(d.getMinutes()).padStart(2, '0');
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        hours = hours % 12;
-        hours = hours ? hours : 12;
-        return `${yyyy}-${mm}-${dd} | ${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+      const saved = sessionStorage.getItem('purchase_return_show_return_url');
+      if (
+        saved &&
+        saved.startsWith('/') &&
+        !/^\/purchase-returns\/\d+$/.test(saved.split('?')[0])
+      ) {
+        return saved;
+      }
     } catch {
-        return dStr;
+      // Ignore storage access errors
     }
-}
+    return '/purchase-returns';
+  })();
 
-export default function PurchaseReturnsShow({ return: ret, paymentMethods = [], flash }: Props) {
-    const [activeTab,    setActiveTab]    = useState<'items' | 'settlements'>('items');
-    const [showForm,    setShowForm]    = useState(false);
-    const [rows,        setRows]        = useState<SettlementRow[]>([emptyRow()]);
-    const [submitting,  setSubmitting]  = useState(false);
+  function openPad(title: string, initial: string, cb: (v: string) => void, max?: number) {
+    setPadTitle(title);
+    setPadInitial(initial);
+    setPadMax(max);
+    setPadCallback(() => cb);
+    setShowPad(true);
+  }
 
-    // NumberPad Modal State
-    const [showPad,     setShowPad]     = useState(false);
-    const [padTitle,    setPadTitle]    = useState('');
-    const [padInitial,  setPadInitial]  = useState('');
-    const [padMax,      setPadMax]      = useState<number | undefined>(undefined);
-    const [padCallback, setPadCallback] = useState<((v: string) => void) | null>(null);
+  function setRow(idx: number, field: keyof TransactionDraftRow, val: string) {
+    setValidationError(null);
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
+  }
 
-    function openPad(title: string, initial: string, cb: (v: string) => void, max?: number) {
-        setPadTitle(title); setPadInitial(initial); setPadMax(max); setPadCallback(() => cb); setShowPad(true);
+  const due = parseFloat(ret.due_recovery);
+  const isCancelled = !!ret.deleted_at;
+  const isCash = !ret.supplier || ret.supplier.id === 1;
+  const supplierDebt = parseFloat(ret.supplier?.total_debt ?? '0');
+  const maxSettlementLimit = Math.min(due, Math.abs(supplierDebt < 0 ? supplierDebt : 0));
+  const canSettle =
+    !isCash && !isCancelled && ret.recovery_status !== 'paid' && supplierDebt < 0 && maxSettlementLimit > 0;
+
+  const settlementMessage = (() => {
+    if (isCancelled) return null;
+    if (isCash) return 'لا يمكن إنشاء تسوية للمورد النقدي';
+    if (ret.recovery_status === 'paid') return 'تم استرداد قيمة المرتجع بالكامل';
+    if (supplierDebt > 0) {
+      return `المورد لا يزال مديناً (${formatMoney(supplierDebt)} ${CURRENCY_LABEL})`;
     }
-
-    const methodOptions = (paymentMethods || []).map(m => ({ label: m.name }));
-    const due           = parseFloat(ret.due_recovery);
-    const isCancelled   = !!ret.deleted_at;
-    const isCash        = (ret.supplier?.id ?? 0) === 1;
-
-    function resolveMethodId(label: string) {
-        return String((paymentMethods || []).find(m => m.name === label)?.id ?? '');
+    if (supplierDebt === 0) {
+      return 'لا يوجد رصيد مستحق للاسترداد عند هذا المورد حالياً';
     }
-    function setRow(idx: number, field: keyof SettlementRow, val: string) {
-        setRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: val } : r));
-    }
+    return null;
+  })();
 
-    function submitSettlements() {
-        const valid = rows.filter(r => r.payment_method_id && parseFloat(r.amount) > 0);
-        if (valid.length === 0) return;
-        setSubmitting(true);
+  function submitSettlements() {
+    if (!ret.supplier) return;
+    const valid = rows.filter((r) => r.payment_method_id && parseFloat(r.amount) > 0);
+    if (valid.length === 0) return;
 
-        function postNext(i: number) {
-            if (i >= valid.length) {
-                setSubmitting(false);
-                setRows([emptyRow()]);
-                setShowForm(false);
-                return;
-            }
-            const row = valid[i];
-            router.post('/supplier-settlements', {
-                supplier_id:        String(ret.supplier?.id ?? ''),
-                purchase_return_id: String(ret.id),
-                purchase_id:        ret.purchase ? String(ret.purchase.id) : null,
-                payment_method_id:  row.payment_method_id,
-                amount:             row.amount,
-                notes:              row.notes || null,
-            }, {
-                preserveScroll: true,
-                onSuccess: () => postNext(i + 1),
-                onError:   () => setSubmitting(false),
-            });
+    setValidationError(null);
+    setSubmitting(true);
+
+    const supplierId = String(ret.supplier.id);
+    const purchaseId = ret.purchase ? String(ret.purchase.id) : null;
+
+    function postNext(i: number) {
+      if (i >= valid.length) {
+        setSubmitting(false);
+        setRows([emptyRow()]);
+        setShowForm(false);
+        return;
+      }
+      const row = valid[i];
+      router.post(
+        '/supplier-settlements',
+        {
+          supplier_id: supplierId,
+          purchase_return_id: String(ret.id),
+          purchase_id: purchaseId,
+          payment_method_id: row.payment_method_id,
+          amount: row.amount,
+          notes: row.notes || null,
+        },
+        {
+          preserveScroll: true,
+          onSuccess: () => postNext(i + 1),
+          onError: (errs) => {
+            setSubmitting(false);
+            const firstErr = Object.values(errs)[0];
+            setValidationError(typeof firstErr === 'string' ? firstErr : 'تعذر تسجيل التسوية');
+          },
         }
-        postNext(0);
+      );
     }
 
-    const tabs = [
-        { key: 'items',       label: `المنتجات المرتجعة (${(ret.items || []).length})` },
-        { key: 'settlements', label: `سجل الاسترداد المالي (${(ret.settlements || []).length})` },
-    ] as const;
+    postNext(0);
+  }
 
-    return (
-        <AppShell pageTitle={`تفاصيل مرتجع #${ret.id}`}>
-            <div className="flex flex-col gap-6 pb-32 lg:pb-0 dir-rtl">
+  const tabs = [
+    { key: 'items', label: `المنتجات المرتجعة (${(ret.items || []).length})` },
+    { key: 'settlements', label: `سجل الاسترداد المالي (${(ret.settlements || []).length})` },
+  ] as const;
 
-                {/* Header Top Bar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <Link href="/purchase-returns" className="flex items-center justify-center p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white transition-all active:scale-95 border border-slate-200 dark:border-white/10 shadow-sm shrink-0" title="رجوع لمرتجعات الشراء">
-                            <ArrowRight className="w-6 h-6" />
-                        </Link>
+  const firstPageError = errors ? Object.values(errors)[0] : undefined;
+  const activeError = validationError || flash?.error || firstPageError;
 
-                        <div className="flex items-center gap-2.5">
-                            <span className="px-4 py-2 rounded-2xl bg-slate-950 text-white dark:bg-blue-600/30 dark:text-blue-200 border border-slate-700/30 dark:border-blue-500/40 font-black text-xl shadow-md">
-                                #{ret.id}
-                            </span>
-                            {!isCancelled ? (
-                                <span className={`text-sm sm:text-base font-black px-3.5 py-1.5 rounded-xl border ${recoveryClass[ret.recovery_status]}`}>
-                                    {recoveryLabel[ret.recovery_status]}
-                                </span>
-                            ) : (
-                                <span className="text-sm sm:text-base font-black px-3.5 py-1.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500">ملغي</span>
-                            )}
-                        </div>
-                    </div>
+  return (
+    <>
+      <AppShell pageTitle={`تفاصيل مرتجع #${ret.id}`}>
+        <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8">
+          {/* Header Top Bar */}
+          <SpatialCard hideHeader>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-center gap-3 flex-wrap">
+                <Link
+                  href={backUrl}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
+                    'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                  )}
+                  title="رجوع لمرتجعات الشراء"
+                  aria-label="رجوع لمرتجعات الشراء"
+                >
+                  <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                </Link>
 
-                    {isCancelled && (
-                        <button onClick={() => router.post(`/purchase-returns/${ret.id}/restore`)}
-                            className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border-2 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-black text-sm sm:text-base shadow-sm active:scale-95">
-                            <RotateCcw className="w-5 h-5" /> استعادة المرتجع
-                        </button>
-                    )}
-                </div>
-
-                {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="px-6 py-4 rounded-[20px] bg-emerald-500/10 border-2 border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black text-base sm:text-xl">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="px-6 py-4 rounded-[20px] bg-red-500/10 border-2 border-red-500/20 text-red-600 dark:text-red-400 font-black text-base sm:text-xl">
-                        {flash.error}
-                    </div>
-                )}
-
-                {/* Native Spatial Metadata Bar: Supplier, Cashier, Date, Reference Purchase */}
-                <div className="spatial-card p-4 sm:p-6 flex flex-wrap items-center justify-between gap-5">
-                    <div className="flex items-center gap-3">
-                        <User className="w-6 h-6 text-primary shrink-0" />
-                        <span className="text-sm sm:text-base font-bold text-slate-500 dark:text-slate-400">المورد:</span>
-                        <Link href={`/suppliers/${ret.supplier?.id ?? 1}`} className="text-lg sm:text-xl font-black text-slate-900 dark:text-white hover:text-primary transition-colors">
-                            {ret.supplier?.name ?? 'مورد غير معروف'}
-                        </Link>
-                    </div>
-
-                    <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-700/80 hidden sm:block" />
-
-                    <div className="flex items-center gap-3">
-                        <UserCheck className="w-6 h-6 text-primary shrink-0" />
-                        <span className="text-sm sm:text-base font-bold text-slate-500 dark:text-slate-400">الموظف / الكاشير:</span>
-                        <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                            {ret.user?.name ?? '—'}
-                        </span>
-                    </div>
-
-                    <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-700/80 hidden sm:block" />
-
-                    <div className="flex items-center gap-3">
-                        <Clock className="w-6 h-6 text-slate-400 shrink-0" />
-                        <span className="text-sm sm:text-base font-bold text-slate-500 dark:text-slate-400">تاريخ الإنشاء:</span>
-                        <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white dir-ltr">
-                            {formatDate(ret.created_at)}
-                        </span>
-                    </div>
-
-                    <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-700/80 hidden sm:block" />
-
-                    <div className="flex items-center gap-3">
-                        <FileText className="w-6 h-6 text-primary shrink-0" />
-                        <span className="text-sm sm:text-base font-bold text-slate-500 dark:text-slate-400">الفاتورة المرجعية:</span>
-                        {ret.purchase ? (
-                            <Link href={`/purchases/${ret.purchase.id}`} className="text-lg sm:text-xl font-black text-blue-600 dark:text-blue-400 hover:underline">
-                                #{ret.purchase.id}
-                            </Link>
-                        ) : (
-                            <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">مرتجع مستقل</span>
-                        )}
-                    </div>
-                </div>
-
-                {/* Native Spatial Totals Summary Strip */}
-                <div className="spatial-card p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-right">
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-bold text-slate-500 dark:text-white/60">إجمالي المرتجع</span>
-                        <span className="text-xl sm:text-2xl font-black text-orange-500">
-                            {fmt(ret.total)} <span className="text-xs font-bold text-slate-400">د.ل</span>
-                        </span>
-                    </div>
-
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-bold text-slate-500 dark:text-white/60 font-black">المبلغ المسترد</span>
-                        <span className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400">
-                            {fmt(ret.recovered_amount)} <span className="text-xs font-bold text-slate-400">د.ل</span>
-                        </span>
-                    </div>
-
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-bold text-slate-500 dark:text-white/60">المتبقي للاسترداد</span>
-                        <span className={`text-xl sm:text-2xl font-black ${due > 0 ? 'text-amber-500' : 'text-slate-400 dark:text-white/40'}`}>
-                            {fmt(ret.due_recovery)} <span className="text-xs font-bold text-slate-400">د.ل</span>
-                        </span>
-                    </div>
-
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-bold text-slate-500 dark:text-white/60">الفاتورة المرجعية</span>
-                        <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                            {ret.purchase ? `#${ret.purchase.id}` : 'مستقل'}
-                        </span>
-                    </div>
-                </div>
-
-                {/* Tabs Bar */}
-                <div className="flex gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 overflow-x-auto">
-                    {tabs.map(t => (
-                        <button key={t.key} onClick={() => setActiveTab(t.key)}
-                            className={`flex-1 min-w-max px-6 py-2.5 rounded-xl font-black text-sm sm:text-base transition-all whitespace-nowrap border ${activeTab === t.key ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700 shadow-md scale-[1.01]' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}`}>
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Tab Content 1: Returned Items */}
-                {activeTab === 'items' && (
-                    <SpatialCard title={`المنتجات المرتجعة (${(ret.items || []).length})`} icon={<Package className="w-5 h-5 text-primary" />}>
-                        <div className="flex flex-col gap-3">
-                            {/* Table Header Row */}
-                            <div className="hidden sm:grid grid-cols-[2fr_130px_140px_140px] gap-3 px-6 py-4 text-sm sm:text-base font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 rounded-2xl border border-slate-200 dark:border-slate-700">
-                                <span>المنتج</span>
-                                <span className="text-center">الكمية</span>
-                                <span className="text-center">سعر الوحدة</span>
-                                <span className="text-center">إجمالي السطر</span>
-                            </div>
-                            {(ret.items || []).map(item => (
-                                <div key={item.id}>
-                                    {/* Desktop Row */}
-                                    <div className="hidden sm:grid grid-cols-[2fr_130px_140px_140px] gap-3 px-6 py-5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 dark:border-slate-800 hover:border-orange-500/40 transition-all shadow-sm items-center">
-                                        <div className="min-w-0 flex items-center">
-                                            <span className="font-black text-slate-900 dark:text-white text-lg sm:text-xl truncate">{item.product?.name ?? 'منتج غير معروف'}</span>
-                                        </div>
-                                        <div className="flex items-center justify-center">
-                                            <span className="px-3.5 py-1.5 rounded-xl flex items-center justify-center font-black text-base sm:text-lg bg-slate-950 text-white dark:bg-blue-600/30 dark:text-blue-200 border border-slate-700/30 dark:border-blue-500/40 shadow-sm">{parseFloat(item.quantity).toLocaleString('en-US')}</span>
-                                        </div>
-                                        <div className="flex items-center justify-center">
-                                            <span className="font-black text-slate-800 dark:text-slate-200 text-base sm:text-lg">{fmt(item.unit_cost)} <span className="text-xs font-bold text-slate-400">د.ل</span></span>
-                                        </div>
-                                        <div className="flex items-center justify-center">
-                                            <span className="font-black text-orange-600 dark:text-orange-400 text-xl sm:text-2xl">{fmt(item.line_total)} <span className="text-xs font-bold text-slate-400">د.ل</span></span>
-                                        </div>
-                                    </div>
-                                    {/* Mobile Card */}
-                                    <div className="sm:hidden flex flex-col gap-3 p-5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 shadow-sm">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <span className="font-black text-slate-900 dark:text-white text-lg truncate">{item.product?.name ?? 'منتج غير معروف'}</span>
-                                            <span className="font-black text-orange-600 dark:text-orange-400 text-xl">{fmt(item.line_total)} <span className="text-xs font-bold text-slate-400">د.ل</span></span>
-                                        </div>
-                                        <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
-                                            <span className="px-3 py-1 rounded-lg font-black text-xs bg-slate-950 text-white dark:bg-blue-600/30 dark:text-blue-200">الكمية: {parseFloat(item.quantity).toLocaleString('en-US')}</span>
-                                            <span className="font-bold">سعر الوحدة: {fmt(item.unit_cost)} د.ل</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </SpatialCard>
-                )}
-
-                {/* Tab Content 2: Recoveries / Settlements */}
-                {activeTab === 'settlements' && (
-                    <SpatialCard title={`سجل الاسترداد المالي (${(ret.settlements || []).length})`} icon={<RefreshCw className="w-5 h-5 text-primary" />}
-                        action={
-                            !isCancelled && !isCash && ret.recovery_status !== 'paid' && (
-                                <button onClick={() => { setShowForm(p => !p); setRows([emptyRow()]); }}
-                                    className="flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-purple-600 text-white hover:bg-purple-500 transition-all font-black text-sm sm:text-base active:scale-95 shadow-md">
-                                    <Plus className="w-4 h-4" /> تسجيل استرداد
-                                </button>
-                            )
-                        }
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="px-4 py-1.5 modern:px-3.5 modern:py-1.5 rounded-control bg-primary text-primary-foreground font-number font-black text-lg sm:text-xl modern:text-lg shadow-sm">
+                    #{ret.id}
+                  </span>
+                  {isCancelled ? (
+                    <span className="text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-destructive/15 border border-destructive/30 text-destructive">
+                      ملغي
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        'text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge',
+                        recoveryClass[ret.recovery_status]
+                      )}
                     >
-                        {/* Add Settlement Form Card */}
-                        {showForm && (
-                            <div className="mb-6 p-6 rounded-[28px] bg-purple-500/5 border-2 border-purple-500/20 flex flex-col gap-6">
-                                <div className="flex items-center justify-between">
-                                    <h3 className="font-black text-slate-800 dark:text-white text-xl sm:text-2xl">تسجيل دفعة استرداد جديدة</h3>
-                                    <button onClick={() => setRows(p => [...p, emptyRow()])}
-                                        className="flex items-center gap-2 px-5 h-12 rounded-[16px] bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500 hover:text-white transition-all font-black text-base border-2 border-purple-500/20">
-                                        <Plus className="w-4 h-4" /> إضافة وسيلة أخرى
-                                    </button>
-                                </div>
+                      {recoveryLabel[ret.recovery_status]}
+                    </span>
+                  )}
+                </div>
+              </div>
 
-                                {rows.map((row, idx) => (
-                                    <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end p-5 rounded-[22px] bg-black/3 dark:bg-white/4 border-2 border-black/5 dark:border-white/8">
-                                        <div className="md:col-span-4">
-                                            <ModernSelect
-                                                label="وسيلة الاسترداد"
-                                                options={methodOptions}
-                                                defaultValue={(paymentMethods || []).find(m => String(m.id) === row.payment_method_id)?.name ?? ''}
-                                                onSelect={val => setRow(idx, 'payment_method_id', resolveMethodId(val))}
-                                            />
-                                        </div>
-                                        <div className="md:col-span-3 flex flex-col gap-2">
-                                            <label className="text-xs font-black text-slate-700 dark:text-white/75 uppercase tracking-widest">المبلغ</label>
-                                            <button type="button" onClick={() => {
-                                                const max = due - rows.reduce((sum, r, i) => i === idx ? sum : sum + (parseFloat(r.amount) || 0), 0);
-                                                openPad('المبلغ المسترد', row.amount || String(due), v => {
-                                                    const val = parseFloat(v) || 0;
-                                                    setRow(idx, 'amount', val > max ? String(max) : v);
-                                                }, max);
-                                            }} className="spatial-input h-16 rounded-[22px] px-6 text-xl font-black text-center cursor-pointer hover:border-primary/40 transition-all border-2 border-black/10 dark:border-white/15">
-                                                {row.amount ? `${row.amount} د.ل` : <span className="text-slate-400 dark:text-white/30 font-bold">{fmt(due)} د.ل</span>}
-                                            </button>
-                                        </div>
-                                        <div className="md:col-span-4 flex flex-col gap-2">
-                                            <label className="text-xs font-black text-slate-700 dark:text-white/75 uppercase tracking-widest">ملاحظة</label>
-                                            <input value={row.notes} onChange={e => setRow(idx, 'notes', e.target.value)} placeholder="اختياري..."
-                                                className="spatial-input h-16 rounded-[22px] px-6 text-lg font-bold border-2 border-black/10 dark:border-white/15" />
-                                        </div>
-                                        <div className="md:col-span-1 flex items-center justify-end">
-                                            <button onClick={() => rows.length > 1 ? setRows(p => p.filter((_, i) => i !== idx)) : null} disabled={rows.length === 1}
-                                                className="w-16 h-16 rounded-[22px] bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center disabled:opacity-30 border-2 border-red-500/20">
-                                                <Trash2 className="w-6 h-6" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-
-                                <div className="flex items-center gap-4 pt-2 border-t-2 border-purple-500/20">
-                                    <button onClick={submitSettlements} disabled={submitting}
-                                        className="spatial-button flex items-center gap-3 px-8 h-16 rounded-[22px] font-black text-xl disabled:opacity-50 shadow-lg">
-                                        {submitting ? 'جارٍ الحفظ...' : 'حفظ الاسترداد'}
-                                    </button>
-                                    <button onClick={() => setShowForm(false)}
-                                        className="h-16 px-8 rounded-[22px] bg-black/5 dark:bg-white/10 hover:bg-black/10 text-slate-700 dark:text-white/80 font-black text-lg transition-all border-2 border-black/5 dark:border-white/10">
-                                        إلغاء
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {(ret.settlements || []).length === 0 ? (
-                            <p className="text-base sm:text-lg font-bold text-slate-400 dark:text-slate-500 py-8 text-center">لا توجد عمليات استرداد مسجلة لهذا المرتجع حتى الآن</p>
-                        ) : (
-                            <div className="flex flex-col gap-3">
-                                {/* Desktop Table Header */}
-                                <div className="hidden sm:grid grid-cols-[1.5fr_130px_2fr_180px_100px] gap-3 px-6 py-4 text-sm sm:text-base font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 rounded-2xl border border-slate-200 dark:border-slate-700">
-                                    <span>وسيلة الاسترداد</span>
-                                    <span className="text-center">المبلغ</span>
-                                    <span>ملاحظة</span>
-                                    <span className="text-center">التاريخ والوقت</span>
-                                    <span className="text-center">إجراء</span>
-                                </div>
-                                {(ret.settlements || []).map(s => (
-                                    <div key={s.id}>
-                                        {/* Desktop Row */}
-                                        <div className="hidden sm:grid grid-cols-[1.5fr_130px_2fr_180px_100px] gap-3 px-6 py-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 dark:border-slate-800 hover:border-purple-500/40 transition-all shadow-sm items-center">
-                                            <span className="font-black text-slate-900 dark:text-white text-base sm:text-lg">{s.payment_method?.name ?? '—'}</span>
-                                            <span className="font-black text-purple-600 dark:text-purple-400 text-lg sm:text-xl text-center">{fmt(s.amount)} <span className="text-xs font-bold text-slate-400">د.ل</span></span>
-                                            <span className="text-slate-600 dark:text-slate-300 font-bold text-sm sm:text-base truncate">{s.notes ?? '—'}</span>
-                                            <span className="font-black text-slate-700 dark:text-slate-300 text-sm text-center dir-ltr">{formatDate(s.created_at)}</span>
-                                            <div className="flex items-center justify-center">
-                                                <DeleteModal onConfirm={() => router.delete(`/supplier-settlements/${s.id}`, { preserveScroll: true })}
-                                                    trigger={
-                                                        <button className="px-3.5 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-xs sm:text-sm active:scale-95 flex items-center gap-1.5">
-                                                            <Trash2 className="w-4 h-4" />
-                                                            <span>حذف</span>
-                                                        </button>
-                                                    } />
-                                            </div>
-                                        </div>
-                                        {/* Mobile Card */}
-                                        <div className="sm:hidden flex flex-col gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 shadow-sm">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <span className="font-black text-slate-900 dark:text-white text-base">{s.payment_method?.name ?? '—'}</span>
-                                                <span className="font-black text-purple-600 dark:text-purple-400 text-lg">{fmt(s.amount)} <span className="text-xs font-bold text-slate-400">د.ل</span></span>
-                                            </div>
-                                            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                                                <span>{s.notes ?? 'لا يوجد ملاحظات'}</span>
-                                                <span className="dir-ltr">{formatDate(s.created_at)}</span>
-                                            </div>
-                                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                                                <DeleteModal onConfirm={() => router.delete(`/supplier-settlements/${s.id}`, { preserveScroll: true })}
-                                                    trigger={
-                                                        <button className="px-3.5 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-xs active:scale-95 flex items-center gap-1.5">
-                                                            <Trash2 className="w-3.5 h-3.5" />
-                                                            <span>حذف</span>
-                                                        </button>
-                                                    } />
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </SpatialCard>
-                )}
-
-                {ret.notes && (
-                    <div className="p-6 rounded-[28px] bg-black/3 dark:bg-white/4 border-2 border-black/6 dark:border-white/10 flex flex-col gap-2">
-                        <span className="text-sm font-black text-slate-400 uppercase tracking-widest">ملاحظات المرتجع</span>
-                        <p className="font-bold text-slate-800 dark:text-white text-xl">{ret.notes}</p>
-                    </div>
-                )}
+              {canManageReturns && (
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {isCancelled ? (
+                    <RestoreModal
+                      title="استعادة مرتجع الشراء"
+                      description="هل أنت متأكد من استعادة هذا المرتجع؟ سيتم إعادة خصم الأصناف من المخزون واستعادة التسويات المرتبطة."
+                      onConfirm={() => router.post(`/purchase-returns/${ret.id}/restore`)}
+                      trigger={
+                        <button
+                          type="button"
+                          className={cn(
+                            buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
+                            'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                          )}
+                        >
+                          <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                          <span>استعادة المرتجع</span>
+                        </button>
+                      }
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCancelModalOpen(true)}
+                      className={cn(
+                        buttonVariants({
+                          variant: 'dashboard-destructive-solid',
+                          size: 'dashboard',
+                        }),
+                        'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                      )}
+                    >
+                      <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />
+                      <span>إلغاء المرتجع</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+          </SpatialCard>
 
-            {/* NumberPad Modal */}
-            <NumberPadModal
-                isOpen={showPad}
-                title={padTitle}
-                initialValue={padInitial}
-                maxValue={padMax}
-                onClose={() => setShowPad(false)}
-                onConfirm={v => { padCallback?.(v); setShowPad(false); }}
-            />
-        </AppShell>
-    );
+          {/* Unified Metadata & Financial Summary */}
+          <SpatialCard hideHeader>
+            <div className="flex flex-col gap-5 modern:gap-4">
+              {/* Metadata Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3 pb-4 modern:pb-3.5 border-b border-borderSubtle">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                    <User className="w-5 h-5 modern:w-4 modern:h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-muted-foreground">المورد</span>
+                    {ret.supplier ? (
+                      <Link
+                        href={`/purchase-returns?filter[supplier_id]=${ret.supplier.id}`}
+                        className="block text-base sm:text-lg modern:text-base font-black text-foreground hover:text-primary transition-colors truncate"
+                      >
+                        {ret.supplier.name}
+                      </Link>
+                    ) : (
+                      <span className="block text-base sm:text-lg modern:text-base font-black text-foreground truncate">
+                        مورد غير معروف
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-info/10 text-info border border-info/20 flex items-center justify-center shrink-0">
+                    <UserCheck className="w-5 h-5 modern:w-4 modern:h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      الموظف / الكاشير
+                    </span>
+                    <span className="block text-base sm:text-lg modern:text-base font-black text-foreground truncate">
+                      {ret.user?.name ?? '—'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-surface-subtle text-muted-foreground border border-borderSubtle flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5 modern:w-4 modern:h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      تاريخ الإنشاء
+                    </span>
+                    <span className="block text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr text-end">
+                      {formatDateTime(ret.created_at)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-warning/10 text-warning border border-warning/20 flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5 modern:w-4 modern:h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      الفاتورة المرجعية
+                    </span>
+                    {ret.purchase ? (
+                      <Link
+                        href={`/purchases/${ret.purchase.id}`}
+                        className="block text-base sm:text-lg modern:text-base font-number font-black text-primary hover:underline truncate"
+                      >
+                        #{ret.purchase.id}
+                        {ret.purchase.deleted_at ? ' (ملغية)' : ''}
+                      </Link>
+                    ) : (
+                      <span className="block text-base sm:text-lg modern:text-base font-black text-muted-foreground truncate">
+                        مرتجع مستقل
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Financial Totals Grid */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 modern:gap-3">
+                <div className={SUMMARY_BOX_CLS}>
+                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                    إجمالي المرتجع
+                  </span>
+                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-warning">
+                    {formatMoney(ret.total)}{' '}
+                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
+
+                <div className={SUMMARY_BOX_CLS}>
+                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                    المبلغ المسترد
+                  </span>
+                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-info">
+                    {formatMoney(ret.recovered_amount)}{' '}
+                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
+
+                <div className={SUMMARY_BOX_CLS}>
+                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                    المتبقي للاسترداد
+                  </span>
+                  <span
+                    className={cn(
+                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
+                      due > 0 ? 'text-destructive' : 'text-muted-foreground'
+                    )}
+                  >
+                    {formatMoney(ret.due_recovery)}{' '}
+                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
+
+                <div className={SUMMARY_BOX_CLS}>
+                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                    دين المورد الحالي
+                  </span>
+                  <span
+                    className={cn(
+                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
+                      supplierDebt > 0
+                        ? 'text-warning'
+                        : supplierDebt < 0
+                          ? 'text-info'
+                          : 'text-muted-foreground'
+                    )}
+                  >
+                    {formatMoney(supplierDebt)}{' '}
+                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </SpatialCard>
+
+          {/* Flash & Validation Banners */}
+          {flash?.success && (
+            <div className="px-5 py-3.5 modern:px-4 modern:py-3 rounded-control bg-success/15 border border-success/30 text-success font-bold text-base modern:text-sm">
+              {flash.success}
+            </div>
+          )}
+          {activeError && (
+            <div className="px-5 py-3.5 modern:px-4 modern:py-3 rounded-control bg-destructive/15 border border-destructive/30 text-destructive font-bold text-base modern:text-sm flex items-center gap-2.5">
+              <AlertTriangle className="w-5 h-5 modern:w-4 modern:h-4 shrink-0" />
+              <span>{activeError}</span>
+            </div>
+          )}
+
+          {/* Segmented Tabs */}
+          <div className="flex flex-wrap gap-2 p-1.5 rounded-control bg-surface-subtle border border-borderSubtle">
+            {tabs.map((t) => {
+              const isActive = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveTab(t.key)}
+                  className={cn(
+                    'flex-1 min-w-[130px] px-5 py-2.5 modern:py-2 rounded-control font-black modern:font-bold text-sm sm:text-base modern:text-sm transition-all whitespace-nowrap border cursor-pointer font-number',
+                    isActive
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card'
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tab 1: Returned Items (Reusing PurchaseItemsList with unit labels) */}
+          {activeTab === 'items' && (
+            <SpatialCard
+              headerDot={false}
+              title={`المنتجات المرتجعة (${(ret.items || []).length})`}
+              icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
+            >
+              <PurchaseItemsList items={ret.items || []} />
+            </SpatialCard>
+          )}
+
+          {/* Tab 2: Recoveries / Settlements */}
+          {activeTab === 'settlements' && (
+            <SpatialCard
+              headerDot={false}
+              title={`سجل الاسترداد المالي (${(ret.settlements || []).length})`}
+              icon={<RefreshCw className="w-5 h-5 modern:w-4 modern:h-4 text-info" />}
+              action={
+                canSettle && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForm((p) => !p);
+                      setRows([emptyRow()]);
+                      setValidationError(null);
+                    }}
+                    className={buttonVariants({
+                      variant: 'dashboard-primary',
+                      size: 'dashboard',
+                    })}
+                  >
+                    <Plus className="w-5 h-5 modern:w-4 modern:h-4" />
+                    <span>تسجيل استرداد</span>
+                  </button>
+                )
+              }
+            >
+              {settlementMessage && (
+                <div className="mb-5 px-4 py-3.5 rounded-control bg-warning/12 border border-warning/30 flex items-center gap-2.5 text-warning font-bold text-sm sm:text-base">
+                  <AlertTriangle className="w-5 h-5 shrink-0" />
+                  <span>{settlementMessage}</span>
+                </div>
+              )}
+
+              {showForm && (
+                <InvoiceTransactionForm
+                  title="تسجيل دفعة استرداد جديدة"
+                  methodLabel="وسيلة الاسترداد"
+                  saveLabel="حفظ الاسترداد"
+                  tone="info"
+                  rows={rows}
+                  paymentMethods={paymentMethods}
+                  maxTotal={maxSettlementLimit}
+                  defaultAmountLabel={formatMoney(maxSettlementLimit)}
+                  currencyLabel={CURRENCY_LABEL}
+                  submitting={submitting}
+                  onAddRow={() => setRows((p) => [...p, emptyRow()])}
+                  onRemoveRow={(idx) =>
+                    setRows((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p))
+                  }
+                  onUpdateRow={setRow}
+                  onOpenAmountPad={(idx, remainingMax) =>
+                    openPad(
+                      'المبلغ المسترد',
+                      rows[idx].amount || formatMoney(remainingMax),
+                      (v) => {
+                        const val = parseFloat(v) || 0;
+                        setRow(idx, 'amount', val > remainingMax ? String(remainingMax) : v);
+                      },
+                      remainingMax
+                    )
+                  }
+                  onSubmit={submitSettlements}
+                  onCancel={() => {
+                    setShowForm(false);
+                    setValidationError(null);
+                  }}
+                  formatAmount={formatMoney}
+                />
+              )}
+
+              <InvoiceTransactionList
+                records={ret.settlements || []}
+                methodColumnLabel="وسيلة الاسترداد"
+                emptyMessage="لا توجد عمليات استرداد مسجلة لهذا المرتجع حتى الآن"
+                deleteButtonLabel="حذف"
+                deleteEndpointPrefix="/supplier-settlements"
+                amountTone="info"
+                currencyLabel={CURRENCY_LABEL}
+                canDelete={canManageReturns && !isCancelled}
+                formatAmount={formatMoney}
+                formatShortDate={formatShortDate}
+              />
+            </SpatialCard>
+          )}
+
+          {/* Notes */}
+          {ret.notes && (
+            <SpatialCard
+              headerDot={false}
+              title="ملاحظات المرتجع"
+              icon={<StickyNote className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
+            >
+              <p className="font-bold text-base sm:text-lg text-foreground leading-relaxed">
+                {ret.notes}
+              </p>
+            </SpatialCard>
+          )}
+        </div>
+      </AppShell>
+
+      <NumberPadModal
+        isOpen={showPad}
+        title={padTitle}
+        initialValue={padInitial}
+        maxValue={padMax}
+        onClose={() => setShowPad(false)}
+        onConfirm={(v) => {
+          padCallback?.(v);
+          setShowPad(false);
+        }}
+      />
+
+      {cancelModalOpen && (
+        <CancelPurchaseReturnModal
+          purchaseReturn={ret}
+          onClose={() => setCancelModalOpen(false)}
+        />
+      )}
+    </>
+  );
 }

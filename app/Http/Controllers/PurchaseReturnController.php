@@ -13,7 +13,9 @@ use App\Repositories\Contracts\PurchaseRepositoryInterface;
 use App\Repositories\Contracts\PurchaseReturnRepositoryInterface;
 use App\Repositories\Contracts\SupplierRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,10 +30,12 @@ class PurchaseReturnController extends Controller
     public function index(): Response
     {
         return Inertia::render('PurchaseReturns/Index', [
-            'returns'        => $this->returns->paginated(20),
-            'suppliers'      => $this->suppliers->forSelectList(),
-            'products'       => Product::orderBy('name')->get(['id', 'name']),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'returns'          => $this->returns->paginated(30),
+            'counts'           => fn() => $this->returns->getStatusCounts(),
+            'suppliers'        => fn() => $this->suppliers->forSelectList(),
+            'products'         => fn() => Product::orderBy('name')->get(['id', 'name']),
+            'paymentMethods'   => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageReturns' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -135,17 +139,30 @@ class PurchaseReturnController extends Controller
     public function show(int $id): Response
     {
         return Inertia::render('PurchaseReturns/Show', [
-            'return'         => $this->returns->findWithRelations($id),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'return'           => $this->returns->findWithRelations($id),
+            'paymentMethods'   => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageReturns' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
     public function destroy(int $id): RedirectResponse
     {
-        $purchaseReturn      = $this->returns->findWithRelations($id);
-        $deleteSettlements   = request()->boolean('delete_settlements', false);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح بإلغاء مرتجع الشراء');
 
-        DB::transaction(function () use ($purchaseReturn, $deleteSettlements) {
+        $deleteSettlements = request()->boolean('delete_settlements', false);
+
+        DB::transaction(function () use ($id, $deleteSettlements) {
+            $purchaseReturn = PurchaseReturn::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if ($purchaseReturn->trashed()) {
+                throw ValidationException::withMessages(['return' => 'مرتجع الشراء ملغي مسبقاً']);
+            }
+
+            $isCash = (int) $purchaseReturn->supplier_id === 1;
+
             // 1. Restore stock manually — do NOT delete items (they stay as historical record)
             foreach ($purchaseReturn->items as $item) {
                 Product::where('id', $item->product_id)
@@ -153,7 +170,7 @@ class PurchaseReturnController extends Controller
             }
 
             // 2. Handle linked settlements
-            if ($deleteSettlements) {
+            if ($isCash || $deleteSettlements) {
                 SupplierSettlement::where('purchase_return_id', $purchaseReturn->id)->delete();
             } else {
                 SupplierSettlement::where('purchase_return_id', $purchaseReturn->id)
@@ -169,22 +186,35 @@ class PurchaseReturnController extends Controller
             }
         });
 
+        Cache::forget('pos_products_catalog_base');
+
         return redirect()->route('purchase-returns.index')
             ->with('success', 'تم إلغاء المرتجع بنجاح');
     }
 
     public function restore(int $id): RedirectResponse
     {
-        $purchaseReturn = PurchaseReturn::withTrashed()->findOrFail($id);
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح باستعادة مرتجع الشراء');
 
-        DB::transaction(function () use ($purchaseReturn) {
+        DB::transaction(function () use ($id) {
+            $purchaseReturn = PurchaseReturn::withTrashed()
+                ->with('items')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if (!$purchaseReturn->trashed()) {
+                throw ValidationException::withMessages(['return' => 'مرتجع الشراء نشط بالفعل ولا يحتاج لاستعادة']);
+            }
+
             // 1. Restore return
             $purchaseReturn->restore();
 
-            // 2. Restore linked settlements
-            SupplierSettlement::withTrashed()
+            // 2. Restore linked soft-deleted settlements
+            SupplierSettlement::onlyTrashed()
                 ->where('purchase_return_id', $purchaseReturn->id)
                 ->restore();
+
+            $purchaseReturn->recalculate();
 
             // 3. Re-deduct stock for all return items (items were never deleted)
             foreach ($purchaseReturn->items as $item) {
@@ -197,6 +227,8 @@ class PurchaseReturnController extends Controller
                 PurchaseItemObserver::recalculateSupplier($purchaseReturn->supplier_id);
             }
         });
+
+        Cache::forget('pos_products_catalog_base');
 
         return redirect()->route('purchase-returns.show', $id)
             ->with('success', 'تم استعادة المرتجع بنجاح');
