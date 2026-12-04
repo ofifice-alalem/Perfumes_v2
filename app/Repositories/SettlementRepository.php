@@ -18,9 +18,20 @@ class SettlementRepository extends Repository implements SettlementRepositoryInt
     public function paginated(int $perPage = 5)
     {
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $tab = request()->input('filter.tab', 'active');
 
-        return QueryBuilder::for($this->model->withTrashed()->where('period_id', $periodId)->with(['customer', 'invoice', 'invoiceReturn', 'paymentMethod']))
+        $query = $this->model->where('period_id', $periodId)
+            ->with(['customer', 'invoice', 'invoiceReturn', 'paymentMethod']);
+
+        if ($tab === 'deleted') {
+            $query->onlyTrashed();
+        } else {
+            $query->withoutTrashed();
+        }
+
+        return QueryBuilder::for($query)
             ->allowedFilters(
+                AllowedFilter::callback('tab', fn($q, $v) => $v === 'deleted' ? $q->onlyTrashed() : $q->withoutTrashed()),
                 AllowedFilter::exact('customer_id'),
                 AllowedFilter::exact('invoice_id'),
                 AllowedFilter::exact('payment_method_id'),
@@ -33,5 +44,16 @@ class SettlementRepository extends Repository implements SettlementRepositoryInt
             ->defaultSort('-created_at')
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    public function getStatusCounts(): array
+    {
+        $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
+        $base = $this->model->where('period_id', $periodId);
+
+        return [
+            'active'  => (clone $base)->withoutTrashed()->count(),
+            'deleted' => (clone $base)->onlyTrashed()->count(),
+        ];
     }
 }

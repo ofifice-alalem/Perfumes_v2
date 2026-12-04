@@ -19,18 +19,29 @@ class SettlementController extends Controller
     public function index(): Response
     {
         return Inertia::render('Settlements/Index', [
-            'settlements'    => $this->settlements->paginated(30),
-            'customers'      => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'total_debt', 'is_active']),
-            'paymentMethods' => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'settlements'          => $this->settlements->paginated(30),
+            'counts'               => fn() => $this->settlements->getStatusCounts(),
+            'customers'            => fn() => Customer::withoutCash()->orderBy('name')->get(['id', 'name', 'total_debt', 'is_active']),
+            'paymentMethods'       => fn() => PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'canManageSettlements' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
     public function show(int $id): Response
     {
-        $settlement = Settlement::withTrashed()->with(['customer', 'invoice', 'invoiceReturn', 'paymentMethod', 'user'])->findOrFail($id);
+        $settlement = Settlement::withTrashed()
+            ->with([
+                'customer',
+                'invoice'       => fn($q) => $q->withTrashed(),
+                'invoiceReturn' => fn($q) => $q->withTrashed(),
+                'paymentMethod',
+                'user',
+            ])
+            ->findOrFail($id);
 
         return Inertia::render('Settlements/Show', [
-            'settlement' => $settlement,
+            'settlement'           => $settlement,
+            'canManageSettlements' => auth()->user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }
 
@@ -39,12 +50,13 @@ class SettlementController extends Controller
         $data = $request->validate([
             'customer_id'       => 'required|exists:customers,id',
             'invoice_id'        => ['nullable', Rule::exists('invoices', 'id')->whereNull('deleted_at')],
-            'invoice_return_id' => 'nullable|exists:invoice_returns,id',
+            'invoice_return_id' => ['nullable', Rule::exists('invoice_returns', 'id')->whereNull('deleted_at')],
             'payment_method_id' => 'required|exists:payment_methods,id',
             'amount'            => 'required|numeric|min:0.01',
             'notes'             => 'nullable|string',
         ], [
-            'invoice_id.exists' => 'لا يمكن تسجيل تسوية لفاتورة غير موجودة أو ملغية.',
+            'invoice_id.exists'        => 'لا يمكن تسجيل تسوية لفاتورة غير موجودة أو ملغية.',
+            'invoice_return_id.exists' => 'لا يمكن تسجيل تسوية لمرتجع غير موجود أو ملغي.',
         ]);
 
         Settlement::create([
@@ -69,6 +81,8 @@ class SettlementController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح لك بحذف التسويات.');
+
         $settlement = Settlement::findOrFail($id);
         $invoiceId  = $settlement->invoice_id;
         $settlement->delete();
@@ -79,6 +93,8 @@ class SettlementController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
+        abort_unless(auth()->user()?->hasAnyRole(['super-admin', 'admin']), 403, 'غير مصرح لك باستعادة التسويات.');
+
         Settlement::withTrashed()->findOrFail($id)->restore();
         return back()->with('success', 'تم استعادة التسوية بنجاح');
     }

@@ -29,6 +29,9 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
         if (!/^\/payments\/\d+$/.test(path)) {
           sessionStorage.setItem('payment_show_return_url', path + window.location.search);
         }
+        if (!/^\/settlements\/\d+$/.test(path)) {
+          sessionStorage.setItem('settlement_show_return_url', path + window.location.search);
+        }
       } catch {
         // Ignore storage errors in restricted environments
       }
