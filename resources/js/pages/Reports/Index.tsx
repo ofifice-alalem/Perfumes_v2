@@ -2,12 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { AdminFlashAlert, AdminKpiCard } from '@/components/admin';
+import { AdminFlashAlert } from '@/components/admin';
 import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
-import { matchesSearchText } from '@/lib/textUtils';
 import { cn } from '@/lib/utils';
 import {
   TrendingUp,
+  TrendingDown,
   Activity,
   Users,
   Truck,
@@ -18,8 +18,6 @@ import {
   Archive,
   DollarSign,
   ChevronLeft,
-  Search,
-  X,
   Wallet,
   Boxes,
 } from 'lucide-react';
@@ -176,7 +174,6 @@ const BADGE_CLASSES: Record<'warning' | 'primary' | 'success', string> = {
 
 export default function ReportsIndex({ stats, flash }: ReportsIndexProps) {
   const [activeCategory, setActiveCategory] = useState<ReportCategoryKey>('all');
-  const [search, setSearch] = useState('');
 
   const safeStats: ReportStats = stats ?? {
     todaySales: 0,
@@ -191,105 +188,194 @@ export default function ReportsIndex({ stats, flash }: ReportsIndexProps) {
   };
 
   const filteredReports = useMemo(() => {
-    return REPORTS.filter((report) => {
-      if (activeCategory !== 'all' && report.category !== activeCategory) return false;
-      if (
-        search.trim() &&
-        !matchesSearchText(report.label, search) &&
-        !matchesSearchText(report.desc, search) &&
-        !matchesSearchText(report.categoryLabel, search)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [activeCategory, search]);
+    if (activeCategory === 'all') return REPORTS;
+    return REPORTS.filter((report) => report.category === activeCategory);
+  }, [activeCategory]);
 
   return (
     <AppShell pageTitle="التقارير التحليلية والمالية">
       <div className="flex flex-col gap-5 modern:gap-4" dir="rtl">
         <AdminFlashAlert flash={flash} />
 
-        {/* Page Header + Search */}
+        {/* Page Header */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 modern:w-11 modern:h-11 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                <BarChart2 className="w-6 h-6 modern:w-5 modern:h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
-                    التقارير التحليلية والمالية
-                  </h1>
-                  <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs">
-                    {REPORTS.length} تقارير
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
-                  مركز موحد لمتابعة أداء المتجر، الأرباح، المخزون، المبيعات، والذمم
-                </p>
-              </div>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 modern:w-11 modern:h-11 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+              <BarChart2 className="w-6 h-6 modern:w-5 modern:h-5" />
             </div>
-
-            {/* Live Search Box */}
-            <div className="relative w-full lg:w-80">
-              <Search className="w-4 h-4 text-muted-foreground absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="ابحث عن تقرير..."
-                className="spatial-input w-full h-11 modern:h-10 rounded-control pr-10 pl-9 text-sm font-bold"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-badge text-muted-foreground hover:text-foreground hover:bg-surface-subtle cursor-pointer"
-                  aria-label="مسح البحث"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
+                  التقارير التحليلية والمالية
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs">
+                  {REPORTS.length} تقارير
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+                مركز موحد لمتابعة أداء المتجر، الأرباح، المخزون، المبيعات، والذمم
+              </p>
             </div>
           </div>
         </SpatialCard>
 
-        {/* Live Overview KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3">
-          <AdminKpiCard
-            title="مبيعات اليوم"
-            value={formatMoney(safeStats.todaySales)}
-            unit={CURRENCY_LABEL}
-            icon={<TrendingUp className="w-4 h-4 text-primary" />}
-            highlightColor="text-primary"
-            subtitle={`${safeStats.todayCount} فاتورة مبيعات اليوم`}
-          />
-          <AdminKpiCard
-            title="مبيعات الشهر الحالي"
-            value={formatMoney(safeStats.monthSales)}
-            unit={CURRENCY_LABEL}
-            icon={<Wallet className="w-4 h-4 text-success" />}
-            highlightColor="text-success"
-            subtitle={`المشتريات: ${formatMoney(safeStats.monthPurchases)} ${CURRENCY_LABEL}`}
-          />
-          <AdminKpiCard
-            title="نواقص المخزون"
-            value={safeStats.lowStockCount}
-            unit="صنف"
-            icon={<Boxes className="w-4 h-4 text-warning" />}
-            highlightColor={safeStats.lowStockCount > 0 ? 'text-warning' : 'text-success'}
-            subtitle={`من إجمالي ${safeStats.productsCount} صنف مسجل`}
-          />
-          <AdminKpiCard
-            title="ذمم العملاء"
-            value={formatMoney(safeStats.customerReceivables)}
-            unit={CURRENCY_LABEL}
-            icon={<Users className="w-4 h-4 text-info" />}
-            highlightColor="text-foreground"
-            subtitle={`ديون الموردين: ${formatMoney(safeStats.supplierPayables)} ${CURRENCY_LABEL}`}
-          />
+        {/* Unified KPI Overview (12-col ConsumptionLogs Style) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 modern:gap-3">
+          {/* Financial & Debts Overview (7 cols) */}
+          <div className="lg:col-span-7 flex flex-col">
+            <SpatialCard
+              className="h-full"
+              title="الملخص المالي والذمم"
+              icon={<Wallet className="w-5 h-5 text-primary" />}
+            >
+              <div className="flex flex-col gap-4 modern:gap-3.5 justify-between h-full">
+                {/* Monthly & Today Sales Hero Band */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-control bg-primary/8 border border-primary/25">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs sm:text-sm font-black text-primary">
+                      إجمالي مبيعات الشهر الحالي
+                    </span>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl sm:text-4xl modern:text-3xl font-number font-black text-foreground">
+                        {formatMoney(safeStats.monthSales)}
+                      </span>
+                      <span className="text-sm font-bold text-primary">{CURRENCY_LABEL}</span>
+                    </div>
+                  </div>
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 border-t sm:border-t-0 sm:border-r border-primary/20 pt-3 sm:pt-0 sm:pr-5">
+                    <span className="text-xs font-bold text-muted-foreground">
+                      مبيعات اليوم ({safeStats.todayCount} فاتورة)
+                    </span>
+                    <span className="text-xl sm:text-2xl font-number font-black text-foreground">
+                      {formatMoney(safeStats.todaySales)}{' '}
+                      <span className="text-xs font-bold text-muted-foreground">
+                        {CURRENCY_LABEL}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Customer Receivables vs Supplier Payables */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 modern:gap-3">
+                  <div className="p-4 rounded-control bg-success/8 border border-success/25 flex flex-col justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-8 h-8 rounded-badge bg-success/15 text-success border border-success/25 flex items-center justify-center shrink-0">
+                        <TrendingUp className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs sm:text-sm font-black text-foreground truncate">
+                        ذمم العملاء (لك)
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-success">
+                        {formatMoney(safeStats.customerReceivables)}
+                      </span>
+                      <span className="text-xs font-bold text-muted-foreground">
+                        {CURRENCY_LABEL}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-control bg-warning/8 border border-warning/25 flex flex-col justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-8 h-8 rounded-badge bg-warning/15 text-warning border border-warning/25 flex items-center justify-center shrink-0">
+                        <TrendingDown className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs sm:text-sm font-black text-foreground truncate">
+                        ديون الموردين (عليك)
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-warning">
+                        {formatMoney(safeStats.supplierPayables)}
+                      </span>
+                      <span className="text-xs font-bold text-muted-foreground">
+                        {CURRENCY_LABEL}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </SpatialCard>
+          </div>
+
+          {/* Operational & Inventory Indicators (5 cols) */}
+          <div className="lg:col-span-5 flex flex-col">
+            <SpatialCard
+              className="h-full"
+              title="مؤشرات المشتريات والمخزون"
+              icon={<Boxes className="w-5 h-5 text-warning" />}
+            >
+              <div className="flex flex-col gap-3 justify-center h-full">
+                <div className="p-4 modern:p-3.5 rounded-control border bg-primary/8 border-primary/25 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block text-sm sm:text-base font-black text-foreground truncate">
+                      مشتريات الشهر الحالي
+                    </span>
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      إجمالي فواتير التوريد هذا الشهر
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 shrink-0">
+                    <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-primary">
+                      {formatMoney(safeStats.monthPurchases)}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-muted-foreground">
+                      {CURRENCY_LABEL}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className={cn(
+                    'p-4 modern:p-3.5 rounded-control border flex items-center justify-between gap-3 transition-colors',
+                    safeStats.lowStockCount > 0
+                      ? 'bg-warning/10 border-warning/30'
+                      : 'bg-surface-subtle border-borderSubtle'
+                  )}
+                >
+                  <div className="min-w-0">
+                    <span className="block text-sm sm:text-base font-black text-foreground truncate">
+                      نواقص المخزون
+                    </span>
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      أصناف تحت الحد الأدنى (من {safeStats.productsCount})
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 shrink-0">
+                    <span
+                      className={cn(
+                        'text-2xl sm:text-3xl modern:text-2xl font-number font-black',
+                        safeStats.lowStockCount > 0 ? 'text-warning' : 'text-success'
+                      )}
+                    >
+                      {safeStats.lowStockCount}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-muted-foreground">صنف</span>
+                  </div>
+                </div>
+
+                <div className="p-4 modern:p-3.5 rounded-control border bg-surface-subtle border-borderSubtle flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block text-sm sm:text-base font-black text-foreground truncate">
+                      أرشيف الجرد الفعلي
+                    </span>
+                    <span className="block text-xs font-bold text-muted-foreground">
+                      عمليات الجرد المعتمدة بالمنظومة
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 shrink-0">
+                    <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-foreground">
+                      {safeStats.inventoryLogsCount}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-muted-foreground">سجل</span>
+                  </div>
+                </div>
+              </div>
+            </SpatialCard>
+          </div>
         </div>
 
         {/* Category Filter Bar */}
@@ -338,19 +424,7 @@ export default function ReportsIndex({ stats, flash }: ReportsIndexProps) {
         </SpatialCard>
 
         {/* Reports Grid */}
-        {filteredReports.length === 0 ? (
-          <SpatialCard hideHeader>
-            <div className="py-14 text-center flex flex-col items-center gap-3">
-              <div className="w-12 h-12 rounded-card bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
-                <Search className="w-6 h-6" />
-              </div>
-              <p className="text-base font-black text-muted-foreground">
-                لا توجد تقارير مطابقة للبحث الحالي
-              </p>
-            </div>
-          </SpatialCard>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredReports.map((r) => {
               const dynamicBadge = r.getBadge?.(safeStats);
 
@@ -414,7 +488,6 @@ export default function ReportsIndex({ stats, flash }: ReportsIndexProps) {
               );
             })}
           </div>
-        )}
       </div>
     </AppShell>
   );
