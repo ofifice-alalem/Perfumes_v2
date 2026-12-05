@@ -141,7 +141,7 @@ function FilterDrawer({
     multiSearch: string[];
     setMultiSearch: (v: string[]) => void;
     compare: boolean;
-    setCompare: (fn: (p: boolean | ((prev: boolean) => boolean)) => void) => void;
+    setCompare: React.Dispatch<React.SetStateAction<boolean>>;
     onSearch: () => void;
     onReset: () => void;
 }) {

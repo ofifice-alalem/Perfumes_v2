@@ -2,7 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
+use App\Models\InventoryLog;
+use App\Models\Invoice;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\Supplier;
+use App\Models\User;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,7 +20,29 @@ class ReportController extends Controller
 
     public function index(): Response
     {
-        return Inertia::render('Reports/Index');
+        return Inertia::render('Reports/Index', [
+            'stats' => function () {
+                $today = now()->toDateString();
+                $monthStart = now()->startOfMonth()->toDateString() . ' 00:00:00';
+                $monthEnd = now()->endOfMonth()->toDateString() . ' 23:59:59';
+
+                $todayStats = Invoice::whereDate('created_at', $today)
+                    ->selectRaw('COALESCE(SUM(total), 0) as total, COUNT(*) as count')
+                    ->first();
+
+                return [
+                    'todaySales'          => (float) ($todayStats->total ?? 0),
+                    'todayCount'          => (int) ($todayStats->count ?? 0),
+                    'monthSales'          => (float) Invoice::whereBetween('created_at', [$monthStart, $monthEnd])->sum('total'),
+                    'monthPurchases'      => (float) Purchase::whereBetween('created_at', [$monthStart, $monthEnd])->sum('total'),
+                    'customerReceivables' => (float) Customer::where('id', '!=', 1)->sum('total_debt'),
+                    'supplierPayables'    => (float) Supplier::sum('total_debt'),
+                    'lowStockCount'       => (int) Product::whereColumn('stock', '<=', 'min_stock')->where('min_stock', '>', 0)->count(),
+                    'productsCount'       => (int) Product::count(),
+                    'inventoryLogsCount'  => (int) InventoryLog::count(),
+                ];
+            },
+        ]);
     }
 
     public function profitAnalysisSummary(Request $request): Response
@@ -240,168 +268,6 @@ class ReportController extends Controller
         );
     }
 
-    public function operationalStock(Request $request): Response
-    {
-        $operationalCategoryIds = \App\Models\Category::where('is_operational', true)->pluck('id')->toArray();
-        $searchName = $request->input('search_name');
-
-        $productIds = !empty($operationalCategoryIds)
-            ? Product::whereIn('category_id', $operationalCategoryIds)
-                ->when($searchName, fn($q) => $q->where('name', 'like', '%' . trim($searchName) . '%'))
-                ->pluck('id')
-                ->toArray()
-            : [];
-
-        $data = !empty($productIds)
-            ? $this->reports->stockStatus(null, null, false, false, true, true, null, null, $productIds, null, null)
-            : [];
-
-        return Inertia::render('Reports/OperationalStock', [
-            'filters'       => compact('searchName'),
-            'data'          => $data,
-            'categoryFound' => !empty($operationalCategoryIds),
-        ]);
-    }
-
-    public function applyOperationalStock(Request $request): \Illuminate\Http\RedirectResponse
-    {
-        $validated = $request->validate([
-            'items'                => ['required', 'array', 'min:1'],
-            'items.*.product_id'   => ['required', 'integer', 'exists:products,id'],
-            'items.*.system_stock' => ['required', 'numeric', 'min:0'],
-            'items.*.actual_stock' => ['required', 'numeric', 'min:0'],
-            'notes'                => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $consumedItems = [];
-        foreach ($validated['items'] as $item) {
-            $system = (float) $item['system_stock'];
-            $actual = (float) $item['actual_stock'];
-            if ($actual < $system) {
-                $consumedItems[] = [
-                    'product_id' => $item['product_id'],
-                    'quantity'   => round($system - $actual, 2),
-                    'actual'     => $actual,
-                ];
-            }
-        }
-
-        if (empty($consumedItems)) {
-            return redirect()->route('reports.operational-stock')->with('info', 'لم يتم تسجيل أي استهلاك (الرصيد الفعلي مطابق للرصيد الدفتري).');
-        }
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($consumedItems, $validated) {
-            $wasteLog = \App\Models\WasteLog::create([
-                'user_id' => auth()->id(),
-                'notes'   => $validated['notes'] ?? 'جرد واستهلاك المواد التشغيلية',
-            ]);
-
-            foreach ($consumedItems as $ci) {
-                \App\Models\WasteItem::create([
-                    'waste_log_id' => $wasteLog->id,
-                    'product_id'   => $ci['product_id'],
-                    'quantity'     => $ci['quantity'],
-                    'reason'       => 'consumed',
-                ]);
-
-                Product::where('id', $ci['product_id'])->update([
-                    'stock' => $ci['actual'],
-                ]);
-            }
-        });
-
-        return redirect()->route('reports.operational-stock')->with('success', 'تم اعتماد جرد المواد التشغيلية وتسجيل الاستهلاك بنجاح.');
-    }
-
-    public function operationalConsumption(Request $request): Response
-    {
-        $operationalCategoryIds = \App\Models\Category::where('is_operational', true)->pluck('id')->toArray();
-        $searchName = $request->input('search_name');
-        $dateFrom   = $request->input('date_from');
-        $dateTo     = $request->input('date_to');
-
-        $productIds = !empty($operationalCategoryIds)
-            ? Product::whereIn('category_id', $operationalCategoryIds)
-                ->when($searchName, fn($q) => $q->where('name', 'like', '%' . trim($searchName) . '%'))
-                ->pluck('id')
-                ->toArray()
-            : [];
-
-        $stockData = !empty($productIds)
-            ? $this->reports->stockStatus(null, null, false, false, false, false, null, null, $productIds, null, null)
-            : [];
-
-        $costMap = [];
-        $remainingOperationalValue = 0.0;
-        foreach ($stockData as $item) {
-            $cost = (float) ($item['avg_purchase_cost'] ?? $item['last_purchase_cost'] ?? 0);
-            $costMap[$item['id']] = $cost;
-            $remainingOperationalValue += max(0, (float) $item['stock']) * $cost;
-        }
-
-        $logs = [];
-        $totalConsumedValue = 0.0;
-        $totalConsumedQty = 0.0;
-
-        if (!empty($productIds)) {
-            $rows = \Illuminate\Support\Facades\DB::table('waste_items')
-                ->join('waste_logs', 'waste_logs.id', '=', 'waste_items.waste_log_id')
-                ->join('products', 'products.id', '=', 'waste_items.product_id')
-                ->join('categories', 'categories.id', '=', 'products.category_id')
-                ->leftJoin('users', 'users.id', '=', 'waste_logs.user_id')
-                ->where('waste_items.reason', 'consumed')
-                ->whereIn('waste_items.product_id', $productIds)
-                ->when($dateFrom, fn($q) => $q->where('waste_logs.created_at', '>=', $dateFrom . ' 00:00:00'))
-                ->when($dateTo, fn($q) => $q->where('waste_logs.created_at', '<=', $dateTo . ' 23:59:59'))
-                ->select(
-                    'waste_items.id',
-                    'waste_items.product_id',
-                    'waste_items.quantity',
-                    'products.name as product_name',
-                    'categories.unit',
-                    'waste_logs.notes',
-                    'waste_logs.created_at',
-                    'users.name as user_name'
-                )
-                ->orderByDesc('waste_logs.created_at')
-                ->get();
-
-            foreach ($rows as $row) {
-                $qty = (float) $row->quantity;
-                $unitCost = $costMap[$row->product_id] ?? 0.0;
-                $value = $qty * $unitCost;
-                $totalConsumedQty += $qty;
-                $totalConsumedValue += $value;
-
-                $logs[] = [
-                    'id'           => $row->id,
-                    'product_name' => $row->product_name,
-                    'unit'         => $row->unit,
-                    'quantity'     => $qty,
-                    'unit_cost'    => $unitCost,
-                    'total_cost'   => $value,
-                    'notes'        => $row->notes,
-                    'user_name'    => $row->user_name ?? '—',
-                    'created_at'   => $row->created_at,
-                ];
-            }
-        }
-
-        $totalOperationalValue = $remainingOperationalValue + $totalConsumedValue;
-
-        return Inertia::render('Reports/OperationalConsumption', [
-            'filters' => compact('searchName', 'dateFrom', 'dateTo'),
-            'summary' => [
-                'totalOperationalValue'     => round($totalOperationalValue, 2),
-                'totalConsumedValue'        => round($totalConsumedValue, 2),
-                'remainingOperationalValue' => round($remainingOperationalValue, 2),
-                'totalConsumedQty'          => round($totalConsumedQty, 2),
-                'recordsCount'              => count($logs),
-            ],
-            'logs' => $logs,
-        ]);
-    }
-
     public function inventoryCount(Request $request): Response
     {
         $categoryId   = $request->integer('category_id') ?: null;
@@ -437,15 +303,22 @@ class ReportController extends Controller
 
     public function applyInventoryCount(Request $request): \Illuminate\Http\RedirectResponse
     {
-        $items = $request->input('items', []);
-        
+        $validated = $request->validate([
+            'items'                => ['required', 'array', 'min:1'],
+            'items.*.product_id'   => ['required', 'integer', 'exists:products,id'],
+            'items.*.system_stock' => ['required', 'numeric', 'min:0'],
+            'items.*.actual_stock' => ['required', 'numeric', 'min:0'],
+            'items.*.reason'       => ['nullable', 'string', 'in:broken,spilled,expired,lost,other'],
+        ]);
+
+        $items = $validated['items'];
         $wastedItems = [];
         $purchasedItems = [];
 
         foreach ($items as $item) {
             $system = (float) $item['system_stock'];
             $actual = (float) $item['actual_stock'];
-            
+
             if ($actual < $system) {
                 $wastedItems[] = [
                     'product_id' => $item['product_id'],
@@ -460,13 +333,18 @@ class ReportController extends Controller
             }
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($items, $wastedItems, $purchasedItems) {
-            $userId = auth()->id() ?? \App\Models\User::first()->id;
+        $defaultSupplierId = Supplier::value('id');
+        if (count($purchasedItems) > 0 && !$defaultSupplierId) {
+            return back()->with('error', 'لا يمكن تسوية زيادة المخزون لعدم وجود مورد مسجل في النظام.');
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($items, $wastedItems, $purchasedItems, $defaultSupplierId) {
+            $userId = auth()->id() ?? User::value('id');
 
             // 0. Save Inventory Log History
-            $inventoryLog = \App\Models\InventoryLog::create([
-                'user_id' => $userId,
-                'notes'   => 'إقفال جرد فعلي',
+            $inventoryLog = InventoryLog::create([
+                'user_id'    => $userId,
+                'notes'      => 'إقفال جرد فعلي',
                 'created_at' => now(),
             ]);
 
@@ -481,7 +359,7 @@ class ReportController extends Controller
                     'created_at'       => now(),
                 ]);
             }
-            
+
             // 1. Process Waste
             if (count($wastedItems) > 0) {
                 $wasteLog = app(\App\Repositories\Contracts\WasteLogRepositoryInterface::class)->create([
@@ -504,7 +382,7 @@ class ReportController extends Controller
             // 2. Process Purchase (Inventory Correction)
             if (count($purchasedItems) > 0) {
                 $purchase = app(\App\Repositories\Contracts\PurchaseRepositoryInterface::class)->create([
-                    'supplier_id'    => 1, // Default System/Cash supplier
+                    'supplier_id'    => $defaultSupplierId,
                     'user_id'        => $userId,
                     'notes'          => 'تسوية زيادة بناء على إقفال الجرد الفعلي (رقم السجل: ' . $inventoryLog->id . ')',
                     'total'          => 0,

@@ -451,6 +451,7 @@ export default function InventoryCount({ categories, filters, data }: Props) {
 
             {showPad && padProductId && (
                 <NumberPadModal
+                    isOpen={showPad && padProductId !== null}
                     title="إدخال الكمية الفعلية"
                     initialValue={items[padProductId]?.actual_stock || ''}
                     onConfirm={val => { handleActualStockChange(padProductId, val); setShowPad(false); }}

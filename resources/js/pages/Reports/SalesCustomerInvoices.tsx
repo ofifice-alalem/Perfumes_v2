@@ -43,6 +43,7 @@ interface InvoiceItem {
 
 interface Invoice {
     id: number;
+    invoice_number?: string;
     total: number;
     paid_amount?: number;
     due_amount?: number;
