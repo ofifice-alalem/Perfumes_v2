@@ -1438,22 +1438,20 @@ class ReportRepository implements ReportRepositoryInterface
                 ->where('products.category_id', $categoryId));
         }
 
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $invoicesQuery->whereExists(fn($q) => $q->from('invoice_items')
                 ->join('products', 'products.id', '=', 'invoice_items.product_id')
                 ->whereColumn('invoice_items.invoice_id', 'invoices.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
@@ -1540,6 +1538,12 @@ class ReportRepository implements ReportRepositoryInterface
 
         $customersData = [];
         foreach ($invoices as $inv) {
+            $invItems = $itemsByInvoice[$inv->id] ?? [];
+            if (empty($invItems) && $categoryId) {
+                // If category filter was applied, and this invoice has NO items for that category, skip adding to result
+                continue;
+            }
+
             $cid = $inv->customer_id;
             if (!isset($customersData[$cid])) {
                 $customersData[$cid] = [
@@ -1551,12 +1555,6 @@ class ReportRepository implements ReportRepositoryInterface
                     'total_due'     => 0,
                     'invoices'      => []
                 ];
-            }
-            
-            $invItems = $itemsByInvoice[$inv->id] ?? [];
-            if (empty($invItems) && $categoryId) {
-                // If category filter was applied, and this invoice has NO items for that category, skip adding to result
-                continue;
             }
 
             $customersData[$cid]['invoice_count']++;
@@ -1620,22 +1618,20 @@ class ReportRepository implements ReportRepositoryInterface
                 ->where('products.category_id', $categoryId));
         }
 
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $invoicesQuery->whereExists(fn($q) => $q->from('invoice_items')
                 ->join('products', 'products.id', '=', 'invoice_items.product_id')
                 ->whereColumn('invoice_items.invoice_id', 'invoices.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
@@ -1643,7 +1639,7 @@ class ReportRepository implements ReportRepositoryInterface
         $totalInvoices = (clone $invoicesQuery)->count();
 
         $invoices = (clone $invoicesQuery)
-            ->select('invoices.id', 'invoices.total', 'invoices.paid_amount', 'invoices.due_amount', 'invoices.created_at')
+            ->select('invoices.id', 'invoices.invoice_number', 'invoices.total', 'invoices.paid_amount', 'invoices.due_amount', 'invoices.created_at')
             ->orderBy('invoices.created_at')
             ->skip($offset)
             ->take($limit)
