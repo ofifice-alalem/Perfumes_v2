@@ -539,14 +539,14 @@ class ReportController extends Controller
 
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
 
         return Inertia::render('Reports/Sales', [
-            'users'          => \App\Models\User::orderBy('name')->get(['id', 'name']),
-            'customers'      => \App\Models\Customer::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'paymentMethods' => \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'categories'     => \App\Models\Category::orderBy('name')->get(['id', 'name']),
-            'products'       => \App\Models\Product::orderBy('name')->get(['id', 'name']),
+            'users'          => fn() => \App\Models\User::orderBy('name')->get(['id', 'name']),
+            'customers'      => fn() => \App\Models\Customer::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'paymentMethods' => fn() => \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'categories'     => fn() => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'products'       => fn() => \App\Models\Product::orderBy('name')->get(['id', 'name']),
             'filters'        => compact('dateFrom', 'dateTo', 'userId', 'customerId', 'paymentMethodId', 'categoryId', 'compare', 'productIds', 'searchName'),
             'data'           => $this->reports->sales($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $compare, $productIds, $searchName),
         ]);
