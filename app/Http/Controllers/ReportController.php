@@ -65,13 +65,22 @@ class ReportController extends Controller
         $productIds = array_filter(array_map('intval', (array)$productIds));
         $stockProductIds = array_filter(array_map('intval', (array)$stockProductIds));
 
-        $hasDailySearch = $request->has('date_from') || $request->has('date_to') || $request->has('product_ids') || $request->has('search_name');
-        $hasStockSearch = $request->has('stock_date_from') || $request->has('stock_date_to') || $request->has('stock_category_id') || $request->has('stock_product_ids') || $request->has('stock_search_name');
+        $hasDailySearch = $request->boolean('daily_ran')
+            || $request->has('date_from')
+            || $request->has('date_to')
+            || $request->has('product_ids')
+            || $request->has('search_name');
+        $hasStockSearch = $request->boolean('stock_ran')
+            || $request->has('stock_date_from')
+            || $request->has('stock_date_to')
+            || $request->has('stock_category_id')
+            || $request->has('stock_product_ids')
+            || $request->has('stock_search_name');
 
         if ($hasDailySearch) {
             $dFrom = $dateFrom ?: now()->startOfMonth()->toDateString();
             $dTo   = $dateTo   ?: now()->endOfMonth()->toDateString();
-            $profitSummary = $this->reports->dailyProfitSummary($dFrom, $dTo, $productIds, null, $searchName);
+            $profitSummary = fn () => $this->reports->dailyProfitSummary($dFrom, $dTo, $productIds, null, $searchName);
         } else {
             $profitSummary = ['total_profit' => 0, 'monthly' => [], 'daily' => [], 'included_products' => []];
         }
@@ -79,7 +88,7 @@ class ReportController extends Controller
         if ($hasStockSearch) {
             $sFrom = $stockDateFrom ?: now()->startOfMonth()->toDateString();
             $sTo   = $stockDateTo   ?: now()->endOfMonth()->toDateString();
-            $stockProfitData = $this->reports->stockStatus($stockCategoryId, null, false, true, true, true, $sFrom, $sTo, $stockProductIds, null, $stockSearchName);
+            $stockProfitData = fn () => $this->reports->stockStatus($stockCategoryId, null, false, true, true, true, $sFrom, $sTo, $stockProductIds, null, $stockSearchName);
         } else {
             $stockProfitData = [];
         }
@@ -89,8 +98,8 @@ class ReportController extends Controller
             'hasStockSearched' => $hasStockSearch,
             'profitSummary'    => $profitSummary,
             'stockProfitData'  => $stockProfitData,
-            'categories'       => \App\Models\Category::orderBy('name')->get(['id', 'name']),
-            'products'         => \App\Models\Product::orderBy('name')->get(['id', 'name']),
+            'categories'       => fn () => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'products'         => fn () => Product::orderBy('name')->get(['id', 'name']),
             'filters'          => compact('dateFrom', 'dateTo', 'stockDateFrom', 'stockDateTo', 'stockCategoryId', 'productIds', 'stockProductIds', 'searchName', 'stockSearchName') + ['activeTab' => $request->input('active_tab', 'daily')],
         ]);
     }

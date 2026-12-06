@@ -305,9 +305,9 @@ class ReportRepository implements ReportRepositoryInterface
                         $sq->whereIn('products.id', $filterProductIds);
                     }
                     if ($searchName) {
-                        $searchNames = explode(',', $searchName);
+                        $searchNames = array_filter(array_map('trim', explode(',', $searchName)));
                         foreach ($searchNames as $name) {
-                            $sq->orWhere('products.name', 'like', '%' . trim($name) . '%');
+                            $sq->orWhere('products.name', 'like', '%' . $name . '%');
                         }
                     }
                 });
@@ -2630,20 +2630,22 @@ class ReportRepository implements ReportRepositoryInterface
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         if ($searchName) {
-            $searchNames = explode(',', $searchName);
-            $q = DB::table('products');
-            $q->where(function ($sub) use ($searchNames) {
-                foreach ($searchNames as $name) {
-                    $sub->orWhere('name', 'like', '%' . trim($name) . '%');
-                }
-            });
-            $matchedIds = $q->pluck('id')->toArray();
+            $searchNames = array_filter(array_map('trim', explode(',', $searchName)));
+            if (!empty($searchNames)) {
+                $q = DB::table('products');
+                $q->where(function ($sub) use ($searchNames) {
+                    foreach ($searchNames as $name) {
+                        $sub->orWhere('name', 'like', '%' . $name . '%');
+                    }
+                });
+                $matchedIds = $q->pluck('id')->toArray();
 
-            if ($filterProductIds !== null) {
-                $filterProductIds = array_unique(array_merge($filterProductIds, $matchedIds));
-                if (empty($filterProductIds)) $filterProductIds = [0];
-            } else {
-                $filterProductIds = empty($matchedIds) ? [0] : $matchedIds;
+                if ($filterProductIds !== null) {
+                    $filterProductIds = array_unique(array_merge($filterProductIds, $matchedIds));
+                    if (empty($filterProductIds)) $filterProductIds = [0];
+                } else {
+                    $filterProductIds = empty($matchedIds) ? [0] : $matchedIds;
+                }
             }
         }
         $df = $dateFrom ? $dateFrom . ' 00:00:00' : now()->startOfMonth()->toDateTimeString();
