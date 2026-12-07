@@ -2368,43 +2368,70 @@ class ReportRepository implements ReportRepositoryInterface
         @set_time_limit(180);
         $df = $dateFrom ? $dateFrom . ' 00:00:00' : null;
         $dt = $dateTo   ? $dateTo   . ' 23:59:59' : null;
+
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        $matchesSearch = function (string $productName) use ($searchTerms): bool {
+            foreach ($searchTerms as $term) {
+                if (mb_stripos($productName, $term) !== false) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
         $result = [];
 
         if ($type !== 'supplier') {
-            $customersQuery = DB::table('customers')
-                ->when($customerId, fn($q) => $q->where('id', $customerId))
-                ->orderBy('name')->get(['id', 'name']);
+            $returnsQuery = DB::table('invoice_returns')
+                ->join('customers', 'customers.id', '=', 'invoice_returns.customer_id')
+                ->whereNull('invoice_returns.deleted_at')
+                ->when($customerId, fn($q) => $q->where('invoice_returns.customer_id', $customerId))
+                ->when($df,         fn($q) => $q->where('invoice_returns.created_at', '>=', $df))
+                ->when($dt,         fn($q) => $q->where('invoice_returns.created_at', '<=', $dt))
+                ->when($userId,     fn($q) => $q->where('invoice_returns.user_id', $userId));
 
-            foreach ($customersQuery as $customer) {
-                $returnsQuery = DB::table('invoice_returns')
-                    ->whereNull('deleted_at')
-                    ->where('customer_id', $customer->id)
-                    ->when($df,     fn($q) => $q->where('created_at', '>=', $df))
-                    ->when($dt,     fn($q) => $q->where('created_at', '<=', $dt))
-                    ->when($userId, fn($q) => $q->where('user_id', $userId));
-                if ($categoryId) {
-                    $returnsQuery->whereExists(fn($q) => $q->from('invoice_return_items')
-                        ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
-                        ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
-                        ->where('products.category_id', $categoryId));
-                }
-                if ($searchName) {
-                    $returnsQuery->whereExists(fn($q) => $q->from('invoice_return_items')
-                        ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
-                        ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
-                        ->where('products.name', 'like', '%' . $searchName . '%'));
-                }
-                $returns = $returnsQuery->select('id', 'total', 'created_at')->orderBy('created_at')->get();
-                if ($returns->isEmpty()) continue;
+            if ($categoryId) {
+                $returnsQuery->whereExists(fn($q) => $q->from('invoice_return_items')
+                    ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
+                    ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
+                    ->where('products.category_id', $categoryId));
+            }
+            if (!empty($searchTerms)) {
+                $returnsQuery->whereExists(fn($q) => $q->from('invoice_return_items')
+                    ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
+                    ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
+                    ->where(function ($sub) use ($searchTerms) {
+                        foreach ($searchTerms as $term) {
+                            $sub->orWhere('products.name', 'like', '%' . $term . '%');
+                        }
+                    }));
+            }
 
-                $returnsList = [];
-                foreach ($returns as $r) {
-                    $items = DB::table('invoice_return_items')
+            $customerReturns = $returnsQuery
+                ->select(
+                    'invoice_returns.id',
+                    'invoice_returns.total',
+                    'invoice_returns.created_at',
+                    'customers.id as customer_id',
+                    'customers.name as customer_name'
+                )
+                ->orderBy('invoice_returns.created_at')
+                ->get();
+
+            if ($customerReturns->isNotEmpty()) {
+                $crIds = $customerReturns->pluck('id')->toArray();
+                $crItemsAll = collect();
+                foreach (array_chunk($crIds, 5000) as $chunk) {
+                    $chunkItems = DB::table('invoice_return_items')
                         ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
                         ->leftJoin('sizes', 'sizes.id', '=', 'invoice_return_items.size_id')
-                        ->where('invoice_return_items.invoice_return_id', $r->id)
+                        ->whereIn('invoice_return_items.invoice_return_id', $chunk)
                         ->when($categoryId, fn($q) => $q->where('products.category_id', $categoryId))
                         ->select(
+                            'invoice_return_items.invoice_return_id',
                             'products.name as product_name',
                             'invoice_return_items.unit_price',
                             'sizes.label as size_label',
@@ -2412,68 +2439,109 @@ class ReportRepository implements ReportRepositoryInterface
                             DB::raw('COUNT(*) as count'),
                             DB::raw('SUM(invoice_return_items.line_total) as line_total')
                         )
-                        ->groupBy('products.name', 'invoice_return_items.unit_price', 'sizes.label')
-                        ->get()
-                        ->map(fn($i) => (object)[
-                            'product_name' => $i->product_name,
-                            'quantity'     => (float)$i->quantity,
-                            'unit_price'   => (float)$i->unit_price,
-                            'size_label'   => $i->size_label,
-                            'count'        => (int)$i->count,
-                            'line_total'   => (float)$i->line_total,
-                        ]);
-                    $returnsList[] = ['id' => $r->id, 'total' => (float)$r->total, 'date' => $r->created_at, 'items' => $items->toArray()];
+                        ->groupBy('invoice_return_items.invoice_return_id', 'products.name', 'invoice_return_items.unit_price', 'sizes.label')
+                        ->get();
+                    $crItemsAll = $crItemsAll->merge($chunkItems);
                 }
 
-                $result[] = [
-                    'entity_id'    => $customer->id,
-                    'entity_name'  => $customer->name,
-                    'entity_type'  => 'customer',
-                    'return_count' => count($returnsList),
-                    'total_amount' => round(array_sum(array_column($returnsList, 'total')), 2),
-                    'returns'      => $returnsList,
-                ];
+                $itemsByCr = [];
+                foreach ($crItemsAll as $i) {
+                    $itemsByCr[$i->invoice_return_id][] = (object)[
+                        'product_name' => $i->product_name,
+                        'quantity'     => (float)$i->quantity,
+                        'unit_price'   => (float)$i->unit_price,
+                        'size_label'   => $i->size_label,
+                        'count'        => (int)$i->count,
+                        'line_total'   => (float)$i->line_total,
+                        'is_matched'   => $matchesSearch($i->product_name),
+                    ];
+                }
+
+                $customersGrouped = [];
+                foreach ($customerReturns as $r) {
+                    $items = $itemsByCr[$r->id] ?? [];
+                    if ($categoryId && empty($items)) {
+                        continue;
+                    }
+                    $cid = $r->customer_id;
+                    if (!isset($customersGrouped[$cid])) {
+                        $customersGrouped[$cid] = [
+                            'entity_id'    => $cid,
+                            'entity_name'  => $r->customer_name,
+                            'entity_type'  => 'customer',
+                            'return_count' => 0,
+                            'total_amount' => 0,
+                            'returns'      => [],
+                        ];
+                    }
+                    $customersGrouped[$cid]['returns'][] = [
+                        'id'    => $r->id,
+                        'total' => (float)$r->total,
+                        'date'  => $r->created_at,
+                        'items' => $items,
+                    ];
+                    $customersGrouped[$cid]['return_count']++;
+                    $customersGrouped[$cid]['total_amount'] = round($customersGrouped[$cid]['total_amount'] + (float)$r->total, 2);
+                }
+
+                foreach ($customersGrouped as $entry) {
+                    $result[] = $entry;
+                }
             }
         }
 
         if ($type !== 'customer') {
-            $suppliersQuery = DB::table('suppliers')
-                ->when($supplierId, fn($q) => $q->where('id', $supplierId))
-                ->orderBy('name')->get(['id', 'name']);
+            $hasPriSize = Schema::hasColumn('purchase_return_items', 'size_id');
 
-            foreach ($suppliersQuery as $supplier) {
-                $returnsQuery = DB::table('purchase_returns')
-                    ->whereNull('deleted_at')
-                    ->where('supplier_id', $supplier->id)
-                    ->when($df,     fn($q) => $q->where('created_at', '>=', $df))
-                    ->when($dt,     fn($q) => $q->where('created_at', '<=', $dt))
-                    ->when($userId, fn($q) => $q->where('user_id', $userId));
-                if ($categoryId) {
-                    $returnsQuery->whereExists(fn($q) => $q->from('purchase_return_items')
-                        ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
-                        ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
-                        ->where('products.category_id', $categoryId));
-                }
-                if ($searchName) {
-                    $returnsQuery->whereExists(fn($q) => $q->from('purchase_return_items')
-                        ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
-                        ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
-                        ->where('products.name', 'like', '%' . $searchName . '%'));
-                }
-                $returns = $returnsQuery->select('id', 'total', 'created_at')->orderBy('created_at')->get();
-                if ($returns->isEmpty()) continue;
+            $returnsQuery = DB::table('purchase_returns')
+                ->join('suppliers', 'suppliers.id', '=', 'purchase_returns.supplier_id')
+                ->whereNull('purchase_returns.deleted_at')
+                ->when($supplierId, fn($q) => $q->where('purchase_returns.supplier_id', $supplierId))
+                ->when($df,         fn($q) => $q->where('purchase_returns.created_at', '>=', $df))
+                ->when($dt,         fn($q) => $q->where('purchase_returns.created_at', '<=', $dt))
+                ->when($userId,     fn($q) => $q->where('purchase_returns.user_id', $userId));
 
-                $returnsList = [];
-                foreach ($returns as $r) {
-                    $hasPriSize = Schema::hasColumn('purchase_return_items', 'size_id');
+            if ($categoryId) {
+                $returnsQuery->whereExists(fn($q) => $q->from('purchase_return_items')
+                    ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
+                    ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
+                    ->where('products.category_id', $categoryId));
+            }
+            if (!empty($searchTerms)) {
+                $returnsQuery->whereExists(fn($q) => $q->from('purchase_return_items')
+                    ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
+                    ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
+                    ->where(function ($sub) use ($searchTerms) {
+                        foreach ($searchTerms as $term) {
+                            $sub->orWhere('products.name', 'like', '%' . $term . '%');
+                        }
+                    }));
+            }
+
+            $supplierReturns = $returnsQuery
+                ->select(
+                    'purchase_returns.id',
+                    'purchase_returns.total',
+                    'purchase_returns.created_at',
+                    'suppliers.id as supplier_id',
+                    'suppliers.name as supplier_name'
+                )
+                ->orderBy('purchase_returns.created_at')
+                ->get();
+
+            if ($supplierReturns->isNotEmpty()) {
+                $prIds = $supplierReturns->pluck('id')->toArray();
+                $prItemsAll = collect();
+                foreach (array_chunk($prIds, 5000) as $chunk) {
                     $priQuery = DB::table('purchase_return_items')
                         ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
-                        ->where('purchase_return_items.purchase_return_id', $r->id)
+                        ->whereIn('purchase_return_items.purchase_return_id', $chunk)
                         ->when($categoryId, fn($q) => $q->where('products.category_id', $categoryId));
 
                     if ($hasPriSize) {
                         $priQuery->leftJoin('sizes', 'sizes.id', '=', 'purchase_return_items.size_id')
                             ->select(
+                                'purchase_return_items.purchase_return_id',
                                 'products.name as product_name',
                                 'purchase_return_items.unit_cost as unit_price',
                                 'sizes.label as size_label',
@@ -2481,39 +2549,66 @@ class ReportRepository implements ReportRepositoryInterface
                                 DB::raw('COUNT(*) as count'),
                                 DB::raw('SUM(purchase_return_items.line_total) as line_total')
                             )
-                            ->groupBy('products.name', 'purchase_return_items.unit_cost', 'sizes.label');
+                            ->groupBy('purchase_return_items.purchase_return_id', 'products.name', 'purchase_return_items.unit_cost', 'sizes.label');
                     } else {
                         $priQuery->select(
-                                'products.name as product_name',
-                                'purchase_return_items.unit_cost as unit_price',
-                                DB::raw('NULL as size_label'),
-                                DB::raw('MIN(purchase_return_items.quantity) as quantity'),
-                                DB::raw('COUNT(*) as count'),
-                                DB::raw('SUM(purchase_return_items.line_total) as line_total')
-                            )
-                            ->groupBy('products.name', 'purchase_return_items.unit_cost');
+                            'purchase_return_items.purchase_return_id',
+                            'products.name as product_name',
+                            'purchase_return_items.unit_cost as unit_price',
+                            DB::raw('NULL as size_label'),
+                            DB::raw('MIN(purchase_return_items.quantity) as quantity'),
+                            DB::raw('COUNT(*) as count'),
+                            DB::raw('SUM(purchase_return_items.line_total) as line_total')
+                        )
+                            ->groupBy('purchase_return_items.purchase_return_id', 'products.name', 'purchase_return_items.unit_cost');
                     }
 
-                    $items = $priQuery->get()
-                        ->map(fn($i) => (object)[
-                            'product_name' => $i->product_name,
-                            'quantity'     => (float)$i->quantity,
-                            'unit_price'   => (float)$i->unit_price,
-                            'size_label'   => $i->size_label,
-                            'count'        => (int)$i->count,
-                            'line_total'   => (float)$i->line_total,
-                        ]);
-                    $returnsList[] = ['id' => $r->id, 'total' => (float)$r->total, 'date' => $r->created_at, 'items' => $items->toArray()];
+                    $prItemsAll = $prItemsAll->merge($priQuery->get());
                 }
 
-                $result[] = [
-                    'entity_id'    => $supplier->id,
-                    'entity_name'  => $supplier->name,
-                    'entity_type'  => 'supplier',
-                    'return_count' => count($returnsList),
-                    'total_amount' => round(array_sum(array_column($returnsList, 'total')), 2),
-                    'returns'      => $returnsList,
-                ];
+                $itemsByPr = [];
+                foreach ($prItemsAll as $i) {
+                    $itemsByPr[$i->purchase_return_id][] = (object)[
+                        'product_name' => $i->product_name,
+                        'quantity'     => (float)$i->quantity,
+                        'unit_price'   => (float)$i->unit_price,
+                        'size_label'   => $i->size_label,
+                        'count'        => (int)$i->count,
+                        'line_total'   => (float)$i->line_total,
+                        'is_matched'   => $matchesSearch($i->product_name),
+                    ];
+                }
+
+                $suppliersGrouped = [];
+                foreach ($supplierReturns as $r) {
+                    $items = $itemsByPr[$r->id] ?? [];
+                    if ($categoryId && empty($items)) {
+                        continue;
+                    }
+                    $sid = $r->supplier_id;
+                    if (!isset($suppliersGrouped[$sid])) {
+                        $suppliersGrouped[$sid] = [
+                            'entity_id'    => $sid,
+                            'entity_name'  => $r->supplier_name,
+                            'entity_type'  => 'supplier',
+                            'return_count' => 0,
+                            'total_amount' => 0,
+                            'returns'      => [],
+                        ];
+                    }
+                    $suppliersGrouped[$sid]['returns'][] = [
+                        'id'    => $r->id,
+                        'total' => (float)$r->total,
+                        'date'  => $r->created_at,
+                        'items' => $items,
+                    ];
+                    $suppliersGrouped[$sid]['return_count']++;
+                    $suppliersGrouped[$sid]['total_amount'] = round($suppliersGrouped[$sid]['total_amount'] + (float)$r->total, 2);
+                }
+
+                foreach ($suppliersGrouped as $entry) {
+                    $result[] = $entry;
+                }
             }
         }
 
