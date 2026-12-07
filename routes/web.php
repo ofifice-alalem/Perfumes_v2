@@ -111,8 +111,8 @@ Route::middleware('auth')->group(function () {
         Route::get('products/search-suggestions', [ProductController::class, 'searchSuggestions'])->name('products.search-suggestions');
         Route::resource('products', ProductController::class)->except(['create', 'edit', 'show'])->whereNumber('product');
         Route::patch('products/{id}/qrcode', [ProductController::class, 'updateQrcode'])->whereNumber('id')->name('products.qrcode');
-        Route::resource('payment-methods', PaymentMethodController::class)->except(['create', 'edit', 'show']);
-        Route::resource('users', UserController::class)->except(['create', 'edit', 'show']);
+        Route::resource('payment-methods', PaymentMethodController::class)->except(['create', 'edit', 'show'])->whereNumber('payment_method');
+        Route::resource('users', UserController::class)->except(['create', 'edit', 'show'])->whereNumber('user');
 
         // Reports
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

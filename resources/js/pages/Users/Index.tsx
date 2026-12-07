@@ -1,569 +1,496 @@
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useForm, router } from '@inertiajs/react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, DraggableOnScreenKeyboard } from '@/components/ui/SpatialComponents';
 import { DeleteModal } from '@/components/ui/DeleteModal';
+import { AdminFlashAlert } from '@/components/admin';
+import { buttonVariants } from '@/components/ui/button';
+import { formatQuantity } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
-    Plus, Pencil, Trash2, X, Check, Users, Eye, EyeOff, ShieldAlert,
-    Shield, ShoppingBag, Wallet, Search, UserPlus, Mail, User, Lock, Keyboard
+    Calendar,
+    Edit2,
+    Lock,
+    Mail,
+    Plus,
+    Search,
+    Shield,
+    Trash2,
+    User,
+    UserPlus,
+    Users,
+    X,
 } from 'lucide-react';
-
-interface User {
-    id: number;
-    name: string;
-    username: string;
-    email: string | null;
-    role: string;
-}
+import {
+    UserFormDrawer,
+    type ActiveUserInputField,
+} from './components/UserFormDrawer';
+import { getRoleMeta, type UserFormValues, type UserItem } from './types';
 
 interface Props {
-    users: User[];
+    users: UserItem[];
     flash?: { success?: string; error?: string };
 }
 
-const roleOptions = [
-    { value: 'super-admin', label: 'مدير عام', desc: 'صلاحيات كاملة وغير محدودة للنظام', icon: ShieldAlert, color: 'text-rose-500 bg-rose-500/15 border-rose-500/30' },
-    { value: 'admin',       label: 'مدير',     desc: 'إدارة المنتجات، التظبيط والتقارير', icon: Shield,      color: 'text-amber-500 bg-amber-500/15 border-amber-500/30' },
-    { value: 'saler',       label: 'بائع',     desc: 'إجراء عمليات البيع وتصفح المنتجات', icon: ShoppingBag, color: 'text-emerald-500 bg-emerald-500/15 border-emerald-500/30' },
-    { value: 'cashier',     label: 'أمين صندوق', desc: 'إدارة الخزينة ومقبوضات الفواتير', icon: Wallet,      color: 'text-blue-500 bg-blue-500/15 border-blue-500/30' },
-];
+const emptyForm: UserFormValues = {
+    name: '',
+    username: '',
+    email: '',
+    password: '',
+    role: 'saler',
+};
 
-function roleValueToObj(value: string) {
-    return roleOptions.find(r => r.value === value) ?? roleOptions[2];
-}
+export default function UsersIndex({ users, flash: propFlash }: Props) {
+    const pageProps = usePage().props as {
+        flash?: { success?: string; error?: string };
+        auth?: { user?: { id?: number } | null };
+    };
+    const flash = propFlash ?? pageProps.flash;
+    const currentUserId = pageProps.auth?.user?.id ?? null;
 
-const emptyForm = { name: '', username: '', email: '', password: '', role: 'saler' };
-
-export default function UsersIndex({ users, flash }: Props) {
-    const [showDrawer, setShowDrawer] = useState(false);
-    const [editingUser, setEditingUser] = useState<User | null>(null);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [showPass, setShowPass] = useState(false);
-
-    // On-Screen Keyboard State
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+    const [search, setSearch] = useState('');
     const [showKeyboard, setShowKeyboard] = useState(false);
-    const [activeInput, setActiveInput] = useState<'name' | 'username' | 'email' | 'password' | null>(null);
+    const [activeInput, setActiveInput] = useState<ActiveUserInputField | null>(null);
 
-    const createForm = useForm({ ...emptyForm });
-    const editForm   = useForm({ name: '', username: '', email: '', password: '', role: 'saler' });
+    const createForm = useForm<UserFormValues>({ ...emptyForm });
+    const editForm = useForm<UserFormValues>({ ...emptyForm });
 
     const currentForm = editingUser ? editForm : createForm;
 
-    function openCreateDrawer() {
+    const superAdminCount = useMemo(
+        () => users.filter((u) => u.role === 'super-admin').length,
+        [users]
+    );
+
+    const filteredUsers = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) {
+            return users;
+        }
+        return users.filter((u) => {
+            const roleMeta = getRoleMeta(u.role);
+            return (
+                u.name.toLowerCase().includes(q) ||
+                u.username.toLowerCase().includes(q) ||
+                (u.email ?? '').toLowerCase().includes(q) ||
+                roleMeta.label.toLowerCase().includes(q)
+            );
+        });
+    }, [users, search]);
+
+    const openCreate = () => {
         setEditingUser(null);
         createForm.reset();
-        setShowPass(false);
+        createForm.clearErrors();
         setShowKeyboard(false);
-        setShowDrawer(true);
-    }
+        setActiveInput(null);
+        setDrawerOpen(true);
+    };
 
-    function openEditDrawer(u: User) {
-        setEditingUser(u);
+    const openEdit = (user: UserItem) => {
+        setEditingUser(user);
+        editForm.clearErrors();
         editForm.setData({
-            name: u.name,
-            username: u.username,
-            email: u.email ?? '',
+            name: user.name,
+            username: user.username,
+            email: user.email || '',
             password: '',
-            role: u.role,
+            role: user.role || 'saler',
         });
-        setShowPass(false);
         setShowKeyboard(false);
-        setShowDrawer(true);
-    }
+        setActiveInput(null);
+        setDrawerOpen(true);
+    };
 
-    function closeDrawer() {
-        setShowDrawer(false);
+    const closeDrawer = useCallback(() => {
+        setDrawerOpen(false);
         setEditingUser(null);
         setShowKeyboard(false);
+        setActiveInput(null);
         createForm.reset();
+        createForm.clearErrors();
         editForm.reset();
-    }
+        editForm.clearErrors();
+    }, [createForm, editForm]);
 
-    function submitCreate() {
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (editingUser) {
+            editForm.put(`/users/${editingUser.id}`, {
+                preserveScroll: true,
+                onSuccess: () => closeDrawer(),
+            });
+            return;
+        }
         createForm.post('/users', {
-            onSuccess: () => {
-                closeDrawer();
-            },
+            preserveScroll: true,
+            onSuccess: () => closeDrawer(),
         });
-    }
+    };
 
-    function submitEdit() {
-        if (!editingUser) return;
-        editForm.put(`/users/${editingUser.id}`, {
-            onSuccess: () => {
-                closeDrawer();
-            },
-        });
-    }
+    const handleToggleKeyboard = (field: ActiveUserInputField) => {
+        if (showKeyboard && activeInput === field) {
+            setShowKeyboard(false);
+            return;
+        }
+        setActiveInput(field);
+        setShowKeyboard(true);
+    };
 
-    // Keypress handler for virtual keyboard
-    function handleKeyPress(char: string) {
+    const handleKeyPress = (char: string) => {
         if (!activeInput) return;
-        currentForm.setData(activeInput, (currentForm.data[activeInput] || '') + char);
-    }
+        currentForm.setData(activeInput, `${currentForm.data[activeInput] || ''}${char}`);
+    };
 
-    function handleBackspace() {
+    const handleBackspace = () => {
         if (!activeInput) return;
-        currentForm.setData(activeInput, (currentForm.data[activeInput] || '').slice(0, -1));
-    }
+        const curr = currentForm.data[activeInput] || '';
+        currentForm.setData(activeInput, curr.slice(0, -1));
+    };
 
-    function handleClear() {
+    const handleClear = () => {
         if (!activeInput) return;
         currentForm.setData(activeInput, '');
-    }
+    };
 
-    function handleSpace() {
+    const handleSpace = () => {
         if (!activeInput) return;
-        currentForm.setData(activeInput, (currentForm.data[activeInput] || '') + ' ');
-    }
+        currentForm.setData(activeInput, `${currentForm.data[activeInput] || ''} `);
+    };
 
-    const filteredUsers = users.filter(u => {
-        const q = searchQuery.toLowerCase().trim();
-        const roleObj = roleValueToObj(u.role);
-        return (
-            u.name.toLowerCase().includes(q) ||
-            u.username.toLowerCase().includes(q) ||
-            (u.email && u.email.toLowerCase().includes(q)) ||
-            roleObj.label.toLowerCase().includes(q)
-        );
-    });
-
-    const superAdminCount = users.filter(u => u.role === 'super-admin' || u.role === 'admin').length;
-    const staffCount = users.filter(u => u.role === 'saler' || u.role === 'cashier').length;
+    const isEditingLastSuperAdmin = Boolean(
+        editingUser && editingUser.role === 'super-admin' && superAdminCount <= 1
+    );
 
     return (
-        <AppShell pageTitle="المستخدمون">
-            <div className="flex flex-col gap-6 sm:gap-8 pb-32 lg:pb-8 select-none">
+        <AppShell pageTitle="المستخدمون والصلاحيات">
+            <Head title="المستخدمون والصلاحيات" />
 
-                {/* Header Section */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-gradient-to-r from-slate-100/90 via-slate-100/50 to-transparent dark:from-slate-800/90 dark:via-slate-800/50 dark:to-transparent p-6 sm:p-8 rounded-[30px] border-2 border-slate-200 dark:border-slate-700/80 shadow-sm">
-                    <div className="flex items-center gap-5">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] bg-primary/15 text-primary border-2 border-primary/30 flex items-center justify-center font-black p-4 shadow-lg shrink-0">
-                            <Users className="w-8 h-8 sm:w-10 sm:h-10" />
+            <div className="flex flex-col gap-5 modern:gap-4 pb-20 lg:pb-6 select-none" dir="rtl">
+                <AdminFlashAlert flash={flash} />
+
+                {/* Top Header */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-14 h-14 modern:w-10 modern:h-10 rounded-control bg-primary/15 border legacy:border-2 border-primary/30 text-primary flex items-center justify-center shrink-0 shadow-sm modern:shadow-none">
+                                <Users className="w-7 h-7 modern:w-5 modern:h-5" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground tracking-tight truncate">
+                                        المستخدمون والصلاحيات
+                                    </h1>
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 font-number">
+                                        {formatQuantity(users.length)} مستخدم
+                                    </span>
+                                </div>
+                                <p className="text-sm modern:text-xs sm:modern:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
+                                    إدارة حسابات الموظفين، تعيين الصلاحيات الوظيفية، وتحديث بيانات الدخول
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-wide">إدارة المستخدمين</h1>
-                            <p className="text-base sm:text-lg font-bold text-slate-500 dark:text-slate-400 mt-1 sm:mt-2">التحكم في حسابات النظام، كلمة المرور، ومستويات الصلاحية</p>
-                        </div>
+
+                        <button
+                            type="button"
+                            onClick={openCreate}
+                            className={cn(
+                                buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                'cursor-pointer whitespace-nowrap gap-2 shrink-0 self-start sm:self-center'
+                            )}
+                        >
+                            <UserPlus className="w-4 h-4 shrink-0" />
+                            <span>إضافة مستخدم جديد</span>
+                        </button>
                     </div>
-
-                    <button
-                        onClick={openCreateDrawer}
-                        className="spatial-button h-16 sm:h-20 px-8 sm:px-10 rounded-[24px] text-lg sm:text-2xl font-black flex items-center justify-center gap-3.5 shadow-xl active:scale-95 touch-manipulation cursor-pointer shrink-0"
-                    >
-                        <UserPlus className="w-6 h-6 sm:w-7 sm:h-7" />
-                        <span>إضافة مستخدم جديد</span>
-                    </button>
-                </div>
-
-                {/* Flash Messages */}
-                {flash?.success && (
-                    <div className="px-6 py-4 rounded-[22px] bg-emerald-500/15 border-2 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-black text-lg sm:text-xl animate-in fade-in slide-in-from-top-3">
-                        ✅ {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="px-6 py-4 rounded-[22px] bg-red-500/15 border-2 border-red-500/30 text-red-700 dark:text-red-300 font-black text-lg sm:text-xl animate-in fade-in slide-in-from-top-3">
-                        ⚠️ {flash.error}
-                    </div>
-                )}
-
-                {/* Stats Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                    <div className="p-6 rounded-[26px] bg-slate-100/90 dark:bg-slate-800/80 border-2 border-slate-200 dark:border-slate-700/80 flex items-center justify-between shadow-sm">
-                        <div className="flex flex-col gap-1">
-                            <span className="text-sm sm:text-base font-black text-slate-500 dark:text-slate-400">إجمالي الحسابات</span>
-                            <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">{users.length}</span>
-                        </div>
-                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-primary/15 text-primary border-2 border-primary/30 flex items-center justify-center shrink-0">
-                            <Users className="w-7 h-7 sm:w-8 sm:h-8" />
-                        </div>
-                    </div>
-
-                    <div className="p-6 rounded-[26px] bg-rose-500/10 dark:bg-rose-500/15 border-2 border-rose-500/30 flex items-center justify-between shadow-sm">
-                        <div className="flex flex-col gap-1">
-                            <span className="text-sm sm:text-base font-black text-rose-700 dark:text-rose-300">الإدارة والإشراف</span>
-                            <span className="text-3xl sm:text-4xl font-black text-rose-800 dark:text-rose-200">{superAdminCount}</span>
-                        </div>
-                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-rose-500/20 text-rose-600 dark:text-rose-400 border-2 border-rose-500/30 flex items-center justify-center shrink-0">
-                            <ShieldAlert className="w-7 h-7 sm:w-8 sm:h-8" />
-                        </div>
-                    </div>
-
-                    <div className="p-6 rounded-[26px] bg-emerald-500/10 dark:bg-emerald-500/15 border-2 border-emerald-500/30 flex items-center justify-between shadow-sm">
-                        <div className="flex flex-col gap-1">
-                            <span className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-300">فريق المبيعات والخزينة</span>
-                            <span className="text-3xl sm:text-4xl font-black text-emerald-800 dark:text-emerald-200">{staffCount}</span>
-                        </div>
-                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-2 border-emerald-500/30 flex items-center justify-center shrink-0">
-                            <ShoppingBag className="w-7 h-7 sm:w-8 sm:h-8" />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filter and Search Bar */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-100/90 dark:bg-slate-800/80 p-4 sm:p-5 rounded-[24px] border-2 border-slate-200 dark:border-slate-700/80 shadow-sm">
-                    <div className="relative w-full sm:w-96">
-                        <Search className="absolute right-5 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            placeholder="بحث باسم المستخدم أو الصلاحية..."
-                            className="spatial-input h-14 sm:h-16 rounded-[20px] pr-14 pl-5 text-base sm:text-lg font-black w-full"
-                        />
-                    </div>
-
-                    <div className="text-base sm:text-lg font-black text-slate-600 dark:text-slate-300 shrink-0">
-                        عرض <strong className="text-primary text-xl sm:text-2xl font-black">{filteredUsers.length}</strong> من أصل {users.length} مستخدم
-                    </div>
-                </div>
-
-                {/* Main Users List Grid */}
-                <SpatialCard title={`قائمة الحسابات والمستخدمين (${filteredUsers.length})`} icon={<Users className="w-6 h-6" />}>
-                    {filteredUsers.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-slate-500 gap-4">
-                            <span className="text-6xl">👤</span>
-                            <span className="font-black text-xl sm:text-2xl">لا يوجد مستخدمون مطابقون للبحث</span>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
-                            {filteredUsers.map(user => {
-                                const roleObj = roleValueToObj(user.role);
-                                const RoleIcon = roleObj.icon;
-
-                                return (
-                                    <div
-                                        key={user.id}
-                                        className="group relative p-6 sm:p-7 rounded-[30px] border-2 bg-slate-50/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80 hover:border-primary/50 shadow-md hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 touch-manipulation"
-                                    >
-                                        {/* Card Header & Avatar */}
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div className="flex items-center gap-4 min-w-0">
-                                                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] bg-primary/15 border-2 border-primary/30 text-primary flex items-center justify-center font-black text-2xl sm:text-3xl shrink-0 shadow-md">
-                                                    {user.name.charAt(0)}
-                                                </div>
-                                                <div className="flex flex-col min-w-0">
-                                                    <h3 className="font-black text-slate-900 dark:text-white text-xl sm:text-2xl truncate">
-                                                        {user.name}
-                                                    </h3>
-                                                    <span className="text-sm font-bold text-slate-500 dark:text-slate-400 truncate mt-0.5 dir-ltr text-right">
-                                                        @{user.username}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Role Badge */}
-                                            <div className={`px-4 py-2 rounded-[16px] border-2 font-black text-sm sm:text-base flex items-center gap-2 shrink-0 ${roleObj.color}`}>
-                                                <RoleIcon className="w-5 h-5" />
-                                                <span>{roleObj.label}</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Info Details */}
-                                        <div className="flex flex-col gap-2.5 p-4 rounded-[20px] bg-slate-200/50 dark:bg-slate-900/50 border border-slate-300/40 dark:border-slate-700/40 text-sm font-bold text-slate-700 dark:text-slate-300">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-slate-400 dark:text-slate-500 font-bold">البريد الإلكتروني:</span>
-                                                <span className="font-black truncate dir-ltr">{user.email || 'غير مسجل'}</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-slate-400 dark:text-slate-500 font-bold">مستوى الصلاحية:</span>
-                                                <span className="font-black text-slate-900 dark:text-white">{roleObj.desc}</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Action Buttons */}
-                                        <div className="flex items-center gap-3 pt-2 border-t-2 border-slate-200 dark:border-slate-700/60">
-                                            <button
-                                                onClick={() => openEditDrawer(user)}
-                                                className="flex-1 flex items-center justify-center gap-2.5 h-14 sm:h-16 rounded-[20px] border-2 border-primary/40 bg-primary/10 text-primary hover:bg-primary hover:text-white active:scale-95 transition-all font-black text-base sm:text-lg shadow-sm touch-manipulation cursor-pointer"
-                                            >
-                                                <Pencil className="w-5 h-5 sm:w-6 sm:h-6" />
-                                                <span>تعديل الحساب</span>
-                                            </button>
-
-                                            <DeleteModal
-                                                title={`حذف حساب: ${user.name}`}
-                                                description={`هل أنت متأكد من حذف حساب "${user.name}"؟ لا يمكن التراجع عن هذا الإجراء وسيتم إلغاء كافة صلاحيات الوصول الخاصة به.`}
-                                                onConfirm={() => router.delete(`/users/${user.id}`)}
-                                                wrapperClassName="flex-1"
-                                                trigger={
-                                                    <button className="w-full flex items-center justify-center gap-2.5 h-14 sm:h-16 rounded-[20px] border-2 border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white active:scale-95 transition-all font-black text-base sm:text-lg shadow-sm touch-manipulation cursor-pointer">
-                                                        <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                                                        <span>حذف الحساب</span>
-                                                    </button>
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
                 </SpatialCard>
 
-                {/* Right Slide-Over Drawer Portal (New / Edit User) */}
-                {showDrawer && createPortal(
-                    <div className="fixed inset-0 z-[999] flex justify-start select-none dir-rtl">
-                        {/* Backdrop Overlay */}
-                        <div
-                            className="fixed inset-0 bg-slate-950/70 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
-                            onClick={closeDrawer}
-                        />
-
-                        {/* Slide-Over Drawer Panel (Anchored to Right) */}
-                        <div className="relative w-full max-w-5xl h-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-l-4 border-primary/50 shadow-[-20px_0_60px_rgba(0,0,0,0.6)] flex flex-col z-[1000] animate-in slide-in-from-right duration-300 overflow-hidden">
-                            
-                            {/* Drawer Header */}
-                            <div className="flex items-center justify-between p-6 sm:p-8 border-b-2 border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/70">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] bg-primary/15 text-primary border-2 border-primary/30 flex items-center justify-center font-black shrink-0 shadow-md">
-                                        {editingUser ? <Pencil className="w-7 h-7 sm:w-8 sm:h-8" /> : <UserPlus className="w-7 h-7 sm:w-8 sm:h-8" />}
-                                    </div>
-                                    <div>
-                                        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                                            {editingUser ? 'تعديل مستخدم' : 'إضافة مستخدم جديد'}
-                                        </h2>
-                                        <p className="text-sm sm:text-base font-bold text-slate-500 dark:text-slate-400 mt-1">
-                                            {editingUser ? `تحديث بيانات وحساب: ${editingUser.name}` : 'إدخال بيانات الحساب وتعيين الصلاحيات'}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <button
-                                    onClick={closeDrawer}
-                                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-[20px] bg-slate-200 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-slate-600 dark:text-slate-300 font-black flex items-center justify-center transition-all active:scale-95 cursor-pointer border-2 border-slate-300 dark:border-slate-700 shadow-md shrink-0"
-                                    title="إغلاق"
-                                >
-                                    <X className="w-6 h-6 sm:w-7 sm:h-7" />
-                                </button>
+                {/* Users List Container */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col gap-5">
+                        {/* Inline List Bar + Search */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-4">
+                            <div className="flex items-center gap-2.5">
+                                <h2 className="text-base sm:text-lg font-black text-foreground">
+                                    قائمة الحسابات المسجلة
+                                </h2>
+                                {search.trim() !== '' && (
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-surface-subtle text-muted-foreground border border-borderSubtle font-number">
+                                        {formatQuantity(filteredUsers.length)} من{' '}
+                                        {formatQuantity(users.length)}
+                                    </span>
+                                )}
                             </div>
 
-                            {/* Drawer Scrollable Body: 2 Columns Side-by-Side */}
-                            <div className="flex-1 overflow-y-auto p-6 sm:p-8 custom-scroll">
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-
-                                    {/* Column 1: Basic Information */}
-                                    <div className="flex flex-col gap-6 bg-slate-100/50 dark:bg-slate-800/40 p-6 rounded-[28px] border-2 border-slate-200/80 dark:border-slate-700/60">
-                                        <h3 className="text-lg sm:text-xl font-black text-primary border-b-2 border-primary/20 pb-3 flex items-center gap-2.5">
-                                            <User className="w-6 h-6" />
-                                            <span>المعلومات الأساسية للحساب</span>
-                                        </h3>
-
-                                        {/* Full Name Field */}
-                                        <div className="flex flex-col gap-2.5">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <label className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide">الاسم الكامل</label>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setActiveInput('name');
-                                                        setShowKeyboard(!showKeyboard || activeInput !== 'name');
-                                                    }}
-                                                    className={`h-12 sm:h-14 px-4 sm:px-6 rounded-[16px] border-2 flex items-center gap-2.5 font-black text-sm sm:text-base transition-all shrink-0 cursor-pointer shadow-md active:scale-95 touch-manipulation ${
-                                                        showKeyboard && activeInput === 'name'
-                                                            ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30 ring-2 ring-amber-500/40'
-                                                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                                                    }`}
-                                                >
-                                                    <Keyboard className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                                                    <span>لوحة المفاتيح</span>
-                                                </button>
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={currentForm.data.name}
-                                                onChange={e => currentForm.setData('name', e.target.value)}
-                                                placeholder="مثال: أحمد محمد علي"
-                                                className="spatial-input h-14 sm:h-16 rounded-[20px] px-5 text-lg sm:text-xl font-black w-full"
-                                            />
-                                            {currentForm.errors.name && (
-                                                <p className="text-sm text-red-500 font-black">{currentForm.errors.name}</p>
-                                            )}
-                                        </div>
-
-                                        {/* Username Field */}
-                                        <div className="flex flex-col gap-2.5">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <label className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide">اسم المستخدم / الدخول</label>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setActiveInput('username');
-                                                        setShowKeyboard(!showKeyboard || activeInput !== 'username');
-                                                    }}
-                                                    className={`h-12 sm:h-14 px-4 sm:px-6 rounded-[16px] border-2 flex items-center gap-2.5 font-black text-sm sm:text-base transition-all shrink-0 cursor-pointer shadow-md active:scale-95 touch-manipulation ${
-                                                        showKeyboard && activeInput === 'username'
-                                                            ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30 ring-2 ring-amber-500/40'
-                                                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                                                    }`}
-                                                >
-                                                    <Keyboard className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                                                    <span>لوحة المفاتيح</span>
-                                                </button>
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={currentForm.data.username}
-                                                onChange={e => currentForm.setData('username', e.target.value)}
-                                                placeholder="مثال: ahmed_user"
-                                                className="spatial-input h-14 sm:h-16 rounded-[20px] px-5 text-lg sm:text-xl font-black w-full dir-ltr text-right"
-                                            />
-                                            {currentForm.errors.username && (
-                                                <p className="text-sm text-red-500 font-black">{currentForm.errors.username}</p>
-                                            )}
-                                        </div>
-
-                                        {/* Email Field */}
-                                        <div className="flex flex-col gap-2.5">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <label className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide">البريد الإلكتروني (اختياري)</label>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setActiveInput('email');
-                                                        setShowKeyboard(!showKeyboard || activeInput !== 'email');
-                                                    }}
-                                                    className={`h-12 sm:h-14 px-4 sm:px-6 rounded-[16px] border-2 flex items-center gap-2.5 font-black text-sm sm:text-base transition-all shrink-0 cursor-pointer shadow-md active:scale-95 touch-manipulation ${
-                                                        showKeyboard && activeInput === 'email'
-                                                            ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30 ring-2 ring-amber-500/40'
-                                                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                                                    }`}
-                                                >
-                                                    <Keyboard className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                                                    <span>لوحة المفاتيح</span>
-                                                </button>
-                                            </div>
-                                            <input
-                                                type="email"
-                                                value={currentForm.data.email}
-                                                onChange={e => currentForm.setData('email', e.target.value)}
-                                                placeholder="example@domain.com"
-                                                className="spatial-input h-14 sm:h-16 rounded-[20px] px-5 text-lg sm:text-xl font-black w-full dir-ltr text-right"
-                                            />
-                                            {currentForm.errors.email && (
-                                                <p className="text-sm text-red-500 font-black">{currentForm.errors.email}</p>
-                                            )}
-                                        </div>
-
-                                        {/* Password Field */}
-                                        <div className="flex flex-col gap-2.5">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <label className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                                                    {editingUser ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور'}
-                                                </label>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setActiveInput('password');
-                                                        setShowKeyboard(!showKeyboard || activeInput !== 'password');
-                                                    }}
-                                                    className={`h-12 sm:h-14 px-4 sm:px-6 rounded-[16px] border-2 flex items-center gap-2.5 font-black text-sm sm:text-base transition-all shrink-0 cursor-pointer shadow-md active:scale-95 touch-manipulation ${
-                                                        showKeyboard && activeInput === 'password'
-                                                            ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30 ring-2 ring-amber-500/40'
-                                                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                                                    }`}
-                                                >
-                                                    <Keyboard className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                                                    <span>لوحة المفاتيح</span>
-                                                </button>
-                                            </div>
-                                            <div className="relative">
-                                                <input
-                                                    type={showPass ? 'text' : 'password'}
-                                                    value={currentForm.data.password}
-                                                    onChange={e => currentForm.setData('password', e.target.value)}
-                                                    placeholder={editingUser ? 'اتركه فارغاً للإبقاء على الحالية' : '6 أحرف على الأقل'}
-                                                    className="spatial-input h-14 rounded-[20px] px-5 pl-14 text-lg font-black w-full"
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPass(!showPass)}
-                                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white transition-colors p-1.5"
-                                                >
-                                                    {showPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                                                </button>
-                                            </div>
-                                            {currentForm.errors.password && (
-                                                <p className="text-sm text-red-500 font-black">{currentForm.errors.password}</p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Column 2: Role / Permissions Selection (Side-by-Side) */}
-                                    <div className="flex flex-col gap-6 bg-slate-100/50 dark:bg-slate-800/40 p-6 rounded-[28px] border-2 border-slate-200/80 dark:border-slate-700/60 h-full">
-                                        <h3 className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 border-b-2 border-amber-500/20 pb-3 flex items-center gap-2.5">
-                                            <Shield className="w-6 h-6" />
-                                            <span>تحديد مستوى الصلاحية (Role)</span>
-                                        </h3>
-
-                                        <div className="flex flex-col gap-4">
-                                            {roleOptions.map(r => {
-                                                const RoleIcon = r.icon;
-                                                const isSelected = currentForm.data.role === r.value;
-
-                                                return (
-                                                    <button
-                                                        key={r.value}
-                                                        type="button"
-                                                        onClick={() => currentForm.setData('role', r.value)}
-                                                        className={`p-5 rounded-[24px] border-2 flex items-start gap-4 transition-all text-right cursor-pointer shadow-sm active:scale-95 touch-manipulation ${
-                                                            isSelected
-                                                                ? 'bg-primary/15 border-primary text-primary shadow-primary/20 ring-2 ring-primary/40'
-                                                                : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700/80 hover:border-slate-400'
-                                                        }`}
-                                                    >
-                                                        <div className={`w-12 h-12 rounded-[18px] border-2 flex items-center justify-center shrink-0 ${r.color}`}>
-                                                            <RoleIcon className="w-6 h-6" />
-                                                        </div>
-                                                        <div className="flex flex-col gap-1 min-w-0 flex-1">
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="font-black text-lg text-slate-900 dark:text-white">{r.label}</span>
-                                                                {isSelected && (
-                                                                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
-                                                                        <Check className="w-4 h-4" />
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 leading-relaxed">
-                                                                {r.desc}
-                                                            </span>
-                                                        </div>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                </div>
+                            <div className="relative w-full sm:w-80">
+                                <Search className="w-4 h-4 text-muted-foreground absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="ابحث بالاسم، اسم الدخول، أو الصلاحية..."
+                                    className="spatial-input h-10 rounded-control pr-10 pl-9 text-sm font-bold w-full"
+                                />
+                                {search && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSearch('')}
+                                        aria-label="مسح البحث"
+                                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
                             </div>
-
-                            {/* Drawer Footer Actions */}
-                            <div className="p-6 sm:p-8 border-t-2 border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/70 flex items-center gap-4">
-                                <button
-                                    onClick={editingUser ? submitEdit : submitCreate}
-                                    disabled={createForm.processing || editForm.processing}
-                                    className="spatial-button h-16 sm:h-20 rounded-[24px] text-lg sm:text-2xl font-black flex items-center justify-center gap-3.5 active:scale-95 shadow-xl flex-1 touch-manipulation cursor-pointer"
-                                >
-                                    <Check className="w-7 h-7" />
-                                    <span>{editingUser ? 'حفظ التعديلات' : 'إنشاء الحساب الآن'}</span>
-                                </button>
-
-                                <button
-                                    onClick={closeDrawer}
-                                    className="h-16 sm:h-20 px-8 sm:px-12 rounded-[24px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-lg sm:text-xl border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
-                                >
-                                    إلغاء
-                                </button>
-                            </div>
-
                         </div>
-                    </div>,
-                    document.body
-                )}
 
-                {/* Virtual Touch Keyboard Portal */}
+                        {/* Users Grid */}
+                        {filteredUsers.length === 0 ? (
+                            <div className="py-12 px-4 flex flex-col items-center justify-center gap-3 text-center">
+                                <div className="w-16 h-16 modern:w-12 modern:h-12 rounded-control bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
+                                    <Users className="w-7 h-7 modern:w-5 modern:h-5 opacity-60" />
+                                </div>
+                                <div>
+                                    <p className="text-base font-black text-foreground">
+                                        {search.trim()
+                                            ? 'لا توجد حسابات مطابقة للبحث'
+                                            : 'لا يوجد مستخدمون مسجلون بعد'}
+                                    </p>
+                                    <p className="text-xs font-semibold text-muted-foreground mt-1">
+                                        {search.trim()
+                                            ? 'جرّب تعديل كلمة البحث أو مسح الفلتر'
+                                            : 'اضغط على "إضافة مستخدم جديد" لإنشاء أول حساب'}
+                                    </p>
+                                </div>
+                                {!search.trim() && (
+                                    <button
+                                        type="button"
+                                        onClick={openCreate}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'dashboard-primary',
+                                                size: 'dashboard-sm',
+                                            }),
+                                            'mt-1 cursor-pointer gap-1.5'
+                                        )}
+                                    >
+                                        <Plus className="w-4 h-4" />
+                                        <span>إضافة مستخدم</span>
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 modern:gap-3.5">
+                                {filteredUsers.map((user) => {
+                                    const roleMeta = getRoleMeta(user.role);
+                                    const isCurrentUser = currentUserId === user.id;
+                                    const isLastSuperAdmin =
+                                        user.role === 'super-admin' && superAdminCount <= 1;
+
+                                    let deleteBlockReason: string | null = null;
+                                    if (isCurrentUser) {
+                                        deleteBlockReason =
+                                            'لا يمكنك حذف حسابك الحالي أثناء تسجيل الدخول';
+                                    } else if (isLastSuperAdmin) {
+                                        deleteBlockReason =
+                                            'لا يمكن حذف آخر مدير نظام في المنظومة';
+                                    } else if (user.has_related) {
+                                        deleteBlockReason =
+                                            'مستخدم مرتبط بفواتير أو عمليات جرد أو فترات محاسبية';
+                                    }
+
+                                    return (
+                                        <div
+                                            key={user.id}
+                                            className={cn(
+                                                'h-full p-5 sm:p-6 modern:p-4 rounded-control border-2 modern:border transition-all flex flex-col justify-between gap-4 shadow-md modern:shadow-sm hover:shadow-lg modern:hover:shadow-md',
+                                                roleMeta.cardCls,
+                                                isCurrentUser &&
+                                                    'ring-2 ring-primary/25 border-primary'
+                                            )}
+                                        >
+                                            {/* Card Top: Role Pill + Name (No icon next to name) + Status Badges */}
+                                            <div className="flex flex-col gap-3">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span
+                                                        className={cn(
+                                                            'inline-flex items-center px-2.5 py-1 rounded-badge border text-xs font-black',
+                                                            roleMeta.badgeCls
+                                                        )}
+                                                    >
+                                                        {roleMeta.label}
+                                                    </span>
+
+                                                    <span className="text-xs font-bold text-muted-foreground/80 font-number">
+                                                        #{user.id}
+                                                    </span>
+                                                </div>
+
+                                                <div className="flex flex-col gap-2">
+                                                    <h3 className="font-black text-foreground text-xl modern:text-lg leading-snug">
+                                                        {user.name}
+                                                    </h3>
+
+                                                    {(isCurrentUser || user.has_related) && (
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            {isCurrentUser && (
+                                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-[11px] font-black bg-primary/15 text-primary border border-primary/30">
+                                                                    حسابك الحالي
+                                                                </span>
+                                                            )}
+                                                            {user.has_related && (
+                                                                <span
+                                                                    title="مرتبط بعمليات مسجلة في النظام"
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-badge border border-borderSubtle bg-surface-subtle text-[11px] font-bold text-muted-foreground"
+                                                                >
+                                                                    <Lock className="w-3 h-3 shrink-0" />
+                                                                    <span>مرتبط بسجلات</span>
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Tall Vertical Info Section */}
+                                            <div className="flex-1 flex flex-col rounded-control border border-borderSubtle bg-card/80 dark:bg-card/55 modern:bg-background/75 divide-y legacy:divide-black/5 dark:legacy:divide-white/5 modern:divide-borderSubtle overflow-hidden">
+                                                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                                    <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 shrink-0">
+                                                        <User className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                                                        <span>اسم الدخول</span>
+                                                    </span>
+                                                    <span
+                                                        className="text-xs sm:text-sm font-black text-foreground truncate font-number"
+                                                        dir="auto"
+                                                    >
+                                                        {user.username}
+                                                    </span>
+                                                </div>
+
+                                                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                                    <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 shrink-0">
+                                                        <Mail className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                                                        <span>البريد الإلكتروني</span>
+                                                    </span>
+                                                    {user.email ? (
+                                                        <span
+                                                            className="text-xs sm:text-sm font-bold text-foreground truncate font-number"
+                                                            dir="ltr"
+                                                        >
+                                                            {user.email}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-xs font-semibold text-muted-foreground/75">
+                                                            غير مسجل
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                                    <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 shrink-0">
+                                                        <Calendar className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                                                        <span>تاريخ الإنشاء</span>
+                                                    </span>
+                                                    <span className="text-xs sm:text-sm font-bold text-foreground font-number">
+                                                        {user.created_at || '—'}
+                                                    </span>
+                                                </div>
+
+                                                <div className="px-3.5 py-3 flex flex-col gap-1.5 flex-1">
+                                                    <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+                                                        <Shield className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                                                        <span>نطاق الصلاحية</span>
+                                                    </span>
+                                                    <p className="text-xs font-semibold text-foreground/85 leading-relaxed">
+                                                        {roleMeta.desc}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* Card Footer Actions */}
+                                            <div className="flex items-center gap-2.5 pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEdit(user)}
+                                                    className={cn(
+                                                        buttonVariants({
+                                                            variant: 'dashboard-soft',
+                                                            size: 'dashboard-sm',
+                                                        }),
+                                                        'flex-1 cursor-pointer gap-1.5'
+                                                    )}
+                                                >
+                                                    <Edit2 className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>تعديل البيانات</span>
+                                                </button>
+
+                                                <DeleteModal
+                                                    title="حذف حساب المستخدم"
+                                                    subtitle="تأكيد إزالة المستخدم من المنظومة"
+                                                    badge={user.name}
+                                                    description={
+                                                        deleteBlockReason
+                                                            ? `تنبيه: ${deleteBlockReason}.`
+                                                            : `هل أنت متأكد من حذف حساب "${user.name}" (${user.username})؟ لن يتمكن من تسجيل الدخول بعد الحذف.`
+                                                    }
+                                                    onConfirm={() =>
+                                                        router.delete(`/users/${user.id}`, {
+                                                            preserveScroll: true,
+                                                        })
+                                                    }
+                                                    trigger={
+                                                        <button
+                                                            type="button"
+                                                            title={
+                                                                deleteBlockReason ??
+                                                                'حذف حساب المستخدم'
+                                                            }
+                                                            aria-label={`حذف ${user.name}`}
+                                                            className={cn(
+                                                                buttonVariants({
+                                                                    variant:
+                                                                        'dashboard-destructive',
+                                                                    size: 'dashboard-sm',
+                                                                }),
+                                                                'px-3.5 cursor-pointer gap-1.5 shrink-0'
+                                                            )}
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                                            <span>حذف</span>
+                                                        </button>
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </SpatialCard>
+
+                {/* Create / Edit Slide-Over Drawer */}
+                <UserFormDrawer
+                    open={drawerOpen}
+                    editingUser={editingUser}
+                    data={currentForm.data}
+                    errors={currentForm.errors}
+                    processing={currentForm.processing}
+                    isLastSuperAdmin={isEditingLastSuperAdmin}
+                    activeInput={activeInput}
+                    showKeyboard={showKeyboard}
+                    onFieldChange={(field, value) =>
+                        currentForm.setData((prev) => ({ ...prev, [field]: value }))
+                    }
+                    onToggleKeyboard={handleToggleKeyboard}
+                    onSubmit={handleSubmit}
+                    onClose={closeDrawer}
+                />
+
+                {/* Virtual Touch Keyboard */}
                 {showKeyboard && (
                     <DraggableOnScreenKeyboard
                         value={currentForm.data[activeInput || 'name'] || ''}
@@ -574,7 +501,6 @@ export default function UsersIndex({ users, flash }: Props) {
                         onClose={() => setShowKeyboard(false)}
                     />
                 )}
-
             </div>
         </AppShell>
     );
