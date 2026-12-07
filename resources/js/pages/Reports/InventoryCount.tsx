@@ -1,12 +1,33 @@
-import { router } from '@inertiajs/react';
-import { ExportButton } from '@/components/ui/ExportButton';
-import { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
-import { BarChart2, SlidersHorizontal, ChevronDown, Search, FileSpreadsheet, FileText, CheckCircle2, AlertTriangle, PackageOpen, Check } from 'lucide-react';
+import { DashboardDataTable } from '@/components/dashboard';
+import { ExportButton } from '@/components/ui/ExportButton';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
-
-interface Category { id: number; name: string; }
+import { buttonVariants } from '@/components/ui/button';
+import { formatQuantity, formatQuantityUnitLabel } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+import {
+    InventoryCountFilterDrawer,
+    InventoryCategoryOption,
+    InventoryPriceTierOption,
+} from './components/InventoryCountFilterDrawer';
+import {
+    ArrowRight,
+    ClipboardCheck,
+    SlidersHorizontal,
+    Search,
+    FileText,
+    PackageOpen,
+    CheckCircle2,
+    AlertTriangle,
+    Check,
+    Calculator,
+    TrendingUp,
+    TrendingDown,
+    Boxes,
+} from 'lucide-react';
 
 interface ProductStock {
     id: number;
@@ -17,16 +38,16 @@ interface ProductStock {
 }
 
 interface Props {
-    categories: Category[];
-    filters: { categoryId: number | null; sellingType: string; lowStockOnly: boolean };
+    categories: InventoryCategoryOption[];
+    priceTiers?: InventoryPriceTierOption[];
+    filters: {
+        categoryId: number | null;
+        sellingType: string | null;
+        priceTierId?: number | null;
+        lowStockOnly: boolean;
+    };
     data: ProductStock[];
 }
-
-const sellingTypeOptions = [
-    { value: '',            label: 'الكل' },
-    { value: 'tier_based',  label: 'عطور زيتية' },
-    { value: 'unit_priced', label: 'أصلية / بخور / وشق' },
-];
 
 const reasonOptions = [
     { label: 'كسر', value: 'broken' },
@@ -36,23 +57,29 @@ const reasonOptions = [
     { label: 'أخرى', value: 'other' },
 ];
 
-function fmt(n: number | null): string {
-    if (n === null) return '—';
-    const isWhole = n % 1 === 0;
-    return isWhole
-        ? n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-        : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+export default function InventoryCount({
+    categories,
+    priceTiers = [],
+    filters,
+    data,
+}: Props) {
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-export default function InventoryCount({ categories, filters, data }: Props) {
-    const [filterOpen,    setFilterOpen]    = useState(false);
-    const [categoryId,    setCategoryId]    = useState(filters.categoryId ? String(filters.categoryId) : '');
-    const [sellingType,   setSellingType]   = useState(filters.sellingType ?? '');
-    const [lowStockOnly,  setLowStockOnly]  = useState(filters.lowStockOnly ?? false);
+    const [categoryId, setCategoryId] = useState(
+        filters.categoryId ? String(filters.categoryId) : ''
+    );
+    const [priceTierId, setPriceTierId] = useState(
+        filters.priceTierId ? String(filters.priceTierId) : ''
+    );
+    const [lowStockOnly, setLowStockOnly] = useState(Boolean(filters.lowStockOnly));
 
     const [activeTab, setActiveTab] = useState<'paper' | 'app'>('paper');
-    const [items, setItems] = useState<Record<number, { actual_stock: string, reason: string }>>({});
+    const [quickSearch, setQuickSearch] = useState('');
+    const [items, setItems] = useState<
+        Record<number, { actual_stock: string; reason: string }>
+    >({});
     const [processing, setProcessing] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     const [showPad, setShowPad] = useState(false);
     const [padProductId, setPadProductId] = useState<number | null>(null);
@@ -61,54 +88,143 @@ export default function InventoryCount({ categories, filters, data }: Props) {
     const [purchasedItems, setPurchasedItems] = useState<ProductStock[]>([]);
 
     useEffect(() => {
-        const newItems: Record<number, { actual_stock: string, reason: string }> = {};
-        data.forEach(p => {
-            newItems[p.id] = { actual_stock: String(p.stock), reason: 'other' };
+        setCategoryId(filters.categoryId ? String(filters.categoryId) : '');
+        setPriceTierId(filters.priceTierId ? String(filters.priceTierId) : '');
+        setLowStockOnly(Boolean(filters.lowStockOnly));
+    }, [filters.categoryId, filters.priceTierId, filters.lowStockOnly]);
+
+    useEffect(() => {
+        const initial: Record<number, { actual_stock: string; reason: string }> = {};
+        data.forEach((p) => {
+            initial[p.id] = { actual_stock: String(p.stock), reason: 'other' };
         });
-        setItems(newItems);
+        setItems(initial);
+        setFormError(null);
     }, [data]);
 
-    const hasFilter = categoryId || sellingType || lowStockOnly;
+    useEffect(() => {
+        if (!showConfirm) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setShowConfirm(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [showConfirm]);
 
-    function search() {
-        router.get('/reports/inventory-count', {
-            category_id:    categoryId    || undefined,
-            selling_type:   sellingType   || undefined,
-            low_stock_only: lowStockOnly  || undefined,
-        }, { preserveScroll: true });
-    }
+    const activeFilterCount = [categoryId, priceTierId, lowStockOnly].filter(Boolean).length;
 
-    function reset() {
-        setCategoryId(''); setSellingType(''); setLowStockOnly(false);
-        router.get('/reports/inventory-count', {}, { preserveScroll: true });
-    }
+    const applyFilter = () => {
+        const query: Record<string, string | number> = {};
+        if (categoryId) query.category_id = categoryId;
+        if (priceTierId) query.price_tier_id = priceTierId;
+        if (lowStockOnly) query.low_stock_only = 1;
 
-    function buildExportUrl(format: 'excel' | 'pdf') {
+        router.get('/reports/inventory-count', query, {
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
+
+    const resetFilter = () => {
+        setCategoryId('');
+        setPriceTierId('');
+        setLowStockOnly(false);
+        router.get('/reports/inventory-count', {}, { preserveState: true, preserveScroll: true });
+    };
+
+    const buildExportUrl = (format: 'excel' | 'pdf') => {
         const params = new URLSearchParams();
-        if (categoryId)   params.set('category_id', categoryId);
-        if (sellingType)  params.set('selling_type', sellingType);
+        if (categoryId) params.set('category_id', categoryId);
+        if (priceTierId) params.set('price_tier_id', priceTierId);
         if (lowStockOnly) params.set('low_stock_only', '1');
-        return `/reports/inventory-count/${format}?${params.toString()}`;
-    }
+        const qs = params.toString();
+        return `/reports/inventory-count/${format}${qs ? `?${qs}` : ''}`;
+    };
 
-    function handleActualStockChange(id: number, val: string) {
-        setItems(prev => ({
+    const parseActualStock = (raw: string | undefined): number | null => {
+        if (raw === undefined) return null;
+        const trimmed = raw.trim();
+        if (trimmed === '') return null;
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed) || parsed < 0) return null;
+        return parsed;
+    };
+
+    const handleActualStockChange = (id: number, val: string) => {
+        setFormError(null);
+        setItems((prev) => ({
             ...prev,
-            [id]: { ...prev[id], actual_stock: val }
+            [id]: { actual_stock: val, reason: prev[id]?.reason ?? 'other' },
         }));
-    }
+    };
 
-    function handleReasonChange(id: number, val: string) {
-        setItems(prev => ({
+    const handleReasonChange = (id: number, val: string) => {
+        setItems((prev) => ({
             ...prev,
-            [id]: { ...prev[id], reason: val }
+            [id]: { actual_stock: prev[id]?.actual_stock ?? '', reason: val },
         }));
-    }
+    };
 
-    function handleSubmit() {
-        const extraItems = data.filter(p => {
-            const actual = parseFloat(items[p.id]?.actual_stock) || 0;
-            return actual > p.stock;
+    const filteredData = useMemo(() => {
+        const q = quickSearch.trim().toLowerCase();
+        if (!q) return data;
+        return data.filter(
+            (p) =>
+                p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+        );
+    }, [data, quickSearch]);
+
+    const stats = useMemo(() => {
+        let matched = 0;
+        let shortage = 0;
+        let surplus = 0;
+        let invalidCount = 0;
+
+        data.forEach((p) => {
+            const actual = parseActualStock(items[p.id]?.actual_stock);
+            if (actual === null) {
+                invalidCount++;
+                return;
+            }
+            const diff = Math.round((actual - p.stock) * 10000) / 10000;
+            if (Math.abs(diff) <= 0.0001) matched++;
+            else if (diff < 0) shortage++;
+            else surplus++;
+        });
+
+        const total = data.length;
+        const discrepancy = surplus + shortage;
+
+        return {
+            total,
+            matched,
+            shortage,
+            surplus,
+            discrepancy,
+            invalidCount,
+            matchPct: total > 0 ? (matched / total) * 100 : 0,
+            discrepancyPct: total > 0 ? (discrepancy / total) * 100 : 0,
+        };
+    }, [data, items]);
+
+    const innerCardCls =
+        'rounded-card p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
+
+    const handleSubmit = () => {
+        if (data.length === 0) {
+            setFormError('لا توجد أصناف لإتمام عملية الجرد.');
+            return;
+        }
+        if (stats.invalidCount > 0) {
+            setFormError(
+                `يوجد ${formatQuantity(stats.invalidCount)} صنف بقيمة فعلية فارغة أو غير صالحة. يرجى التأكد من إدخال قيم صحيحة (صفر فأكثر).`
+            );
+            return;
+        }
+
+        const extraItems = data.filter((p) => {
+            const actual = parseActualStock(items[p.id]?.actual_stock);
+            return actual !== null && actual - p.stock > 0.0001;
         });
 
         if (extraItems.length > 0) {
@@ -117,390 +233,712 @@ export default function InventoryCount({ categories, filters, data }: Props) {
         } else {
             submitData();
         }
-    }
+    };
 
-    function submitData() {
+    const submitData = () => {
         setShowConfirm(false);
         setProcessing(true);
+        setFormError(null);
 
-        const payload = data.map(p => ({
-            product_id: p.id,
-            system_stock: p.stock,
-            actual_stock: parseFloat(items[p.id]?.actual_stock) || 0,
-            reason: items[p.id]?.reason || 'other',
-        }));
-
-        if (payload.length === 0) {
-            alert('لا يوجد أي تعديلات على المخزون');
-            setProcessing(false);
-            return;
-        }
-
-        router.post('/reports/inventory-count/apply', { items: payload }, {
-            onFinish: () => setProcessing(false),
+        const payload = data.map((p) => {
+            const actual = parseActualStock(items[p.id]?.actual_stock) ?? p.stock;
+            return {
+                product_id: p.id,
+                system_stock: p.stock,
+                actual_stock: actual,
+                reason: items[p.id]?.reason || 'other',
+            };
         });
-    }
 
-    const FilterPanel = () => (
-        <div className="flex flex-col gap-4">
-            <ModernSelect
-                label="التصنيف"
-                placeholder="الكل"
-                options={[{ label: 'الكل' }, ...categories.map(c => ({ label: c.name }))]}
-                defaultValue={categoryId ? (categories.find(c => String(c.id) === categoryId)?.name ?? '') : 'الكل'}
-                onSelect={val => setCategoryId(val === 'الكل' ? '' : String(categories.find(c => c.name === val)?.id ?? ''))}
-            />
-            <ModernSelect
-                label="نوع المنتج"
-                placeholder="الكل"
-                options={sellingTypeOptions.map(o => ({ label: o.label }))}
-                defaultValue={sellingTypeOptions.find(o => o.value === sellingType)?.label ?? 'الكل'}
-                onSelect={val => setSellingType(sellingTypeOptions.find(o => o.label === val)?.value ?? '')}
-            />
-            <div className="flex items-center gap-3 px-1">
-                <button onClick={() => setLowStockOnly(p => !p)}
-                    className={`w-11 h-6 rounded-full transition-all relative ${lowStockOnly ? 'bg-primary' : 'bg-black/10 dark:bg-white/10'}`}>
-                    <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${lowStockOnly ? 'left-0.5 translate-x-5' : 'left-0.5'}`} />
-                </button>
-                <span className="text-sm font-bold text-slate-600 dark:text-white/70">تحت الحد الأدنى فقط</span>
-            </div>
-            <button onClick={search}
-                className="w-full h-11 rounded-[14px] bg-primary text-white font-bold text-sm hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
-                <Search className="w-4 h-4" /> عرض التقرير
-            </button>
-            {hasFilter && (
-                <button onClick={reset}
-                    className="w-full h-10 rounded-[14px] bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-slate-600 dark:text-white/60 font-bold text-sm transition-all">
-                    إعادة تعيين
-                </button>
-            )}
-        </div>
-    );
+        router.post(
+            '/reports/inventory-count/apply',
+            { items: payload },
+            {
+                onFinish: () => setProcessing(false),
+            }
+        );
+    };
 
     return (
         <AppShell pageTitle="الجرد">
-            <div className="flex flex-col gap-6 pb-32 lg:pb-6">
+            <Head title="إقفال والجرد - التقارير" />
 
-                <div>
-                    <h1 className="text-2xl font-black text-slate-800 dark:text-white">إقفال والجرد</h1>
-                    <p className="text-sm font-bold text-slate-400 dark:text-white/40 mt-1">مطابقة المخزون الفعلي بالمخزون النظامي وتسجيل الفروقات</p>
-                </div>
+            <div className="flex flex-col gap-5 modern:gap-4 pb-20 lg:pb-6" dir="rtl">
+                {/* Top Action Header */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <Link
+                                href="/reports"
+                                className={cn(
+                                    buttonVariants({
+                                        variant: 'dashboard-secondary',
+                                        size: 'dashboard-sm',
+                                    }),
+                                    'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                                )}
+                                title="العودة للتقارير"
+                            >
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
 
-                <div className="flex bg-black/5 dark:bg-white/5 rounded-[16px] p-1.5 self-start">
-                    <button onClick={() => setActiveTab('paper')}
-                        className={`px-6 h-10 rounded-[12px] font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'paper' ? 'bg-white dark:bg-slate-800 shadow text-primary' : 'text-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>
-                        <FileText className="w-4 h-4" /> النموذج الورقي
-                    </button>
-                    <button onClick={() => setActiveTab('app')}
-                        className={`px-6 h-10 rounded-[12px] font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'app' ? 'bg-white dark:bg-slate-800 shadow text-primary' : 'text-slate-500 hover:text-slate-700 dark:hover:text-white'}`}>
-                        <PackageOpen className="w-4 h-4" /> إدخال الجرد الفعلي
-                    </button>
-                </div>
+                            <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                <ClipboardCheck className="w-6 h-6 modern:w-5 modern:h-5" />
+                            </div>
 
-                {/* Mobile Filter */}
-                <div className="lg:hidden">
-                    <button onClick={() => setFilterOpen(p => !p)}
-                        className="w-full flex items-center justify-between px-5 h-12 rounded-[18px] spatial-input font-bold text-[14px] text-slate-700 dark:text-white/70">
-                        <div className="flex items-center gap-2">
-                            <SlidersHorizontal className="w-4 h-4" /> فلترة
-                            {hasFilter && <span className="w-2 h-2 rounded-full bg-primary" />}
-                        </div>
-                        <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${filterOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {filterOpen && (
-                        <div className="mt-3 spatial-card p-5 animate-in fade-in slide-in-from-top-2 duration-200">
-                            <FilterPanel />
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex gap-6">
-                    <div className="flex-1 min-w-0 flex flex-col gap-6">
-
-                        {activeTab === 'paper' && (
-                            <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                <div className="flex items-center gap-2">
-                                    <ExportButton
-                                        href={buildExportUrl('excel')}
-                                        format="excel"
-                                        label="تصدير Excel"
-                                        hideLabelOnMobile={false}
-                                        className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all font-bold text-sm cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                                    />
-                                    <ExportButton
-                                        href={buildExportUrl('pdf')}
-                                        format="pdf"
-                                        label="تصدير PDF"
-                                        hideLabelOnMobile={false}
-                                        className="flex items-center justify-center gap-2 flex-1 h-12 rounded-[14px] bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-sm cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                                    />
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight truncate">
+                                        إقفال والجرد
+                                    </h1>
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 font-number">
+                                        {formatQuantity(stats.total)} صنف
+                                    </span>
                                 </div>
-                                
-                                <SpatialCard title={`المنتجات (${data.length})`} icon={<BarChart2 className="w-4 h-4" />}>
-                                    {data.length === 0 ? (
-                                        <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-white/30 gap-2">
-                                            <BarChart2 className="w-12 h-12 opacity-30" />
-                                            <p className="font-bold">لا توجد منتجات</p>
-                                        </div>
-                                    ) : (
-                                        <>
-                                            {/* Desktop */}
-                                            <div className="hidden lg:block overflow-x-auto">
-                                                <table className="w-full text-[16px]">
-                                                    <thead>
-                                                        <tr className="bg-black/3 dark:bg-white/3 border-b border-black/5 dark:border-white/5">
-                                                            {['المنتج', 'التصنيف', 'المخزون النظامي', 'المخزون الفعلي', 'ملاحظات'].map(h => (
-                                                                <th key={h} className="text-right px-4 py-4 text-sm font-black text-slate-500 dark:text-white/40 uppercase tracking-widest whitespace-nowrap">{h}</th>
-                                                            ))}
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-black/5 dark:divide-white/5">
-                                                        {data.map(p => (
-                                                            <tr key={p.id} className="hover:bg-primary/5 dark:hover:bg-primary/20 cursor-pointer group transition-colors">
-                                                                <td className="px-4 py-4 font-black text-slate-800 dark:text-white">{p.name}</td>
-                                                                <td className="px-4 py-4 font-bold text-slate-500 dark:text-white/60 text-xs">{p.category}</td>
-                                                                <td className="px-4 py-4 font-black text-slate-800 dark:text-white whitespace-nowrap">{fmt(p.stock)} {p.unit}</td>
-                                                                <td className="px-4 py-4"></td>
-                                                                <td className="px-4 py-4"></td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-
-                                            {/* Mobile */}
-                                            <div className="flex flex-col gap-3 lg:hidden">
-                                                {data.map(p => (
-                                                    <div key={p.id} className="rounded-[20px] border border-black/8 dark:border-white/12 overflow-hidden">
-                                                        <div className="px-4 py-3 bg-black/3 dark:bg-white/6 flex items-center justify-between">
-                                                            <span className="font-black text-slate-800 dark:text-white text-sm">{p.name}</span>
-                                                            <span className="font-bold text-slate-500 dark:text-white/60 text-xs">{p.category}</span>
-                                                        </div>
-                                                        <div className="px-4 py-2 flex flex-col gap-1.5 text-sm">
-                                                            <div className="flex justify-between items-center py-1">
-                                                                <span className="font-bold text-slate-400 dark:text-white/40">المخزون النظامي</span>
-                                                                <span className="font-black text-slate-800 dark:text-white">{fmt(p.stock)} {p.unit}</span>
-                                                            </div>
-                                                            <div className="flex justify-between items-center py-1 border-t border-dashed border-black/10 dark:border-white/10">
-                                                                <span className="font-bold text-slate-400 dark:text-white/40">المخزون الفعلي</span>
-                                                                <div className="w-20 h-6 bg-black/5 dark:bg-white/5 rounded"></div>
-                                                            </div>
-                                                            <div className="flex justify-between items-center py-1 border-t border-dashed border-black/10 dark:border-white/10">
-                                                                <span className="font-bold text-slate-400 dark:text-white/40">ملاحظات</span>
-                                                                <div className="flex-1 h-6 bg-black/5 dark:bg-white/5 rounded ml-4"></div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </>
-                                    )}
-                                </SpatialCard>
+                                <p className="text-xs sm:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
+                                    مطابقة المخزون الفعلي بالمخزون النظامي، طباعة كشوف الجرد، وتسوية الفروقات
+                                </p>
                             </div>
-                        )}
+                        </div>
 
-                        {activeTab === 'app' && (
-                            <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                <SpatialCard title={`إدخال الجرد الفعلي (${data.length})`} icon={<PackageOpen className="w-4 h-4" />}>
-                                    {data.length === 0 ? (
-                                        <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-white/30 gap-2">
-                                            <BarChart2 className="w-12 h-12 opacity-30" />
-                                            <p className="font-bold">لا توجد منتجات</p>
+                        {activeFilterCount > 0 && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-primary/10 border border-primary/20 text-primary text-xs font-black shrink-0 self-start sm:self-center font-number">
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                <span>{formatQuantity(activeFilterCount)} فلتر نشط</span>
+                            </span>
+                        )}
+                    </div>
+                </SpatialCard>
+
+                {/* Executive KPI Bento Grid (7 Right KPI Summary + 5 Left Stacked Controls) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    {/* Right Side (7 cols): Unified Executive KPI Card */}
+                    <div className="lg:col-span-7 flex flex-col">
+                        <SpatialCard hideHeader className="h-full flex flex-col justify-between">
+                            <div className="flex flex-col gap-5 h-full justify-between">
+                                <div className="flex items-start justify-between gap-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-4">
+                                    <div>
+                                        <div className="flex items-center gap-2 text-muted-foreground text-xs font-bold mb-1.5">
+                                            <Boxes className="w-4 h-4 text-primary" />
+                                            <span>إجمالي الأصناف المشمولة بالجرد</span>
                                         </div>
-                                    ) : (
-                                        <>
-                                            <div className="hidden lg:block overflow-x-auto">
-                                                <table className="w-full text-[16px]">
-                                                    <thead>
-                                                        <tr className="bg-black/3 dark:bg-white/3 border-b border-black/5 dark:border-white/5">
-                                                            {['المنتج', 'التصنيف', 'المخزون النظامي', 'المخزون الفعلي', 'الفارق', 'سبب التلف'].map(h => (
-                                                                <th key={h} className="text-right px-4 py-4 text-sm font-black text-slate-500 dark:text-white/40 uppercase tracking-widest whitespace-nowrap">{h}</th>
-                                                            ))}
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-black/5 dark:divide-white/5">
-                                                        {data.map(p => {
-                                                            const actual = parseFloat(items[p.id]?.actual_stock) || 0;
-                                                            const diff = actual - p.stock;
-                                                            const isWaste = diff < 0;
-                                                            const isGain = diff > 0;
-                                                            return (
-                                                                <tr key={p.id} className="hover:bg-primary/5 dark:hover:bg-primary/20 cursor-pointer group transition-colors">
-                                                                    <td className="px-4 py-4 font-black text-slate-800 dark:text-white">{p.name}</td>
-                                                                    <td className="px-4 py-4 font-bold text-slate-500 dark:text-white/60 text-xs">{p.category}</td>
-                                                                    <td className="px-4 py-4 font-black text-slate-800 dark:text-white whitespace-nowrap">{fmt(p.stock)} {p.unit}</td>
-                                                                    <td className="px-4 py-4">
-                                                                        <div className="flex items-center gap-2">
-                                                                            <input type="number" 
-                                                                                value={items[p.id]?.actual_stock ?? ''}
-                                                                                onChange={(e) => handleActualStockChange(p.id, e.target.value)}
-                                                                                className="w-24 h-10 rounded-lg spatial-input text-center font-black"
-                                                                            />
-                                                                            <button onClick={() => { setPadProductId(p.id); setShowPad(true); }}
-                                                                                className="w-10 h-10 rounded-lg bg-black/5 hover:bg-primary/10 text-slate-500 hover:text-primary transition-all flex items-center justify-center font-bold">
-                                                                                #
-                                                                            </button>
-                                                                        </div>
-                                                                    </td>
-                                                                    <td className="px-4 py-4 whitespace-nowrap">
-                                                                        {diff === 0 ? <span className="font-bold text-slate-400 dark:text-white/40">مطابق</span> : 
-                                                                         isGain ? <span className="font-bold text-emerald-500 flex items-center gap-1">+{fmt(diff)} {p.unit}</span> :
-                                                                         <span className="font-bold text-red-500 flex items-center gap-1">{fmt(diff)} {p.unit}</span>}
-                                                                    </td>
-                                                                    <td className="px-4 py-4">
-                                                                        {isWaste && (
-                                                                            <ModernSelect 
-                                                                                label=""
-                                                                                defaultValue={reasonOptions.find(r => r.value === (items[p.id]?.reason ?? 'other'))?.label}
-                                                                                onSelect={(label) => {
-                                                                                    const val = reasonOptions.find(r => r.label === label)?.value ?? 'other';
-                                                                                    handleReasonChange(p.id, val);
-                                                                                }}
-                                                                                options={reasonOptions.map(r => ({ label: r.label }))}
-                                                                                className="w-40"
-                                                                            />
-                                                                        )}
-                                                                    </td>
-                                                                </tr>
-                                                            )
-                                                        })}
-                                                    </tbody>
-                                                </table>
-                                            </div>
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-3xl sm:text-4xl font-black text-foreground tracking-tight font-number">
+                                                {formatQuantity(stats.total)}
+                                            </span>
+                                            <span className="text-sm font-extrabold text-muted-foreground">
+                                                صنف مسجل
+                                            </span>
+                                        </div>
+                                    </div>
 
-                                            <div className="flex flex-col gap-3 lg:hidden">
-                                                {data.map(p => {
-                                                    const actual = parseFloat(items[p.id]?.actual_stock) || 0;
-                                                    const diff = actual - p.stock;
-                                                    const isWaste = diff < 0;
-                                                    const isGain = diff > 0;
-                                                    return (
-                                                        <div key={p.id} className="rounded-[20px] border border-black/8 dark:border-white/12 overflow-hidden p-4 flex flex-col gap-3">
-                                                            <div className="flex justify-between items-center">
-                                                                <span className="font-black text-slate-800 dark:text-white text-sm">{p.name}</span>
-                                                                <span className="font-bold text-slate-500 dark:text-white/60 text-xs">{p.category}</span>
-                                                            </div>
-                                                            <div className="flex justify-between items-center bg-black/3 dark:bg-white/5 p-3 rounded-xl">
-                                                                <span className="font-bold text-slate-600 dark:text-white/60 text-xs">المخزون النظامي</span>
-                                                                <span className="font-black text-slate-800 dark:text-white">{fmt(p.stock)} {p.unit}</span>
-                                                            </div>
-                                                            <div className="flex justify-between items-center">
-                                                                <span className="font-bold text-slate-800 dark:text-white text-sm">الفعلي</span>
-                                                                <div className="flex items-center gap-2">
-                                                                    <button onClick={() => { setPadProductId(p.id); setShowPad(true); }}
-                                                                        className="w-10 h-10 rounded-lg bg-black/5 hover:bg-primary/10 text-slate-500 hover:text-primary transition-all flex items-center justify-center font-bold">
-                                                                        #
-                                                                    </button>
-                                                                    <input type="number" 
-                                                                        value={items[p.id]?.actual_stock ?? ''}
-                                                                        onChange={(e) => handleActualStockChange(p.id, e.target.value)}
-                                                                        className="w-24 h-10 rounded-lg spatial-input text-center font-black"
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                            {diff !== 0 && (
-                                                                <div className="flex justify-between items-center border-t border-black/5 dark:border-white/5 pt-3 mt-1">
-                                                                    <span className="font-bold text-slate-600 dark:text-white/60 text-xs">الفارق</span>
-                                                                    {isGain ? <span className="font-bold text-emerald-500 text-sm flex items-center gap-1">+{fmt(diff)} {p.unit}</span> :
-                                                                             <span className="font-bold text-red-500 text-sm flex items-center gap-1">{fmt(diff)} {p.unit}</span>}
-                                                                </div>
-                                                            )}
-                                                            {isWaste && (
-                                                                <div className="flex justify-between items-center mt-1">
-                                                                    <span className="font-bold text-slate-600 dark:text-white/60 text-xs">السبب</span>
-                                                                    <ModernSelect 
-                                                                        label=""
-                                                                        defaultValue={reasonOptions.find(r => r.value === (items[p.id]?.reason ?? 'other'))?.label}
-                                                                        onSelect={(label) => {
-                                                                            const val = reasonOptions.find(r => r.label === label)?.value ?? 'other';
-                                                                            handleReasonChange(p.id, val);
-                                                                        }}
-                                                                        options={reasonOptions.map(r => ({ label: r.label }))}
-                                                                        className="w-32"
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    )
-                                                })}
-                                            </div>
+                                    <div className="px-3 py-1.5 rounded-control bg-primary/10 border border-primary/20 text-primary text-xs font-black shrink-0 font-number">
+                                        {stats.discrepancy === 0
+                                            ? 'كشف مطابق بالكامل'
+                                            : `${formatQuantity(stats.discrepancy)} فروقات قيد التسوية`}
+                                    </div>
+                                </div>
 
-                                            <div className="mt-6">
-                                                <button onClick={handleSubmit} disabled={processing}
-                                                    className="w-full h-14 rounded-[16px] bg-primary text-white font-black hover:bg-primary/90 transition-all flex items-center justify-center gap-2 text-lg disabled:opacity-50">
-                                                    <CheckCircle2 className="w-6 h-6" /> {processing ? 'جاري الحفظ والتسوية...' : 'إقفال الجرد وتسوية المخزون'}
-                                                </button>
+                                {/* Matched vs Discrepancies Highlight Cards */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div className="rounded-card p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-1.5 text-sm font-black text-success">
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>أصناف مطابقة</span>
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-badge text-[11px] font-black bg-success text-success-foreground font-number">
+                                                {stats.matchPct.toFixed(1)}%
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <div className="flex items-baseline gap-1.5">
+                                                <span className="text-2xl font-black text-foreground font-number">
+                                                    {formatQuantity(stats.matched)}
+                                                </span>
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    صنف
+                                                </span>
                                             </div>
-                                        </>
-                                    )}
-                                </SpatialCard>
+                                            <p className="text-xs font-bold text-muted-foreground mt-1">
+                                                الرصيد الفعلي يطابق النظامي
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="rounded-card p-4 bg-warning/[0.04] dark:bg-warning/[0.06] border-2 border-warning/60 dark:border-warning/70 shadow-sm flex flex-col justify-between gap-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-1.5 text-sm font-black text-warning">
+                                                <AlertTriangle className="w-4 h-4 shrink-0" />
+                                                <span>فروقات الجرد</span>
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-badge text-[11px] font-black bg-warning text-warning-foreground font-number">
+                                                {stats.discrepancyPct.toFixed(1)}%
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <div className="flex items-baseline gap-1.5">
+                                                <span className="text-2xl font-black text-foreground font-number">
+                                                    {formatQuantity(stats.discrepancy)}
+                                                </span>
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    صنف
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-bold text-muted-foreground mt-1">
+                                                أصناف بها زيادة أو نقص فعلي
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Bottom 2 Compact Metric Boxes */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1 flex items-center gap-1">
+                                            <TrendingUp className="w-3.5 h-3.5 text-success shrink-0" />
+                                            <span>فائض (زيادة)</span>
+                                        </div>
+                                        <div
+                                            className={cn(
+                                                'text-xl font-black font-number',
+                                                stats.surplus > 0
+                                                    ? 'text-success'
+                                                    : 'text-foreground'
+                                            )}
+                                        >
+                                            {formatQuantity(stats.surplus)} صنف
+                                        </div>
+                                    </div>
+
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1 flex items-center gap-1">
+                                            <TrendingDown className="w-3.5 h-3.5 text-destructive shrink-0" />
+                                            <span>عجز (نقص)</span>
+                                        </div>
+                                        <div
+                                            className={cn(
+                                                'text-xl font-black font-number',
+                                                stats.shortage > 0
+                                                    ? 'text-destructive'
+                                                    : 'text-foreground'
+                                            )}
+                                        >
+                                            {formatQuantity(stats.shortage)} صنف
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                        )}
-
+                        </SpatialCard>
                     </div>
 
-                    {/* Desktop Filter */}
-                    <div className="hidden lg:block w-[360px] shrink-0">
-                        <SpatialCard title="فلترة" icon={<SlidersHorizontal className="w-4 h-4" />}>
-                            <FilterPanel />
+                    {/* Left Side (5 cols): Filter + Stacked Excel + PDF Export Buttons */}
+                    <div className="lg:col-span-5 flex flex-col">
+                        <SpatialCard hideHeader className="h-full flex flex-col">
+                            <div className="flex flex-col gap-4 h-full">
+                                <div className="flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3.5">
+                                    <span className="w-8 h-8 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                        <SlidersHorizontal className="w-4 h-4" />
+                                    </span>
+                                    <div>
+                                        <h2 className="text-base font-black text-foreground">
+                                            أدوات التصفية والتصدير
+                                        </h2>
+                                        <p className="text-xs font-semibold text-muted-foreground">
+                                            تخصيص أصناف الجرد وتصدير النماذج الورقية
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 flex flex-col justify-center gap-3.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsFilterOpen(true)}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant:
+                                                    activeFilterCount > 0
+                                                        ? 'dashboard-soft'
+                                                        : 'dashboard-primary',
+                                                size: 'dashboard',
+                                            }),
+                                            'w-full h-12 modern:h-11 px-5 text-base modern:text-[15px] justify-center cursor-pointer whitespace-nowrap gap-2.5'
+                                        )}
+                                    >
+                                        <SlidersHorizontal className="w-5 h-5 shrink-0" />
+                                        <span>تصفية وفلترة</span>
+                                        {activeFilterCount > 0 && (
+                                            <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                                                {activeFilterCount}
+                                            </span>
+                                        )}
+                                    </button>
+
+                                    <ExportButton
+                                        format="excel"
+                                        href={buildExportUrl('excel')}
+                                        hideLabelOnMobile={false}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'dashboard-success',
+                                                size: 'dashboard',
+                                            }),
+                                            'w-full h-12 modern:h-11 px-5 text-base modern:text-[15px] justify-center cursor-pointer whitespace-nowrap gap-2.5'
+                                        )}
+                                    />
+
+                                    <ExportButton
+                                        format="pdf"
+                                        href={buildExportUrl('pdf')}
+                                        hideLabelOnMobile={false}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'dashboard-destructive',
+                                                size: 'dashboard',
+                                            }),
+                                            'w-full h-12 modern:h-11 px-5 text-base modern:text-[15px] justify-center cursor-pointer whitespace-nowrap gap-2.5'
+                                        )}
+                                    />
+                                </div>
+                            </div>
                         </SpatialCard>
                     </div>
                 </div>
 
+                {/* Main Content Card with Tabs & Quick Search */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col gap-5">
+                        {/* Controls Bar */}
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-4">
+                            <div className="inline-flex p-1 rounded-control bg-black/[0.05] dark:bg-white/[0.06] modern:bg-surface-subtle border border-borderSubtle self-start">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('paper')}
+                                    className={cn(
+                                        'px-4 sm:px-5 h-10 rounded-control font-black text-sm transition-all cursor-pointer flex items-center gap-2',
+                                        activeTab === 'paper'
+                                            ? 'bg-card text-primary shadow-sm border border-borderSubtle'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    <FileText className="w-4 h-4 shrink-0" />
+                                    <span>النموذج الورقي</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('app')}
+                                    className={cn(
+                                        'px-4 sm:px-5 h-10 rounded-control font-black text-sm transition-all cursor-pointer flex items-center gap-2',
+                                        activeTab === 'app'
+                                            ? 'bg-card text-primary shadow-sm border border-borderSubtle'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    <PackageOpen className="w-4 h-4 shrink-0" />
+                                    <span>إدخال الجرد الفعلي</span>
+                                </button>
+                            </div>
+
+                            <div className="relative w-full md:w-72">
+                                <Search className="w-4 h-4 text-muted-foreground absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={quickSearch}
+                                    onChange={(e) => setQuickSearch(e.target.value)}
+                                    placeholder="بحث سريع باسم الصنف أو التصنيف..."
+                                    className="w-full h-11 ps-10 pe-3.5 rounded-control spatial-input text-sm font-bold"
+                                />
+                            </div>
+                        </div>
+
+                        {formError && (
+                            <div className="p-3.5 rounded-card bg-destructive/10 border border-destructive/30 text-destructive text-sm font-black flex items-center gap-2.5">
+                                <AlertTriangle className="w-5 h-5 shrink-0" />
+                                <span>{formError}</span>
+                            </div>
+                        )}
+
+                        {activeTab === 'paper' ? (
+                            <DashboardDataTable
+                                minWidthClass="min-w-[680px]"
+                                isEmpty={filteredData.length === 0}
+                                emptyState={
+                                    <div className="py-12 text-center flex flex-col items-center gap-2">
+                                        <ClipboardCheck className="w-10 h-10 text-muted-foreground/50" />
+                                        <p className="text-base font-black text-foreground">
+                                            لا توجد منتجات مطابقة
+                                        </p>
+                                    </div>
+                                }
+                                headerRow={
+                                    <>
+                                        <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground whitespace-nowrap">
+                                            الصنف والتصنيف
+                                        </th>
+                                        <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                            المخزون النظامي
+                                        </th>
+                                        <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                            المخزون الفعلي
+                                        </th>
+                                        <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                            ملاحظات
+                                        </th>
+                                    </>
+                                }
+                            >
+                                {filteredData.map((p) => (
+                                    <tr
+                                        key={p.id}
+                                        className="border-t border-borderSubtle hover:bg-primary/10 dark:hover:bg-primary/15 transition-colors"
+                                    >
+                                        <td className="py-3.5 px-4 align-middle">
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="text-[15px] font-black text-foreground">
+                                                    {p.name}
+                                                </span>
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {p.category}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                            <span className="text-base font-black text-foreground font-number">
+                                                {formatQuantity(p.stock)}{' '}
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {formatQuantityUnitLabel(p.stock, p.unit) ||
+                                                        'قطعة'}
+                                                </span>
+                                            </span>
+                                        </td>
+                                        <td className="py-3.5 px-4 align-middle border-s border-borderSubtle">
+                                            <div className="h-7 w-28 border-b-2 border-dashed border-borderSubtle" />
+                                        </td>
+                                        <td className="py-3.5 px-4 align-middle border-s border-borderSubtle">
+                                            <div className="h-7 w-full min-w-[140px] border-b-2 border-dashed border-borderSubtle" />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </DashboardDataTable>
+                        ) : (
+                            <>
+                                <DashboardDataTable
+                                    minWidthClass="min-w-[820px]"
+                                    isEmpty={filteredData.length === 0}
+                                    emptyState={
+                                        <div className="py-12 text-center flex flex-col items-center gap-2">
+                                            <PackageOpen className="w-10 h-10 text-muted-foreground/50" />
+                                            <p className="text-base font-black text-foreground">
+                                                لا توجد منتجات مطابقة
+                                            </p>
+                                        </div>
+                                    }
+                                    headerRow={
+                                        <>
+                                            <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground whitespace-nowrap">
+                                                الصنف والتصنيف
+                                            </th>
+                                            <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                المخزون النظامي
+                                            </th>
+                                            <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                المخزون الفعلي
+                                            </th>
+                                            <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                الفارق
+                                            </th>
+                                            <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                سبب العجز / التلف
+                                            </th>
+                                        </>
+                                    }
+                                >
+                                    {filteredData.map((p) => {
+                                        const rawVal = items[p.id]?.actual_stock ?? '';
+                                        const actual = parseActualStock(rawVal);
+                                        const isInvalid = actual === null;
+                                        const diff =
+                                            actual !== null
+                                                ? Math.round((actual - p.stock) * 10000) / 10000
+                                                : 0;
+                                        const isWaste = !isInvalid && diff < -0.0001;
+                                        const isGain = !isInvalid && diff > 0.0001;
+                                        const sysUnit =
+                                            formatQuantityUnitLabel(p.stock, p.unit) || 'قطعة';
+                                        const diffUnit =
+                                            formatQuantityUnitLabel(Math.abs(diff), p.unit) ||
+                                            'قطعة';
+
+                                        return (
+                                            <tr
+                                                key={p.id}
+                                                className="border-t border-borderSubtle hover:bg-primary/10 dark:hover:bg-primary/15 transition-colors"
+                                            >
+                                                <td className="py-3.5 px-4 align-middle">
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span className="text-[15px] font-black text-foreground">
+                                                            {p.name}
+                                                        </span>
+                                                        <span className="text-xs font-bold text-muted-foreground">
+                                                            {p.category}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                                    <span className="text-base font-black text-foreground font-number">
+                                                        {formatQuantity(p.stock)}{' '}
+                                                        <span className="text-xs font-bold text-muted-foreground">
+                                                            {sysUnit}
+                                                        </span>
+                                                    </span>
+                                                </td>
+
+                                                <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="number"
+                                                            min={0}
+                                                            step="any"
+                                                            value={rawVal}
+                                                            onChange={(e) =>
+                                                                handleActualStockChange(
+                                                                    p.id,
+                                                                    e.target.value
+                                                                )
+                                                            }
+                                                            className={cn(
+                                                                'w-28 h-10 rounded-control spatial-input text-center text-base font-black font-number',
+                                                                isInvalid &&
+                                                                    'border-destructive ring-2 ring-destructive/20'
+                                                            )}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setPadProductId(p.id);
+                                                                setShowPad(true);
+                                                            }}
+                                                            className={cn(
+                                                                buttonVariants({
+                                                                    variant: 'dashboard-secondary',
+                                                                    size: 'dashboard-xs',
+                                                                }),
+                                                                'h-10 w-10 px-0 cursor-pointer shrink-0'
+                                                            )}
+                                                            title="لوحة الأرقام"
+                                                        >
+                                                            <Calculator className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+
+                                                <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                                    {isInvalid ? (
+                                                        <span className="text-xs font-black text-destructive">
+                                                            قيمة غير صالحة
+                                                        </span>
+                                                    ) : !isGain && !isWaste ? (
+                                                        <span className="text-sm font-bold text-muted-foreground">
+                                                            مطابق
+                                                        </span>
+                                                    ) : isGain ? (
+                                                        <span className="text-base font-black text-success font-number">
+                                                            +{formatQuantity(diff)}{' '}
+                                                            <span className="text-xs font-bold">
+                                                                {diffUnit}
+                                                            </span>
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-base font-black text-destructive font-number">
+                                                            -{formatQuantity(Math.abs(diff))}{' '}
+                                                            <span className="text-xs font-bold">
+                                                                {diffUnit}
+                                                            </span>
+                                                        </span>
+                                                    )}
+                                                </td>
+
+                                                <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                                    {isWaste ? (
+                                                        <ModernSelect
+                                                            compact
+                                                            label=""
+                                                            defaultValue={
+                                                                reasonOptions.find(
+                                                                    (r) =>
+                                                                        r.value ===
+                                                                        (items[p.id]?.reason ??
+                                                                            'other')
+                                                                )?.label
+                                                            }
+                                                            onSelect={(label) => {
+                                                                const val =
+                                                                    reasonOptions.find(
+                                                                        (r) => r.label === label
+                                                                    )?.value ?? 'other';
+                                                                handleReasonChange(p.id, val);
+                                                            }}
+                                                            options={reasonOptions.map((r) => ({
+                                                                label: r.label,
+                                                            }))}
+                                                            className="w-44"
+                                                        />
+                                                    ) : (
+                                                        <span className="text-xs font-semibold text-muted-foreground">
+                                                            —
+                                                        </span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </DashboardDataTable>
+
+                                {data.length > 0 && (
+                                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-borderSubtle">
+                                        <p className="text-xs sm:text-sm font-bold text-muted-foreground font-number">
+                                            الملخص قبل التسوية: {formatQuantity(stats.matched)}{' '}
+                                            مطابق • {formatQuantity(stats.surplus)} زيادة •{' '}
+                                            {formatQuantity(stats.shortage)} عجز
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleSubmit}
+                                            disabled={processing}
+                                            className={cn(
+                                                buttonVariants({
+                                                    variant: 'dashboard-primary',
+                                                    size: 'dashboard',
+                                                }),
+                                                'w-full sm:w-auto min-w-[260px] cursor-pointer gap-2 disabled:opacity-50'
+                                            )}
+                                        >
+                                            <CheckCircle2 className="w-5 h-5 shrink-0" />
+                                            <span>
+                                                {processing
+                                                    ? 'جاري الحفظ والتسوية...'
+                                                    : 'إقفال الجرد وتسوية المخزون'}
+                                            </span>
+                                        </button>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                </SpatialCard>
             </div>
 
-            {showPad && padProductId && (
+            <InventoryCountFilterDrawer
+                isOpen={isFilterOpen}
+                onClose={() => setIsFilterOpen(false)}
+                activeCount={activeFilterCount}
+                categoryId={categoryId}
+                setCategoryId={setCategoryId}
+                priceTierId={priceTierId}
+                setPriceTierId={setPriceTierId}
+                lowStockOnly={lowStockOnly}
+                setLowStockOnly={setLowStockOnly}
+                categories={categories}
+                priceTiers={priceTiers}
+                onApply={applyFilter}
+                onReset={resetFilter}
+            />
+
+            {showPad && padProductId !== null && (
                 <NumberPadModal
                     isOpen={showPad && padProductId !== null}
                     title="إدخال الكمية الفعلية"
                     initialValue={items[padProductId]?.actual_stock || ''}
-                    onConfirm={val => { handleActualStockChange(padProductId, val); setShowPad(false); }}
+                    onConfirm={(val) => {
+                        handleActualStockChange(padProductId, val);
+                        setShowPad(false);
+                    }}
                     onClose={() => setShowPad(false)}
                 />
             )}
 
             {showConfirm && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-slate-900/40 backdrop-blur-sm transition-all duration-300">
-                    <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[24px] shadow-2xl p-6 md:p-8 animate-in fade-in zoom-in-95 duration-200">
-                        <div className="w-14 h-14 rounded-full bg-amber-500/10 flex items-center justify-center mb-5 border border-amber-500/20">
-                            <AlertTriangle className="w-6 h-6 text-amber-500" />
-                        </div>
-                        <h3 className="text-xl font-black text-slate-800 dark:text-white mb-2">تنبيه: زيادة في المخزون!</h3>
-                        <p className="text-sm font-bold text-slate-500 dark:text-white/60 mb-5 leading-relaxed">
-                            المنتجات التالية لها مخزون فعلي أكبر من المخزون النظامي. هل أنت متأكد من هذه الزيادة؟ 
-                            <br/><br/>
-                            <span className="text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-1 rounded">
-                                سيقوم النظام بإنشاء فاتورة مشتريات (بتكلفة 0) لهذه المنتجات لتصحيح الزيادة.
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-foreground/40 dark:bg-background/80 backdrop-blur-sm"
+                    onClick={() => !processing && setShowConfirm(false)}
+                >
+                    <div
+                        dir="rtl"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-lg bg-card border border-borderSubtle rounded-card shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-200 flex flex-col gap-4"
+                    >
+                        <div className="flex items-center gap-3">
+                            <span className="w-12 h-12 rounded-control bg-warning/15 border border-warning/30 text-warning flex items-center justify-center shrink-0">
+                                <AlertTriangle className="w-6 h-6" />
                             </span>
-                        </p>
+                            <div>
+                                <h3 className="text-lg font-black text-foreground">
+                                    تنبيه: وجود زيادة في المخزون الفعلي
+                                </h3>
+                                <p className="text-xs font-bold text-muted-foreground">
+                                    سيقوم النظام بإنشاء فاتورة مشتريات (بتكلفة صفر) لتسوية الزيادة
+                                </p>
+                            </div>
+                        </div>
 
-                        <div className="bg-black/3 dark:bg-white/5 rounded-[16px] p-4 flex flex-col gap-2 max-h-[200px] overflow-y-auto mb-6">
-                            {purchasedItems.map(p => {
-                                const actual = parseFloat(items[p.id]?.actual_stock) || 0;
-                                const diff = actual - p.stock;
+                        <div className="rounded-control bg-black/[0.03] dark:bg-white/[0.04] modern:bg-surface-subtle border border-borderSubtle p-3.5 flex flex-col gap-2 max-h-52 overflow-y-auto">
+                            {purchasedItems.map((p) => {
+                                const actual = parseActualStock(items[p.id]?.actual_stock) ?? p.stock;
+                                const diff = Math.round((actual - p.stock) * 10000) / 10000;
+                                const unitLabel = formatQuantityUnitLabel(diff, p.unit) || 'قطعة';
                                 return (
-                                    <div key={p.id} className="flex justify-between items-center text-sm">
-                                        <span className="font-bold text-slate-700 dark:text-white/80">{p.name}</span>
-                                        <span className="font-black text-emerald-500">+{diff}</span>
+                                    <div
+                                        key={p.id}
+                                        className="flex items-center justify-between text-sm py-1 border-b last:border-b-0 border-borderSubtle"
+                                    >
+                                        <span className="font-bold text-foreground">{p.name}</span>
+                                        <span className="font-black text-success font-number">
+                                            +{formatQuantity(diff)} {unitLabel}
+                                        </span>
                                     </div>
                                 );
                             })}
                         </div>
 
-                        <div className="flex gap-3">
-                            <button onClick={submitData} disabled={processing}
-                                className="flex-1 h-12 rounded-[14px] bg-amber-500 text-white font-bold hover:bg-amber-600 transition-all flex items-center justify-center gap-2">
-                                <Check className="w-5 h-5" /> نعم، أوافق
+                        <div className="flex items-center gap-3 pt-1">
+                            <button
+                                type="button"
+                                onClick={submitData}
+                                disabled={processing}
+                                className={cn(
+                                    buttonVariants({
+                                        variant: 'dashboard-warning',
+                                        size: 'dashboard-sm',
+                                    }),
+                                    'flex-1 cursor-pointer gap-2'
+                                )}
+                            >
+                                <Check className="w-4 h-4" />
+                                <span>تأكيد التسوية والحفظ</span>
                             </button>
-                            <button onClick={() => setShowConfirm(false)} disabled={processing}
-                                className="flex-1 h-12 rounded-[14px] bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-white font-bold hover:bg-slate-200 dark:hover:bg-white/10 transition-all">
+                            <button
+                                type="button"
+                                onClick={() => setShowConfirm(false)}
+                                disabled={processing}
+                                className={cn(
+                                    buttonVariants({
+                                        variant: 'dashboard-secondary',
+                                        size: 'dashboard-sm',
+                                    }),
+                                    'flex-1 cursor-pointer'
+                                )}
+                            >
                                 إلغاء ومراجعة
                             </button>
                         </div>
                     </div>
                 </div>
             )}
-
         </AppShell>
     );
 }

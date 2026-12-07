@@ -649,14 +649,14 @@ class ReportRepository implements ReportRepositoryInterface
         return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId);
     }
 
-    public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Symfony\Component\HttpFoundation\Response
+    public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, ?int $priceTierId = null): \Symfony\Component\HttpFoundation\Response
     {
-        return $this->excelExporter->exportInventoryCountExcel($this, $categoryId, $sellingType, $lowStockOnly);
+        return $this->excelExporter->exportInventoryCountExcel($this, $categoryId, $sellingType, $lowStockOnly, $priceTierId);
     }
 
-    public function exportInventoryCountPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Illuminate\Http\Response
+    public function exportInventoryCountPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, ?int $priceTierId = null): \Illuminate\Http\Response
     {
-        return $this->pdfExporter->exportInventoryCountPdf($this, $categoryId, $sellingType, $lowStockOnly);
+        return $this->pdfExporter->exportInventoryCountPdf($this, $categoryId, $sellingType, $lowStockOnly, $priceTierId);
     }
 
     public function customerAging(?int $customerId, ?string $dateFrom, ?string $dateTo, bool $showAllHistory = false, ?int $movementsLimitPerCustomer = 30): array

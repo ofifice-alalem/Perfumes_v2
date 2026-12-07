@@ -45,7 +45,17 @@ class InventoryLogController extends Controller
         $log = InventoryLog::with(['user', 'items.product.category'])->findOrFail($id);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(?string $text) => $text ? $arabic->utf8Glyphs($text) : '';
+        $g = fn(?string $text) => $text
+            ? $arabic->utf8Glyphs(
+                str_replace(
+                    ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'],
+                    ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+                    $text
+                ),
+                50,
+                false
+            )
+            : '';
 
         $labels = [
             'title' => $g('تقرير إقفال الجرد #' . $log->id),

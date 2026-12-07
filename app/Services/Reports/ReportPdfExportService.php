@@ -10,6 +10,24 @@ use ArPHP\I18N\Arabic;
 
 class ReportPdfExportService
 {
+    /**
+     * Shapes Arabic glyphs for DomPDF while preserving Western digits (0-9).
+     */
+    private function shapeArabic(Arabic $arabic, mixed $text): string
+    {
+        if ($text === null || $text === '') {
+            return '';
+        }
+
+        $normalized = str_replace(
+            ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'],
+            ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+            (string) $text
+        );
+
+        return $arabic->utf8Glyphs($normalized, 50, false);
+    }
+
     private function sliceGroupedEntries(array $data, string $listKey, int $offset, int $limit): array
     {
         $result = [];
@@ -50,7 +68,7 @@ class ReportPdfExportService
         @set_time_limit(300);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $product = DB::table('products')
             ->join('categories', 'categories.id', '=', 'products.category_id')
@@ -133,7 +151,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $data    = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $filterProductIds, null, $searchName, $priceTierId);
         
@@ -208,14 +226,14 @@ class ReportPdfExportService
     // ─── Inventory Count (الجرد) ────────────────────────────────────────────────
     
 
-    public function exportInventoryCountPdf(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Illuminate\Http\Response
+    public function exportInventoryCountPdf(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, ?int $priceTierId = null): \Illuminate\Http\Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
-        $data    = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false, false);
+        $data    = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false, false, null, null, null, null, null, $priceTierId);
         $isWhole = fn($n) => $n == floor($n);
         $fmtN    = fn($n) => $n !== null ? ($isWhole($n) ? number_format($n, 0) : number_format($n, 2)) : '—';
 
@@ -259,7 +277,7 @@ class ReportPdfExportService
         @set_time_limit(180);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $data    = $repo->customerAging($customerId, $dateFrom, $dateTo, $showAllHistory, null);
         $isWhole = fn($n) => $n == floor($n);
@@ -318,7 +336,7 @@ class ReportPdfExportService
         @set_time_limit(180);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $data    = $repo->supplierAging($supplierId, $dateFrom, $dateTo, $showAllHistory, null);
         $isWhole = fn($n) => $n == floor($n);
@@ -373,7 +391,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $data    = $repo->sales($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, false, $filterProductIds, $searchName);
         $isWhole = fn($n) => $n == floor($n);
@@ -448,7 +466,7 @@ class ReportPdfExportService
         @set_time_limit(300);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g  = fn($text) => $arabic->utf8Glyphs($text);
+        $g  = fn(mixed $text) => $this->shapeArabic($arabic, $text);
         $en = fn($str)  => str_replace(['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'], ['0','1','2','3','4','5','6','7','8','9'], $str);
 
         $limitVal  = ($limit && $limit > 0) ? $limit : 500;
@@ -574,7 +592,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
         $data    = $repo->purchases($dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, false, $filterProductIds, $searchName);
         $isWhole = fn($n) => $n == floor($n);
         $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
@@ -625,7 +643,7 @@ class ReportPdfExportService
         @set_time_limit(300);
 
         $arabic = new \ArPHP\I18N\Arabic();
-        $g  = fn($text) => $arabic->utf8Glyphs($text);
+        $g  = fn(mixed $text) => $this->shapeArabic($arabic, $text);
         $en = fn($str)  => str_replace(['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'], ['0','1','2','3','4','5','6','7','8','9'], $str);
         
         $limitVal  = ($limit && $limit > 0) ? $limit : 500;
@@ -720,7 +738,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g    = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g    = fn(mixed $text) => $this->shapeArabic($arabic, $text);
         $data    = $repo->returns($dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $filterProductIds, $searchName);
         $isWhole = fn($n) => $n == floor($n);
         $fmtN    = fn($n) => $isWhole($n) ? number_format($n, 0) : number_format($n, 2);
@@ -766,7 +784,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g  = fn($text) => $arabic->utf8Glyphs($text);
+        $g  = fn(mixed $text) => $this->shapeArabic($arabic, $text);
         $en = fn($str)  => str_replace(['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'], ['0','1','2','3','4','5','6','7','8','9'], $str);
         $data    = $repo->returnsDetails($dateFrom, $dateTo, $userId, $customerId, $supplierId, $categoryId, $type, $searchName);
         $isWhole = fn($n) => $n == floor($n);
@@ -845,7 +863,7 @@ class ReportPdfExportService
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
-        $g = fn(string $text) => $arabic->utf8Glyphs($text);
+        $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
         $data = $repo->dailyProfitSummary($dateFrom, $dateTo, $filterProductIds, null, $searchName);
         $isWhole = fn($n) => $n == floor($n);

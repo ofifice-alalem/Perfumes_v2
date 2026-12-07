@@ -285,13 +285,15 @@ class ReportController extends Controller
     {
         $categoryId   = $request->integer('category_id') ?: null;
         $sellingType  = $request->input('selling_type');
+        $priceTierId  = $request->integer('price_tier_id') ?: null;
         $lowStockOnly = $request->boolean('low_stock_only');
 
-        $data = $this->reports->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false);
+        $data = $this->reports->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false, false, null, null, null, null, null, $priceTierId);
 
         return Inertia::render('Reports/InventoryCount', [
-            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
-            'filters'    => compact('categoryId', 'sellingType', 'lowStockOnly'),
+            'categories' => fn() => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'priceTiers' => fn() => \Illuminate\Support\Facades\DB::table('price_tiers')->orderBy('id')->get(['id', 'name']),
+            'filters'    => compact('categoryId', 'sellingType', 'priceTierId', 'lowStockOnly'),
             'data'       => $data,
         ]);
     }
@@ -302,6 +304,7 @@ class ReportController extends Controller
             $request->integer('category_id') ?: null,
             $request->input('selling_type'),
             $request->boolean('low_stock_only'),
+            $request->integer('price_tier_id') ?: null
         );
     }
 
@@ -311,6 +314,7 @@ class ReportController extends Controller
             $request->integer('category_id') ?: null,
             $request->input('selling_type'),
             $request->boolean('low_stock_only'),
+            $request->integer('price_tier_id') ?: null
         );
     }
 
@@ -331,17 +335,18 @@ class ReportController extends Controller
         foreach ($items as $item) {
             $system = (float) $item['system_stock'];
             $actual = (float) $item['actual_stock'];
+            $diff   = round($actual - $system, 4);
 
-            if ($actual < $system) {
+            if ($diff < -0.0001) {
                 $wastedItems[] = [
                     'product_id' => $item['product_id'],
-                    'quantity'   => $system - $actual,
+                    'quantity'   => abs($diff),
                     'reason'     => $item['reason'] ?? 'other',
                 ];
-            } elseif ($actual > $system) {
+            } elseif ($diff > 0.0001) {
                 $purchasedItems[] = [
                     'product_id' => $item['product_id'],
-                    'quantity'   => $actual - $system,
+                    'quantity'   => $diff,
                 ];
             }
         }
@@ -362,13 +367,14 @@ class ReportController extends Controller
             ]);
 
             foreach ($items as $item) {
+                $diff = round((float) $item['actual_stock'] - (float) $item['system_stock'], 4);
                 \App\Models\InventoryLogItem::create([
                     'inventory_log_id' => $inventoryLog->id,
                     'product_id'       => $item['product_id'],
                     'system_stock'     => $item['system_stock'],
                     'actual_stock'     => $item['actual_stock'],
-                    'difference'       => $item['actual_stock'] - $item['system_stock'],
-                    'reason'           => $item['reason'] ?? null,
+                    'difference'       => $diff,
+                    'reason'           => $diff < -0.0001 ? ($item['reason'] ?? 'other') : null,
                     'created_at'       => now(),
                 ]);
             }

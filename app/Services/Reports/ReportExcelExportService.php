@@ -323,11 +323,11 @@ class ReportExcelExportService
     }
 
 
-    public function exportInventoryCountExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly): Response
+    public function exportInventoryCountExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, ?int $priceTierId = null): Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
-        $data = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false, false);
+        $data = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, false, false, false, null, null, null, null, null, $priceTierId);
 
         $spreadsheet = new Spreadsheet();
         $spreadsheet->getDefaultStyle()->getFont()->setName('Tajawal')->setSize(13);
