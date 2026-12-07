@@ -403,10 +403,10 @@ export default function SalesCustomerInvoices({
 
                             {/* Paid vs Due Ratio */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-                                <div className="p-4 rounded-control bg-success/10 dark:bg-success/15 border-2 border-success/45 dark:border-success/60 shadow-sm">
+                                <div className="p-4 rounded-control bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm">
                                     <div className="flex items-center justify-between mb-2 gap-2">
                                         <span className="text-sm font-black text-success">المبالغ المحصّلة (المدفوع)</span>
-                                        <span className="text-sm font-black text-success bg-success/20 dark:bg-success/25 border border-success/40 dark:border-success/60 px-3 py-1 rounded-badge font-number shadow-sm">
+                                        <span className="text-sm font-black bg-success text-success-foreground px-3 py-0.5 rounded-badge font-number shadow-sm">
                                             {paidPct}%
                                         </span>
                                     </div>
@@ -416,10 +416,10 @@ export default function SalesCustomerInvoices({
                                     </div>
                                 </div>
 
-                                <div className="p-4 rounded-control bg-destructive/10 dark:bg-destructive/15 border-2 border-destructive/45 dark:border-destructive/60 shadow-sm">
+                                <div className="p-4 rounded-control bg-destructive/[0.04] dark:bg-destructive/[0.06] border-2 border-destructive/60 dark:border-destructive/70 shadow-sm">
                                     <div className="flex items-center justify-between mb-2 gap-2">
                                         <span className="text-sm font-black text-destructive">المتبقي الآجل (الديون)</span>
-                                        <span className="text-sm font-black text-destructive bg-destructive/20 dark:bg-destructive/25 border border-destructive/40 dark:border-destructive/60 px-3 py-1 rounded-badge font-number shadow-sm">
+                                        <span className="text-sm font-black bg-destructive text-destructive-foreground px-3 py-0.5 rounded-badge font-number shadow-sm">
                                             {duePct}%
                                         </span>
                                     </div>
@@ -432,18 +432,18 @@ export default function SalesCustomerInvoices({
 
                             {/* Quick Bottom Insights Strip */}
                             <div className="grid grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                                <div className="p-3.5 rounded-control bg-card border-2 legacy:border-black/20 dark:legacy:border-white/25 modern:border-border dark:modern:border-white/20 shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">متوسط الفاتورة</span>
                                     <span className="text-lg font-black text-foreground font-number">
                                         {formatMoney(avgInvoice)}{' '}
                                         <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                                     </span>
                                 </div>
-                                <div className="p-3.5 rounded-control bg-card border-2 legacy:border-black/20 dark:legacy:border-white/25 modern:border-border dark:modern:border-white/20 shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">نسبة التحصيل</span>
                                     <span className="text-lg font-black text-success font-number">{paidPct}%</span>
                                 </div>
-                                <div className="p-3.5 rounded-control bg-card border-2 legacy:border-black/20 dark:legacy:border-white/25 modern:border-border dark:modern:border-white/20 shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
                                     {hasMatchedItems ? (
                                         <>
                                             <span className="text-xs font-bold text-warning flex items-center justify-center gap-1 mb-1">
@@ -488,7 +488,7 @@ export default function SalesCustomerInvoices({
                                         {paymentMethodsBreakdown.map((pm, index) => (
                                             <div
                                                 key={pm.id || index}
-                                                className="p-3.5 rounded-control bg-surface-subtle/70 border border-borderSubtle space-y-2.5"
+                                                className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle space-y-2.5"
                                             >
                                                 <div className="flex items-center justify-between gap-2">
                                                     <div className="flex items-center gap-2 min-w-0">
@@ -501,7 +501,7 @@ export default function SalesCustomerInvoices({
                                                         <span className="text-sm font-black text-foreground font-number">
                                                             {formatMoney(pm.total_amount)} {CURRENCY_LABEL}
                                                         </span>
-                                                        <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary font-black text-xs font-number">
+                                                        <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-black text-xs font-number shadow-sm">
                                                             {pm.percentage}%
                                                         </span>
                                                     </div>
@@ -583,8 +583,8 @@ export default function SalesCustomerInvoices({
                                             className={cn(
                                                 'cursor-pointer transition-colors',
                                                 isCustomerExpanded
-                                                    ? 'bg-primary/5 dark:bg-primary/10'
-                                                    : 'hover:bg-surface-subtle/80'
+                                                    ? 'bg-primary/5 dark:bg-primary/10 hover:bg-primary/10 dark:hover:bg-primary/15'
+                                                    : 'hover:bg-primary/10 dark:hover:bg-primary/15'
                                             )}
                                         >
                                             <td className="py-3.5 px-4">
@@ -652,7 +652,7 @@ export default function SalesCustomerInvoices({
                                                                 const isInvoiceExpanded = expandedInvoices.has(inv.id);
                                                                 return (
                                                                     <React.Fragment key={inv.id}>
-                                                                        <tr className="hover:bg-surface-subtle/80 transition-colors">
+                                                                        <tr className="hover:bg-primary/10 dark:hover:bg-primary/15 transition-colors">
                                                                             <td className="py-3.5 px-4 font-black text-primary font-number">
                                                                                 <div className="flex items-center gap-2">
                                                                                     <Receipt className="w-4 h-4 text-primary/70 shrink-0" />
@@ -724,8 +724,8 @@ export default function SalesCustomerInvoices({
                                                                                                             className={cn(
                                                                                                                 'transition-colors',
                                                                                                                 item.is_matched
-                                                                                                                    ? 'bg-warning/10 dark:bg-warning/15'
-                                                                                                                    : 'hover:bg-surface-subtle/60'
+                                                                                                                    ? 'bg-warning/10 dark:bg-warning/15 hover:bg-warning/20 dark:hover:bg-warning/25'
+                                                                                                                    : 'hover:bg-primary/10 dark:hover:bg-primary/15'
                                                                                                             )}
                                                                                                         >
                                                                                                             <td className="py-3 px-4 font-black text-foreground">
