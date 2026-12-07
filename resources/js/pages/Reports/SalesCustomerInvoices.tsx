@@ -432,18 +432,18 @@ export default function SalesCustomerInvoices({
 
                             {/* Quick Bottom Insights Strip */}
                             <div className="grid grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">متوسط الفاتورة</span>
                                     <span className="text-lg font-black text-foreground font-number">
                                         {formatMoney(avgInvoice)}{' '}
                                         <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                                     </span>
                                 </div>
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">نسبة التحصيل</span>
                                     <span className="text-lg font-black text-success font-number">{paidPct}%</span>
                                 </div>
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     {hasMatchedItems ? (
                                         <>
                                             <span className="text-xs font-bold text-warning flex items-center justify-center gap-1 mb-1">

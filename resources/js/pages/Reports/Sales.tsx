@@ -16,7 +16,6 @@ import {
     Users,
 } from 'lucide-react';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { DashboardDataTable } from '@/components/dashboard';
 import { ExportButton } from '@/components/ui/ExportButton';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatQuantity } from '@/lib/formatters';
@@ -374,20 +373,20 @@ export default function Sales({ users, customers, paymentMethods, categories, pr
 
                             {/* Bottom Quick Insights Strip */}
                             <div className="grid grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">عدد الفواتير</span>
                                     <span className="text-lg font-black text-foreground font-number">
                                         {formatQuantity(data.invoicesCount)}
                                     </span>
                                 </div>
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">متوسط الفاتورة</span>
                                     <span className="text-lg font-black text-foreground font-number">
                                         {formatMoney(data.avgInvoice)}{' '}
                                         <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                                     </span>
                                 </div>
-                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-card border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-border shadow-sm text-center">
+                                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
                                     <span className="text-xs font-bold text-muted-foreground block mb-1">أيام المبيعات</span>
                                     <span className="text-lg font-black text-foreground font-number">
                                         {formatQuantity(data.daily.length)}
@@ -490,93 +489,130 @@ export default function Sales({ users, customers, paymentMethods, categories, pr
                         </Link>
                     </div>
 
-                    <DashboardDataTable
-                        isEmpty={data.monthly.length === 0}
-                        emptyState={
-                            <div className="p-16 text-center text-muted-foreground font-semibold text-sm">
-                                لا توجد مبيعات مطابقة للفلاتر المحددة
-                            </div>
-                        }
-                        headerRow={
-                            <>
-                                <th className="w-12 py-3.5 px-4 text-center" />
-                                <th className="py-3.5 px-4 text-start border-s border-borderSubtle">الفترة / الشهر</th>
-                                <th className="py-3.5 px-4 text-center border-s border-borderSubtle">عدد الفواتير</th>
-                                <th className="py-3.5 px-4 text-end border-s border-borderSubtle">إجمالي المبيعات</th>
-                            </>
-                        }
-                        footerRow={
-                            <>
-                                <td className="py-4 px-4" />
-                                <td className="py-4 px-4 text-foreground border-s border-borderSubtle">الإجمالي الكلي</td>
-                                <td className="py-4 px-4 text-center text-foreground font-number border-s border-borderSubtle">
-                                    {formatQuantity(data.invoicesCount)} فاتورة
-                                </td>
-                                <td className="py-4 px-4 text-end text-primary text-base font-black font-number border-s border-borderSubtle">
-                                    {formatMoney(data.totalSales)} {CURRENCY_LABEL}
-                                </td>
-                            </>
-                        }
-                    >
-                        {data.monthly.map((m) => {
-                            const isOpen = expandedMonths.includes(m.month);
-                            return (
-                                <React.Fragment key={m.month}>
-                                    <tr
-                                        onClick={() => toggleMonth(m.month)}
-                                        className="cursor-pointer transition-colors hover:bg-primary/10 dark:hover:bg-primary/15"
-                                    >
-                                        <td className="py-3.5 px-4 text-center text-muted-foreground">
-                                            {isOpen ? (
-                                                <ChevronUp className="w-4 h-4 mx-auto text-primary" />
-                                            ) : (
-                                                <ChevronDown className="w-4 h-4 mx-auto" />
-                                            )}
-                                        </td>
-                                        <td className="py-3.5 px-4 border-s border-borderSubtle">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-extrabold text-foreground text-sm">
-                                                    {formatMonthAr(m.month)}
-                                                </span>
-                                                <span className="text-xs font-bold text-muted-foreground font-number">
-                                                    ({m.month})
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="py-3.5 px-4 text-center border-s border-borderSubtle text-sm font-black text-foreground font-number">
-                                            {formatQuantity(m.count)} فاتورة
-                                        </td>
-                                        <td className="py-3.5 px-4 text-end border-s border-borderSubtle font-black text-foreground text-sm font-number">
-                                            {formatMoney(m.total)}{' '}
-                                            <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                                        </td>
-                                    </tr>
+                    {data.monthly.length === 0 ? (
+                        <div className="p-16 text-center text-muted-foreground font-semibold text-sm">
+                            لا توجد مبيعات مطابقة للفلاتر المحددة
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <div className="min-w-[600px] space-y-2.5">
+                                {/* Table Header */}
+                                <div className="grid grid-cols-[48px_minmax(180px,1.5fr)_minmax(130px,1fr)_minmax(150px,1.1fr)] rounded-control legacy:rounded-[18px] bg-surface-subtle border border-borderSubtle text-muted-foreground text-sm font-black">
+                                    <div className="py-3.5 px-3 text-center" />
+                                    <div className="py-3.5 px-4 text-start border-s border-borderSubtle">الفترة / الشهر</div>
+                                    <div className="py-3.5 px-4 text-center border-s border-borderSubtle">عدد الفواتير</div>
+                                    <div className="py-3.5 px-4 text-end border-s border-borderSubtle">إجمالي المبيعات</div>
+                                </div>
 
-                                    {isOpen &&
-                                        m.days.map((d) => (
-                                            <tr key={d.date} className="bg-surface-subtle/40 hover:bg-primary/10 dark:hover:bg-primary/15 transition-colors">
-                                                <td className="py-3 px-4" />
-                                                <td className="py-3 px-4 pr-8 border-s border-borderSubtle text-sm font-bold text-muted-foreground">
-                                                    <div className="flex items-center gap-2.5">
-                                                        <span className="w-2 h-2 rounded-badge bg-primary/60 shrink-0" />
-                                                        <span>{formatDateAr(d.date)}</span>
-                                                        <span className="text-xs text-muted-foreground/80 font-number">
-                                                            ({d.date})
+                                {/* Month Groups */}
+                                <div className="space-y-2.5">
+                                    {data.monthly.map((m) => {
+                                        const isOpen = expandedMonths.includes(m.month);
+                                        return (
+                                            <div
+                                                key={m.month}
+                                                className={cn(
+                                                    'overflow-hidden transition-all',
+                                                    isOpen
+                                                        ? 'legacy:rounded-[22px] modern:rounded-control border-2 border-primary bg-primary/[0.025] dark:bg-primary/[0.08] shadow-md'
+                                                        : 'legacy:rounded-[18px] modern:rounded-control border border-borderSubtle legacy:bg-white/60 dark:legacy:bg-white/[0.03] modern:bg-card hover:border-primary/40'
+                                                )}
+                                            >
+                                                {/* Month Header Row */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleMonth(m.month)}
+                                                    className={cn(
+                                                        'w-full grid grid-cols-[48px_minmax(180px,1.5fr)_minmax(130px,1fr)_minmax(150px,1.1fr)] items-center text-start cursor-pointer transition-colors',
+                                                        isOpen
+                                                            ? 'bg-primary/[0.07] dark:bg-primary/25 hover:bg-primary/[0.11] dark:hover:bg-primary/30'
+                                                            : 'hover:bg-primary/10 dark:hover:bg-primary/15'
+                                                    )}
+                                                >
+                                                    <div className="py-3.5 px-3 flex items-center justify-center text-muted-foreground">
+                                                        {isOpen ? (
+                                                            <ChevronUp className="w-4 h-4 text-primary" />
+                                                        ) : (
+                                                            <ChevronDown className="w-4 h-4" />
+                                                        )}
+                                                    </div>
+                                                    <div
+                                                        className={cn(
+                                                            'py-3.5 px-4 border-s flex items-center gap-2',
+                                                            isOpen ? 'border-primary/25' : 'border-borderSubtle'
+                                                        )}
+                                                    >
+                                                        <span className={cn('font-extrabold text-sm', isOpen ? 'text-primary' : 'text-foreground')}>
+                                                            {formatMonthAr(m.month)}
+                                                        </span>
+                                                        <span className="text-xs font-bold text-muted-foreground font-number">
+                                                            ({m.month})
                                                         </span>
                                                     </div>
-                                                </td>
-                                                <td className="py-3 px-4 text-center border-s border-borderSubtle text-sm font-bold text-muted-foreground font-number">
-                                                    {formatQuantity(d.count)} فاتورة
-                                                </td>
-                                                <td className="py-3 px-4 text-end border-s border-borderSubtle text-sm font-extrabold text-foreground font-number">
-                                                    {formatMoney(d.total)} {CURRENCY_LABEL}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </React.Fragment>
-                            );
-                        })}
-                    </DashboardDataTable>
+                                                    <div
+                                                        className={cn(
+                                                            'py-3.5 px-4 text-center border-s text-sm font-black text-foreground font-number',
+                                                            isOpen ? 'border-primary/25' : 'border-borderSubtle'
+                                                        )}
+                                                    >
+                                                        {formatQuantity(m.count)} فاتورة
+                                                    </div>
+                                                    <div
+                                                        className={cn(
+                                                            'py-3.5 px-4 text-end border-s font-black text-foreground text-sm font-number',
+                                                            isOpen ? 'border-primary/25' : 'border-borderSubtle'
+                                                        )}
+                                                    >
+                                                        {formatMoney(m.total)}{' '}
+                                                        <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                                                    </div>
+                                                </button>
+
+                                                {/* Expanded Daily Rows */}
+                                                {isOpen && m.days && m.days.length > 0 && (
+                                                    <div className="divide-y divide-primary/15 border-t border-primary/25">
+                                                        {m.days.map((d) => (
+                                                            <div
+                                                                key={d.date}
+                                                                className="grid grid-cols-[48px_minmax(180px,1.5fr)_minmax(130px,1fr)_minmax(150px,1.1fr)] items-center bg-transparent dark:bg-primary/[0.06] hover:bg-primary/[0.07] dark:hover:bg-primary/20 transition-colors"
+                                                            >
+                                                                <div className="py-3 px-3" />
+                                                                <div className="py-3 px-4 pr-7 border-s border-primary/15 text-sm font-bold text-foreground/85 flex items-center gap-2.5">
+                                                                    <span className="w-2 h-2 rounded-badge bg-primary shrink-0" />
+                                                                    <span>{formatDateAr(d.date)}</span>
+                                                                    <span className="text-xs text-muted-foreground font-number">
+                                                                        ({d.date})
+                                                                    </span>
+                                                                </div>
+                                                                <div className="py-3 px-4 text-center border-s border-primary/15 text-sm font-bold text-foreground/80 font-number">
+                                                                    {formatQuantity(d.count)} فاتورة
+                                                                </div>
+                                                                <div className="py-3 px-4 text-end border-s border-primary/15 text-sm font-extrabold text-foreground font-number">
+                                                                    {formatMoney(d.total)} {CURRENCY_LABEL}
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Footer Total */}
+                                <div className="grid grid-cols-[48px_minmax(180px,1.5fr)_minmax(130px,1fr)_minmax(150px,1.1fr)] items-center rounded-control legacy:rounded-[18px] bg-surface-subtle border border-borderSubtle font-extrabold">
+                                    <div className="py-4 px-3" />
+                                    <div className="py-4 px-4 text-foreground border-s border-borderSubtle">الإجمالي الكلي</div>
+                                    <div className="py-4 px-4 text-center text-foreground font-number border-s border-borderSubtle">
+                                        {formatQuantity(data.invoicesCount)} فاتورة
+                                    </div>
+                                    <div className="py-4 px-4 text-end text-primary text-base font-black font-number border-s border-borderSubtle">
+                                        {formatMoney(data.totalSales)} {CURRENCY_LABEL}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </SpatialCard>
             </div>
 
