@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Services\Reports\ReportExcelExportService;
 use App\Services\Reports\ReportPdfExportService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -288,7 +289,7 @@ class ReportRepository implements ReportRepositoryInterface
         return $this->pdfExporter->exportProductMovementPdf($this, $productId, $dateFrom, $dateTo, $type, $limit, $offset);
     }
 
-    public function stockStatus(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, ?array $filterProductIds = null, ?int $periodId = null, ?string $searchName = null): array
+    public function stockStatus(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, ?array $filterProductIds = null, ?int $periodId = null, ?string $searchName = null, ?int $priceTierId = null): array
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -298,17 +299,18 @@ class ReportRepository implements ReportRepositoryInterface
             }
         };
 
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
         $query = DB::table('products')
-            ->when(!empty($filterProductIds) || $searchName, function ($q) use ($filterProductIds, $searchName) {
-                $q->where(function ($sq) use ($filterProductIds, $searchName) {
+            ->when(!empty($filterProductIds) || !empty($searchTerms), function ($q) use ($filterProductIds, $searchTerms) {
+                $q->where(function ($sq) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sq->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $searchNames = array_filter(array_map('trim', explode(',', $searchName)));
-                        foreach ($searchNames as $name) {
-                            $sq->orWhere('products.name', 'like', '%' . $name . '%');
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sq->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 });
             })
@@ -316,6 +318,7 @@ class ReportRepository implements ReportRepositoryInterface
             ->leftJoin('price_tiers', 'price_tiers.id', '=', 'products.price_tier_id')
             ->when($categoryId,   fn($q) => $q->where('products.category_id', $categoryId))
             ->when($sellingType,  fn($q) => $q->where('products.selling_type', $sellingType))
+            ->when($priceTierId,  fn($q) => $q->where('products.price_tier_id', $priceTierId))
             ->when($lowStockOnly, fn($q) => $q->whereRaw('products.stock <= products.min_stock'))
             ->select(
                 'products.id',
@@ -354,33 +357,49 @@ class ReportRepository implements ReportRepositoryInterface
             }
         }
 
-        $dateFromFull = $dateFrom ? $dateFrom . ' 00:00:00' : null;
-        $dateToFull   = $dateTo   ? $dateTo   . ' 23:59:59' : null;
+        $dateFromFull = $dateFrom ? Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s') : null;
+        $dateToFull   = $dateTo   ? Carbon::parse($dateTo)->endOfDay()->format('Y-m-d H:i:s') : null;
 
         // Fetch Aggregated data in 5 queries instead of 18,000
-        $purchasedAgg = DB::table('purchase_items')
+        $purchasedQuery = DB::table('purchase_items')
             ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
             ->whereNull('purchases.deleted_at')
             ->whereIn('purchase_items.product_id', $productIds)
             ->when($dateToFull, fn($q) => $q->where('purchases.created_at', '<=', $dateToFull))
             ->tap(fn($q) => $scopePeriod($q, 'purchases'))
-            ->select('purchase_items.product_id', DB::raw('SUM(purchase_items.quantity) as qty'), DB::raw('SUM(purchase_items.line_total) as val'),
-                DB::raw('SUM(CASE WHEN '.($dateFromFull ? "'$dateFromFull' <= purchases.created_at" : '1').' THEN purchase_items.quantity ELSE 0 END) as qty_in_range'),
-                DB::raw('SUM(CASE WHEN '.($dateFromFull ? "'$dateFromFull' <= purchases.created_at" : '1').' THEN purchase_items.line_total ELSE 0 END) as val_in_range')
-            )
+            ->select('purchase_items.product_id', DB::raw('SUM(purchase_items.quantity) as qty'), DB::raw('SUM(purchase_items.line_total) as val'));
+
+        if ($dateFromFull) {
+            $purchasedQuery->selectRaw(
+                'SUM(CASE WHEN purchases.created_at >= ? THEN purchase_items.quantity ELSE 0 END) as qty_in_range, SUM(CASE WHEN purchases.created_at >= ? THEN purchase_items.line_total ELSE 0 END) as val_in_range',
+                [$dateFromFull, $dateFromFull]
+            );
+        } else {
+            $purchasedQuery->selectRaw('SUM(purchase_items.quantity) as qty_in_range, SUM(purchase_items.line_total) as val_in_range');
+        }
+
+        $purchasedAgg = $purchasedQuery
             ->groupBy('purchase_items.product_id')
             ->get()->keyBy('product_id');
 
-        $returnOutAgg = DB::table('purchase_return_items')
+        $returnOutQuery = DB::table('purchase_return_items')
             ->join('purchase_returns', 'purchase_returns.id', '=', 'purchase_return_items.purchase_return_id')
             ->whereNull('purchase_returns.deleted_at')
             ->whereIn('purchase_return_items.product_id', $productIds)
             ->when($dateToFull, fn($q) => $q->where('purchase_returns.created_at', '<=', $dateToFull))
             ->tap(fn($q) => $scopePeriod($q, 'purchase_returns'))
-            ->select('purchase_return_items.product_id', DB::raw('SUM(purchase_return_items.quantity) as qty'), DB::raw('SUM(purchase_return_items.line_total) as val'),
-                DB::raw('SUM(CASE WHEN '.($dateFromFull ? "'$dateFromFull' <= purchase_returns.created_at" : '1').' THEN purchase_return_items.quantity ELSE 0 END) as qty_in_range'),
-                DB::raw('SUM(CASE WHEN '.($dateFromFull ? "'$dateFromFull' <= purchase_returns.created_at" : '1').' THEN purchase_return_items.line_total ELSE 0 END) as val_in_range')
-            )
+            ->select('purchase_return_items.product_id', DB::raw('SUM(purchase_return_items.quantity) as qty'), DB::raw('SUM(purchase_return_items.line_total) as val'));
+
+        if ($dateFromFull) {
+            $returnOutQuery->selectRaw(
+                'SUM(CASE WHEN purchase_returns.created_at >= ? THEN purchase_return_items.quantity ELSE 0 END) as qty_in_range, SUM(CASE WHEN purchase_returns.created_at >= ? THEN purchase_return_items.line_total ELSE 0 END) as val_in_range',
+                [$dateFromFull, $dateFromFull]
+            );
+        } else {
+            $returnOutQuery->selectRaw('SUM(purchase_return_items.quantity) as qty_in_range, SUM(purchase_return_items.line_total) as val_in_range');
+        }
+
+        $returnOutAgg = $returnOutQuery
             ->groupBy('purchase_return_items.product_id')
             ->get()->keyBy('product_id');
 
@@ -485,10 +504,10 @@ class ReportRepository implements ReportRepositoryInterface
                 $st['qty'] += $e['qty'];
                 $st['val'] += $e['val'];
                 if ($st['qty'] > 0) $st['cost'] = $st['val'] / $st['qty'];
-                if ($inRange) $lastPurchaseCosts[$pid] = $e['val'] / $e['qty'];
+                if ($inRange && $e['qty'] > 0) $lastPurchaseCosts[$pid] = $e['val'] / $e['qty'];
             } elseif ($e['type'] === 4) { // Buy Return
                 $st['qty'] -= $e['qty'];
-                $st['val'] -= $e['qty'] * ($e['val'] / $e['qty']);
+                $st['val'] -= $e['val'];
                 if ($st['qty'] > 0) $st['cost'] = $st['val'] / $st['qty'];
             } elseif ($e['type'] === 2) { // Sale
                 $cogs = $e['qty'] * $st['cost'];
@@ -586,14 +605,14 @@ class ReportRepository implements ReportRepositoryInterface
     }
 
 
-    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): \Symfony\Component\HttpFoundation\Response
+    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): \Symfony\Component\HttpFoundation\Response
     {
-        return $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName);
+        return $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId);
     }
 
-    public function exportStockStatusPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): \Illuminate\Http\Response
+    public function exportStockStatusPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): \Illuminate\Http\Response
     {
-        return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName);
+        return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId);
     }
 
     public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly): \Symfony\Component\HttpFoundation\Response

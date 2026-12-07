@@ -212,6 +212,7 @@ class ReportController extends Controller
     {
         $categoryId   = $request->integer('category_id') ?: null;
         $sellingType  = $request->input('selling_type');
+        $priceTierId  = $request->integer('price_tier_id') ?: null;
         $lowStockOnly = $request->boolean('low_stock_only');
         $showSold     = $request->boolean('show_sold');
         $showWasted   = $request->boolean('show_wasted');
@@ -223,14 +224,15 @@ class ReportController extends Controller
 
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
 
-        $data = $this->reports->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $productIds, null, $searchName);
+        $data = $this->reports->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $productIds, null, $searchName, $priceTierId);
 
         return Inertia::render('Reports/StockStatus', [
-            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
-            'products'   => Product::with('category')->orderBy('name')->get(['id', 'name', 'stock', 'category_id']),
-            'filters'    => compact('categoryId', 'sellingType', 'lowStockOnly', 'showSold', 'showWasted', 'showPurchased', 'dateFrom', 'dateTo', 'productIds', 'searchName'),
+            'categories' => fn() => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'priceTiers' => fn() => \Illuminate\Support\Facades\DB::table('price_tiers')->orderBy('id')->get(['id', 'name']),
+            'products'   => fn() => Product::with('category')->orderBy('name')->get(['id', 'name', 'stock', 'category_id']),
+            'filters'    => compact('categoryId', 'sellingType', 'priceTierId', 'lowStockOnly', 'showSold', 'showWasted', 'showPurchased', 'dateFrom', 'dateTo', 'productIds', 'searchName'),
             'data'       => $data,
         ]);
     }
@@ -239,7 +241,7 @@ class ReportController extends Controller
     {
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
 
         return $this->reports->exportStockStatusExcel(
             $request->integer('category_id') ?: null,
@@ -252,7 +254,8 @@ class ReportController extends Controller
             $request->input('date_to'),
             $request->boolean('compact_view'),
             $productIds,
-            $request->input('search_name')
+            $request->input('search_name'),
+            $request->integer('price_tier_id') ?: null
         );
     }
 
@@ -260,7 +263,7 @@ class ReportController extends Controller
     {
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
 
         return $this->reports->exportStockStatusPdf(
             $request->integer('category_id') ?: null,
@@ -273,7 +276,8 @@ class ReportController extends Controller
             $request->input('date_to'),
             $request->boolean('compact_view'),
             $productIds,
-            $request->input('search_name')
+            $request->input('search_name'),
+            $request->integer('price_tier_id') ?: null
         );
     }
 

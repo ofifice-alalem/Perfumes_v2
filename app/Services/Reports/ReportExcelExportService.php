@@ -169,12 +169,12 @@ class ReportExcelExportService
     // ─── PDF ─────────────────────────────────────────────────────────────────
 
 
-    public function exportStockStatusExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null): Response
+    public function exportStockStatusExcel(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): Response
     {
         @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
 
-        $data = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $filterProductIds, null, $searchName);
+        $data = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $filterProductIds, null, $searchName, $priceTierId);
         if ($compactView) {
             $data = array_values(array_filter($data, fn($item) => $item['profit'] !== null));
         }
