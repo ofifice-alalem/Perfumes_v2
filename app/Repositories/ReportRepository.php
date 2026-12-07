@@ -674,12 +674,14 @@ class ReportRepository implements ReportRepositoryInterface
 
         $dateFromQuery = null;
         if ($dateFrom) {
-            $dateFromQuery = $dateFrom . ' 00:00:00';
+            $dateFromQuery = Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s');
         } elseif (!$showAllHistory && $rolloverDate) {
             $dateFromQuery = $rolloverDate;
         }
-        $dateToQuery   = $dateTo   ? $dateTo   . ' 23:59:59' : now()->toDateTimeString();
-        $dateToCarbon  = \Carbon\Carbon::parse($dateToQuery);
+        $dateToQuery   = $dateTo
+            ? Carbon::parse($dateTo)->endOfDay()->format('Y-m-d H:i:s')
+            : now()->toDateTimeString();
+        $dateToCarbon  = Carbon::parse($dateToQuery);
 
         $customersQuery = DB::table('customers')
             ->when($customerId, fn($q) => $q->where('id', $customerId))
@@ -975,12 +977,14 @@ class ReportRepository implements ReportRepositoryInterface
 
         $dateFromQuery = null;
         if ($dateFrom) {
-            $dateFromQuery = $dateFrom . ' 00:00:00';
+            $dateFromQuery = Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s');
         } elseif (!$showAllHistory && $rolloverDate) {
             $dateFromQuery = $rolloverDate;
         }
-        $dateToQuery   = $dateTo   ? $dateTo   . ' 23:59:59' : now()->toDateTimeString();
-        $dateToCarbon  = \Carbon\Carbon::parse($dateToQuery);
+        $dateToQuery   = $dateTo
+            ? Carbon::parse($dateTo)->endOfDay()->format('Y-m-d H:i:s')
+            : now()->toDateTimeString();
+        $dateToCarbon  = Carbon::parse($dateToQuery);
 
         $suppliersQuery = DB::table('suppliers')
             ->when($supplierId, fn($q) => $q->where('id', $supplierId))

@@ -1,40 +1,43 @@
-import { router } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
-import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
-import { DateFilterInput } from '@/components/ui/DateFilterInput';
-import { PdfExportButton } from '@/components/ui/PdfExportButton';
+import { SpatialCard } from '@/components/ui/SpatialComponents';
+import { DashboardDataTable } from '@/components/dashboard';
 import { ExportButton } from '@/components/ui/ExportButton';
+import { PdfExportButton } from '@/components/ui/PdfExportButton';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatMoney, formatQuantity } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
+    CustomerAgingFilterDrawer,
+    AgingCustomerOption,
+} from './components/CustomerAgingFilterDrawer';
+import {
+    ArrowRight,
     Users,
     SlidersHorizontal,
-    Search,
-    FileSpreadsheet,
-    FileText,
-    ChevronRight,
-    X,
+    ChevronLeft,
     RotateCcw,
     Download,
     Clock,
-    AlertCircle,
-    CalendarCheck,
-    History
+    History,
+    Wallet,
+    AlertTriangle,
+    CheckCircle2,
+    FileText,
 } from 'lucide-react';
-
-interface Customer { id: number; name: string; }
 
 interface Movement {
     type: 'invoice' | 'payment' | 'settlement' | 'return' | 'opening_balance';
     ref: string;
-    ref_id: number;
+    ref_id: number | null;
     amount: number;
     date: string | null;
     days_old: number | null;
     balance: number;
 }
 
-interface CustomerAging {
+interface CustomerAgingRow {
     customer_id: number;
     customer_name: string;
     total_debt: number;
@@ -51,186 +54,78 @@ interface CustomerAging {
 }
 
 interface Props {
-    customers: Customer[];
-    filters: { customerId: number | null; dateFrom: string | null; dateTo: string | null; showAllHistory: boolean | null };
-    data: CustomerAging[];
+    customers: AgingCustomerOption[];
+    filters: {
+        customerId: number | null;
+        dateFrom: string | null;
+        dateTo: string | null;
+        showAllHistory: boolean | null;
+    };
+    data: CustomerAgingRow[];
 }
 
-function fmt(n: number | null | undefined): string {
-    if (n === null || n === undefined) return '—';
-    const isWhole = n % 1 === 0;
-    return isWhole
-        ? n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-        : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-const typeConfig = {
-    invoice:          { label: 'فاتورة',     class: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',          amountClass: 'text-rose-600 dark:text-rose-400 font-black' },
-    payment:          { label: 'دفعة',       class: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',  amountClass: 'text-emerald-600 dark:text-emerald-400 font-black' },
-    settlement:       { label: 'تسوية',      class: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',             amountClass: 'text-blue-600 dark:text-blue-400 font-black' },
-    return:           { label: 'مرتجع',      class: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',          amountClass: 'text-amber-600 dark:text-amber-400 font-black' },
-    opening_balance: { label: 'رصيد سابق', class: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20',    amountClass: 'text-purple-600 dark:text-purple-400 font-black' },
+const typeConfig: Record<
+    Movement['type'],
+    { label: string; badgeCls: string; amountCls: string }
+> = {
+    invoice: {
+        label: 'فاتورة',
+        badgeCls: 'bg-destructive/15 text-destructive border-destructive/30',
+        amountCls: 'text-destructive font-black',
+    },
+    payment: {
+        label: 'دفعة',
+        badgeCls: 'bg-success/15 text-success border-success/30',
+        amountCls: 'text-success font-black',
+    },
+    settlement: {
+        label: 'تسوية',
+        badgeCls: 'bg-info/15 text-info border-info/30',
+        amountCls: 'text-info font-black',
+    },
+    return: {
+        label: 'مرتجع',
+        badgeCls: 'bg-warning/15 text-warning border-warning/30',
+        amountCls: 'text-warning font-black',
+    },
+    opening_balance: {
+        label: 'رصيد سابق',
+        badgeCls: 'bg-primary/15 text-primary border-primary/30',
+        amountCls: 'text-primary font-black',
+    },
 };
 
-/* =========================================================================
-   RIGHT FILTER DRAWER
-   ========================================================================= */
-function FilterDrawer({
-    isOpen,
-    onClose,
-    customers,
-    customerId,
-    setCustomerId,
-    dateFrom,
-    setDateFrom,
-    dateTo,
-    setDateTo,
-    showAllHistory,
-    setShowAllHistory,
-    onSearch,
-    onReset
-}: {
-    isOpen: boolean;
-    onClose: () => void;
-    customers: Customer[];
-    customerId: string;
-    setCustomerId: (v: string) => void;
-    dateFrom: string;
-    setDateFrom: (v: string) => void;
-    dateTo: string;
-    setDateTo: (v: string) => void;
-    showAllHistory: boolean;
-    setShowAllHistory: (fn: (p: boolean) => boolean) => void;
-    onSearch: () => void;
-    onReset: () => void;
-}) {
-    if (!isOpen) return null;
-
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex justify-start select-none dir-rtl">
-            {/* Backdrop */}
-            <div
-                className="fixed inset-0 bg-slate-950/70 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
-                onClick={onClose}
-            />
-
-            {/* Right Drawer Panel */}
-            <div className="fixed inset-y-0 right-0 w-full max-w-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-3xl border-l-2 border-slate-200 dark:border-slate-800 shadow-[10px_0_50px_rgba(0,0,0,0.5)] flex flex-col animate-in slide-in-from-right duration-300 z-[10000]">
-                
-                {/* Drawer Header */}
-                <div className="flex items-center justify-between p-6 sm:p-8 border-b-2 border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/60">
-                    <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-[22px] bg-primary/15 border-2 border-primary/30 flex items-center justify-center text-primary shadow-md">
-                            <SlidersHorizontal className="w-7 h-7" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl font-black text-slate-900 dark:text-white">خيارات تصفية الديون</h3>
-                            <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                                تحديد العملاء، التواريخ، وخيارات العرض
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="w-14 h-14 rounded-[20px] bg-slate-200 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all cursor-pointer border-2 border-slate-300 dark:border-slate-700 active:scale-95 shrink-0"
-                    >
-                        <X className="w-7 h-7" />
-                    </button>
-                </div>
-
-                {/* Drawer Body */}
-                <div className="flex-1 overflow-y-auto p-6 sm:p-8 flex flex-col gap-6">
-                    
-                    {/* Customer Selection */}
-                    <ModernSelect
-                        label="اختيار العميل"
-                        placeholder="الكل"
-                        options={[{ label: 'الكل' }, ...customers.map(c => ({ label: c.name }))]}
-                        defaultValue={customerId ? (customers.find(c => String(c.id) === customerId)?.name ?? '') : 'الكل'}
-                        onSelect={val => setCustomerId(val === 'الكل' ? '' : String(customers.find(c => c.name === val)?.id ?? ''))}
-                    />
-
-                    {/* Stacked Dates */}
-                    <div className="flex flex-col gap-5 pt-2 border-t-2 border-slate-200/60 dark:border-slate-800/60">
-                        <DateFilterInput label="من تاريخ" value={dateFrom} onChange={setDateFrom} />
-                        <DateFilterInput label="إلى تاريخ" value={dateTo} onChange={setDateTo} />
-                    </div>
-
-                    {/* Dedicated Section: History Toggles */}
-                    <div className="flex flex-col gap-4 p-6 rounded-[24px] bg-slate-100/70 dark:bg-slate-800/50 border-2 border-slate-200 dark:border-slate-700/60 shadow-sm">
-                        <div className="flex items-center gap-3">
-                            <div className="w-3 h-3 rounded-full bg-primary" />
-                            <h4 className="text-lg font-black text-slate-900 dark:text-white">خيارات التفاصيل والسجل</h4>
-                        </div>
-                        
-                        <div
-                            onClick={() => setShowAllHistory(p => !p)}
-                            className="flex items-center justify-between p-4 rounded-[18px] bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 cursor-pointer active:scale-98 transition-all select-none shadow-sm"
-                        >
-                            <div className="flex items-center gap-3">
-                                <History className="w-5 h-5 text-primary" />
-                                <span className="text-base font-black text-slate-800 dark:text-slate-200">عرض جميع الحركات السابقة</span>
-                            </div>
-                            <div className={`w-14 h-8 rounded-full transition-all relative p-1 ${showAllHistory ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                <div className={`w-6 h-6 rounded-full bg-white shadow-md transition-transform ${showAllHistory ? 'translate-x-0' : '-translate-x-6'}`} />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Drawer Footer Actions */}
-                <div className="p-6 sm:p-8 border-t-2 border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/90 flex items-center gap-4">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onSearch();
-                            onClose();
-                        }}
-                        className="h-16 sm:h-18 px-8 rounded-[18px] bg-primary hover:bg-blue-600 active:bg-blue-700 text-white font-black text-xl flex-1 flex items-center justify-center gap-3 shadow-xl shadow-primary/30 border-2 border-primary/40 active:scale-95 transition-all cursor-pointer touch-manipulation select-none"
-                    >
-                        <Search className="w-6 h-6 shrink-0" />
-                        <span>عرض التقرير</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onReset();
-                            onClose();
-                        }}
-                        className="h-16 sm:h-18 px-6 rounded-[18px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 font-black text-lg flex items-center justify-center gap-2 border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-all cursor-pointer shrink-0 touch-manipulation shadow-md select-none"
-                    >
-                        <RotateCcw className="w-5 h-5 shrink-0 text-slate-700 dark:text-slate-300" />
-                        <span>إعادة تعيين</span>
-                    </button>
-                </div>
-            </div>
-        </div>,
-        document.body
-    );
-}
-
-/* =========================================================================
-   MAIN CUSTOMER AGING REPORT PAGE
-   ========================================================================= */
 export default function CustomerAging({ customers, filters, data }: Props) {
-    const [isFilterOpen,   setIsFilterOpen]   = useState(false);
-    const [customerId,     setCustomerId]     = useState(filters.customerId ? String(filters.customerId) : '');
-    const [dateFrom,       setDateFrom]       = useState(filters.dateFrom ?? '');
-    const [dateTo,         setDateTo]         = useState(filters.dateTo ?? '');
-    const [showAllHistory, setShowAllHistory] = useState(filters.showAllHistory ?? false);
-    const [expanded,       setExpanded]       = useState<Set<number>>(new Set());
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-    // Dynamic Pagination State per Customer
-    const [customerMovementsMap, setCustomerMovementsMap] = useState<Record<number, Movement[]>>(() => {
+    const [customerId, setCustomerId] = useState(
+        filters.customerId ? String(filters.customerId) : ''
+    );
+    const [dateFrom, setDateFrom] = useState(filters.dateFrom ?? '');
+    const [dateTo, setDateTo] = useState(filters.dateTo ?? '');
+    const [showAllHistory, setShowAllHistory] = useState(Boolean(filters.showAllHistory));
+    const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+    useEffect(() => {
+        setCustomerId(filters.customerId ? String(filters.customerId) : '');
+        setDateFrom(filters.dateFrom ?? '');
+        setDateTo(filters.dateTo ?? '');
+        setShowAllHistory(Boolean(filters.showAllHistory));
+    }, [filters.customerId, filters.dateFrom, filters.dateTo, filters.showAllHistory]);
+
+    const [customerMovementsMap, setCustomerMovementsMap] = useState<
+        Record<number, Movement[]>
+    >(() => {
         const map: Record<number, Movement[]> = {};
-        data.forEach(c => { map[c.customer_id] = c.movements ?? []; });
+        data.forEach((c) => {
+            map[c.customer_id] = c.movements ?? [];
+        });
         return map;
     });
 
     const [customerHasMoreMap, setCustomerHasMoreMap] = useState<Record<number, boolean>>(() => {
         const map: Record<number, boolean> = {};
-        data.forEach(c => {
+        data.forEach((c) => {
             const loaded = c.movements?.length ?? 0;
             const total = c.movements_count ?? loaded;
             map[c.customer_id] = loaded < total;
@@ -243,7 +138,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
     useEffect(() => {
         const map: Record<number, Movement[]> = {};
         const hasMoreMap: Record<number, boolean> = {};
-        data.forEach(c => {
+        data.forEach((c) => {
             const loaded = c.movements?.length ?? 0;
             const total = c.movements_count ?? loaded;
             map[c.customer_id] = c.movements ?? [];
@@ -253,14 +148,14 @@ export default function CustomerAging({ customers, filters, data }: Props) {
         setCustomerHasMoreMap(hasMoreMap);
     }, [data]);
 
-    async function handleLoadMoreMovements(c: CustomerAging) {
+    async function handleLoadMoreMovements(c: CustomerAgingRow) {
         const cid = c.customer_id;
         if (loadingCustomerMap[cid]) return;
 
         const currentMovements = customerMovementsMap[cid] || c.movements || [];
         const offset = currentMovements.length;
 
-        setLoadingCustomerMap(prev => ({ ...prev, [cid]: true }));
+        setLoadingCustomerMap((prev) => ({ ...prev, [cid]: true }));
 
         try {
             const params = new URLSearchParams();
@@ -277,7 +172,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
             const json = await res.json();
             const newMovements: Movement[] = json.movements || [];
 
-            setCustomerMovementsMap(prev => {
+            setCustomerMovementsMap((prev) => {
                 const existing = prev[cid] || c.movements || [];
                 return {
                     ...prev,
@@ -285,338 +180,909 @@ export default function CustomerAging({ customers, filters, data }: Props) {
                 };
             });
 
-            setCustomerHasMoreMap(prev => ({
+            setCustomerHasMoreMap((prev) => ({
                 ...prev,
-                [cid]: json.has_more ?? false,
+                [cid]: Boolean(json.has_more),
             }));
-        } catch (e) {
-            console.error('Error loading more customer movements:', e);
+        } catch (err) {
+            console.error('Error loading more customer movements:', err);
         } finally {
-            setLoadingCustomerMap(prev => ({ ...prev, [cid]: false }));
+            setLoadingCustomerMap((prev) => ({ ...prev, [cid]: false }));
         }
     }
 
-    const activeFilterCount = (customerId ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (showAllHistory ? 1 : 0);
+    const activeFilterCount = [customerId, dateFrom, dateTo, showAllHistory].filter(Boolean).length;
 
-    function search() {
-        router.get('/reports/customer-aging', {
-            customer_id:      customerId      || undefined,
-            date_from:        dateFrom        || undefined,
-            date_to:          dateTo          || undefined,
-            show_all_history: showAllHistory  || undefined,
-        }, { preserveScroll: true });
-    }
+    const applyFilter = () => {
+        const query: Record<string, string | number> = {};
+        if (customerId) query.customer_id = customerId;
+        if (dateFrom) query.date_from = dateFrom;
+        if (dateTo) query.date_to = dateTo;
+        if (showAllHistory) query.show_all_history = 1;
 
-    function reset() {
-        setCustomerId(''); setDateFrom(''); setDateTo(''); setShowAllHistory(false);
-        router.get('/reports/customer-aging', {}, { preserveScroll: true });
-    }
+        router.get('/reports/customer-aging', query, {
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
 
-    function buildExportUrl(format: 'excel' | 'pdf') {
+    const resetFilter = () => {
+        setCustomerId('');
+        setDateFrom('');
+        setDateTo('');
+        setShowAllHistory(false);
+        router.get('/reports/customer-aging', {}, { preserveState: true, preserveScroll: true });
+    };
+
+    const buildExportUrl = (format: 'excel' | 'pdf') => {
         const params = new URLSearchParams();
-        if (customerId)     params.set('customer_id', customerId);
-        if (dateFrom)       params.set('date_from', dateFrom);
-        if (dateTo)         params.set('date_to', dateTo);
+        if (customerId) params.set('customer_id', customerId);
+        if (dateFrom) params.set('date_from', dateFrom);
+        if (dateTo) params.set('date_to', dateTo);
         if (showAllHistory) params.set('show_all_history', '1');
-        return `/reports/customer-aging/${format}?${params.toString()}`;
-    }
+        const qs = params.toString();
+        return `/reports/customer-aging/${format}${qs ? `?${qs}` : ''}`;
+    };
 
-    function toggleExpand(id: number) {
-        setExpanded(prev => {
+    const toggleExpand = (id: number) => {
+        setExpanded((prev) => {
             const next = new Set(prev);
-            next.has(id) ? next.delete(id) : next.add(id);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
             return next;
         });
-    }
+    };
 
-    // Metric Calculations
-    const totalDebt   = data.reduce((s, c) => s + (c.total_debt || 0), 0);
-    const sumCurrent  = data.reduce((s, c) => s + (c.current || 0), 0);
-    const sum3060     = data.reduce((s, c) => s + (c.days_30_60 || 0), 0);
-    const sum6090     = data.reduce((s, c) => s + (c.days_60_90 || 0), 0);
-    const sumOver90   = data.reduce((s, c) => s + (c.over_90 || 0), 0);
+    const summary = useMemo(() => {
+        let totalDebt = 0;
+        let sumCurrent = 0;
+        let sum3060 = 0;
+        let sum6090 = 0;
+        let sumOver90 = 0;
+        let totalInvoiced = 0;
+        let totalSettled = 0;
+        let totalPaid = 0;
+        let totalReturned = 0;
+        let debtorsCount = 0;
+
+        data.forEach((c) => {
+            totalDebt += c.total_debt || 0;
+            sumCurrent += c.current || 0;
+            sum3060 += c.days_30_60 || 0;
+            sum6090 += c.days_60_90 || 0;
+            sumOver90 += c.over_90 || 0;
+            totalInvoiced += c.total_invoiced || 0;
+            totalSettled += c.total_settled || 0;
+            totalPaid += c.total_paid || 0;
+            totalReturned += c.total_returned || 0;
+            if ((c.total_debt || 0) > 0.01) debtorsCount++;
+        });
+
+        const overdueTotal = sum3060 + sum6090 + sumOver90;
+        const absBase = totalDebt > 0 ? totalDebt : 0;
+
+        return {
+            totalDebt,
+            sumCurrent,
+            sum3060,
+            sum6090,
+            sumOver90,
+            overdueTotal,
+            totalInvoiced,
+            totalSettled,
+            totalPaid,
+            totalReturned,
+            debtorsCount,
+            currentPct: absBase > 0 ? Math.min(100, Math.max(0, (sumCurrent / absBase) * 100)) : 0,
+            overduePct:
+                absBase > 0 ? Math.min(100, Math.max(0, (overdueTotal / absBase) * 100)) : 0,
+        };
+    }, [data]);
+
+    const innerCardCls =
+        'rounded-card p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
+
+    const agingBuckets = [
+        {
+            key: 'current',
+            label: 'جارية (0 - 30 يوم)',
+            amount: summary.sumCurrent,
+            pillCls: 'bg-success text-success-foreground',
+            barCls: 'bg-success',
+        },
+        {
+            key: 'd3060',
+            label: 'تأخير (30 - 60 يوم)',
+            amount: summary.sum3060,
+            pillCls: 'bg-warning text-warning-foreground',
+            barCls: 'bg-warning',
+        },
+        {
+            key: 'd6090',
+            label: 'تأخير (60 - 90 يوم)',
+            amount: summary.sum6090,
+            pillCls: 'bg-warning text-warning-foreground',
+            barCls: 'bg-warning',
+        },
+        {
+            key: 'over90',
+            label: 'متأخرة (+90 يوم)',
+            amount: summary.sumOver90,
+            pillCls: 'bg-destructive text-destructive-foreground',
+            barCls: 'bg-destructive',
+        },
+    ];
 
     return (
         <AppShell pageTitle="ديون العملاء">
-            <div className="flex flex-col gap-8 pb-32 lg:pb-8 dir-rtl">
+            <Head title="تقرير ديون وأعمار ديون العملاء" />
 
-                {/* Top Header Banner */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 bg-slate-100/80 dark:bg-slate-800/40 p-6 sm:p-8 rounded-[30px] border-2 border-slate-200/80 dark:border-slate-700/60 shadow-lg">
-                    <div className="flex items-center gap-5">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] bg-primary/15 text-primary border-2 border-primary/30 flex items-center justify-center font-black shrink-0 shadow-md">
-                            <Users className="w-8 h-8 sm:w-10 sm:h-10" />
+            <div className="flex flex-col gap-5 modern:gap-4 pb-20 lg:pb-6" dir="rtl">
+                {/* Top Action Header */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <Link
+                                href="/reports"
+                                className={cn(
+                                    buttonVariants({
+                                        variant: 'dashboard-secondary',
+                                        size: 'dashboard-sm',
+                                    }),
+                                    'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                                )}
+                                title="العودة للتقارير"
+                            >
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
+
+                            <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                <Users className="w-6 h-6 modern:w-5 modern:h-5" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight truncate">
+                                        تقرير ديون وأعمار ديون العملاء
+                                    </h1>
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 font-number">
+                                        {formatQuantity(data.length)} عميل
+                                    </span>
+                                </div>
+                                <p className="text-xs sm:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
+                                    تحليل الديون المستحقة على العملاء وتصنيفها حسب فترات التأخير والتحصيل
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                                تقرير ديون وأعمار ديون العملاء
-                            </h1>
-                            <p className="text-base sm:text-xl font-bold text-slate-500 dark:text-slate-400 mt-1">
-                                تحليل الديون المستحقة وتصنيفها حسب فترات التأخير والتحصيل
-                            </p>
-                        </div>
-                    </div>
 
-                    <div className="flex items-center gap-4 shrink-0">
-                        <button
-                            onClick={() => setIsFilterOpen(true)}
-                            className="h-16 sm:h-18 px-8 sm:px-10 rounded-[22px] bg-slate-200 dark:bg-slate-800 hover:bg-primary hover:text-white text-slate-800 dark:text-slate-200 font-black text-base sm:text-xl flex items-center justify-center gap-3 active:scale-95 shadow-xl border-2 border-slate-300 dark:border-slate-700 touch-manipulation cursor-pointer transition-all relative"
-                        >
-                            <SlidersHorizontal className="w-6 h-6" />
-                            <span>تصفية وفلترة</span>
-                            {activeFilterCount > 0 && (
-                                <span className="w-7 h-7 rounded-full bg-primary text-white text-xs font-black flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-md">
-                                    {activeFilterCount}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-                </div>
+                        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setIsFilterOpen(true)}
+                                className={cn(
+                                    buttonVariants({
+                                        variant:
+                                            activeFilterCount > 0
+                                                ? 'dashboard-soft'
+                                                : 'dashboard-primary',
+                                        size: 'dashboard-sm',
+                                    }),
+                                    'cursor-pointer whitespace-nowrap gap-2'
+                                )}
+                            >
+                                <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                                <span>تصفية وفلترة</span>
+                                {activeFilterCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                                        {activeFilterCount}
+                                    </span>
+                                )}
+                            </button>
 
-                {/* Filter Drawer Portal */}
-                <FilterDrawer
-                    isOpen={isFilterOpen}
-                    onClose={() => setIsFilterOpen(false)}
-                    customers={customers}
-                    customerId={customerId}
-                    setCustomerId={setCustomerId}
-                    dateFrom={dateFrom}
-                    setDateFrom={setDateFrom}
-                    dateTo={dateTo}
-                    setDateTo={setDateTo}
-                    showAllHistory={showAllHistory}
-                    setShowAllHistory={setShowAllHistory}
-                    onSearch={search}
-                    onReset={reset}
-                />
-
-                {/* Summary Metric Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-                    <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-slate-200 dark:border-slate-700 col-span-2 md:col-span-1">
-                        <span className="text-sm font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">إجمالي الديون</span>
-                        <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">{fmt(totalDebt)} <span className="text-base font-bold">د.ل</span></span>
-                    </SpatialCard>
-
-                    <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-emerald-500/30 bg-emerald-500/5">
-                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">جارية (0-30 يوم)</span>
-                        <span className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400">{fmt(sumCurrent)} <span className="text-base font-bold">د.ل</span></span>
-                    </SpatialCard>
-
-                    <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-amber-500/30 bg-amber-500/5">
-                        <span className="text-sm font-black text-amber-500 uppercase tracking-wider">تأخير (30-60 يوم)</span>
-                        <span className="text-3xl sm:text-4xl font-black text-amber-500">{fmt(sum3060)} <span className="text-base font-bold">د.ل</span></span>
-                    </SpatialCard>
-
-                    <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-orange-500/30 bg-orange-500/5">
-                        <span className="text-sm font-black text-orange-500 uppercase tracking-wider">تأخير (60-90 يوم)</span>
-                        <span className="text-3xl sm:text-4xl font-black text-orange-500">{fmt(sum6090)} <span className="text-base font-bold">د.ل</span></span>
-                    </SpatialCard>
-
-                    <SpatialCard headerDot={false} className="p-6 flex flex-col justify-between gap-2 border-2 border-rose-500/30 bg-rose-500/5">
-                        <span className="text-sm font-black text-rose-500 uppercase tracking-wider">متأخرة (&gt; 90 يوم)</span>
-                        <span className="text-3xl sm:text-4xl font-black text-rose-500">{fmt(sumOver90)} <span className="text-base font-bold">د.ل</span></span>
-                    </SpatialCard>
-                </div>
-
-                {/* Table Card */}
-                <SpatialCard
-                    headerDot={false}
-                    title={`جدول ديون العملاء (${data.length} عميل)`}
-                    icon={<Users className="w-7 h-7 text-primary" />}
-                    action={
-                        <div className="flex items-center gap-3">
                             <ExportButton href={buildExportUrl('excel')} format="excel" />
-                            <PdfExportButton href={buildExportUrl('pdf')} excelHref={buildExportUrl('excel')} />
+                            <PdfExportButton
+                                href={buildExportUrl('pdf')}
+                                excelHref={buildExportUrl('excel')}
+                                totalCount={data.length}
+                                title="تصدير PDF"
+                                itemName="عميل"
+                            />
                         </div>
-                    }
-                >
-                    {data.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-slate-500 gap-2">
-                            <Users className="w-14 h-14 opacity-30" />
-                            <p className="font-bold text-xl">لا توجد ديون مطابقة لخيارات البحث</p>
-                        </div>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-right border-collapse min-w-[1100px]">
-                                <thead>
-                                    <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-lg sm:text-xl font-black uppercase">
-                                        <th className="p-6 rounded-r-[18px]">اسم العميل</th>
-                                        <th className="p-6">إجمالي الدين</th>
-                                        <th className="p-6">جارية (0-30)</th>
-                                        <th className="p-6">30-60 يوم</th>
-                                        <th className="p-6">60-90 يوم</th>
-                                        <th className="p-6">&gt; 90 يوم (حرج)</th>
-                                        <th className="p-6 rounded-l-[18px] text-center">التفاصيل والحركات</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y-2 divide-slate-100 dark:divide-slate-800/60 font-black text-xl sm:text-2xl">
-                                    {data.map(c => {
-                                        const isExpanded = expanded.has(c.customer_id);
-                                        return (
-                                            <>
-                                                <tr
-                                                    key={c.customer_id}
-                                                    onClick={() => toggleExpand(c.customer_id)}
-                                                    className="hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors cursor-pointer"
-                                                >
-                                                    <td className="p-6 text-slate-900 dark:text-white font-black">{c.customer_name}</td>
-                                                    <td className="p-6 text-slate-900 dark:text-white font-black whitespace-nowrap">{fmt(c.total_debt)} د.ل</td>
-                                                    <td className="p-6 text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{fmt(c.current)}</td>
-                                                    <td className="p-6 text-amber-500 whitespace-nowrap">{fmt(c.days_30_60)}</td>
-                                                    <td className="p-6 text-orange-500 whitespace-nowrap">{fmt(c.days_60_90)}</td>
-                                                    <td className="p-6 text-rose-500 whitespace-nowrap">{fmt(c.over_90)}</td>
-                                                    <td className="p-6 text-center whitespace-nowrap">
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                toggleExpand(c.customer_id);
-                                                            }}
-                                                            className={`px-6 py-3 rounded-[18px] border-2 font-black text-lg inline-flex items-center gap-3 shadow-md active:scale-95 transition-all cursor-pointer ${
-                                                                isExpanded
-                                                                    ? 'bg-primary text-white border-primary shadow-primary/20'
-                                                                    : 'bg-primary/10 dark:bg-primary/20 text-primary border-primary/30 hover:bg-primary hover:text-white'
-                                                            }`}
-                                                        >
-                                                            <ChevronRight className={`w-5 h-5 transition-transform duration-300 ${isExpanded ? 'rotate-90' : ''}`} />
-                                                            <span>{isExpanded ? 'إخفاء التفاصيل' : 'عرض الحركات'}</span>
-                                                            <span className={`px-3 py-0.5 rounded-full text-sm font-black ${
-                                                                isExpanded ? 'bg-white text-primary' : 'bg-primary text-white'
-                                                            }`}>
-                                                                {c.movements_count ?? c.movements?.length ?? 0}
-                                                            </span>
-                                                        </button>
-                                                    </td>
-                                                </tr>
-
-                                                {/* Expanded Movements Table */}
-                                                {isExpanded && (
-                                                    <tr key={`${c.customer_id}-details`}>
-                                                        <td colSpan={7} className="p-4 sm:p-6 bg-slate-200/50 dark:bg-slate-900/60 border-y-2 border-slate-300 dark:border-slate-700">
-                                                            <div className="p-6 sm:p-8 bg-white/90 dark:bg-slate-800/90 rounded-[28px] border-2 border-primary/30 shadow-2xl flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200">
-                                                                
-                                                                {/* Summary Strip */}
-                                                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b-2 border-slate-200/80 dark:border-slate-700/80">
-                                                                    <div className="flex items-center gap-4">
-                                                                        <div className="w-16 h-16 rounded-[22px] bg-primary/15 border-2 border-primary/30 flex items-center justify-center text-primary shadow-sm">
-                                                                            <Users className="w-8 h-8" />
-                                                                        </div>
-                                                                        <div>
-                                                                            <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                                                                                كشف حساب العميل: <span className="text-primary">{c.customer_name}</span>
-                                                                            </h4>
-                                                                            <p className="text-base font-bold text-slate-500 dark:text-slate-400 mt-1">
-                                                                                تفاصيل حركة الفواتير والتحصيلات والتسويات
-                                                                            </p>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <div className="flex flex-wrap items-center gap-4">
-                                                                        <div className="px-6 py-3.5 rounded-[18px] bg-slate-100 dark:bg-slate-700/50 border-2 border-slate-200 dark:border-slate-600 flex flex-col">
-                                                                            <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase">إجمالي الفواتير</span>
-                                                                            <span className="text-2xl font-black text-rose-600 dark:text-rose-400">{fmt(c.total_invoiced)} د.ل</span>
-                                                                        </div>
-                                                                        <div className="px-6 py-3.5 rounded-[18px] bg-slate-100 dark:bg-slate-700/50 border-2 border-slate-200 dark:border-slate-600 flex flex-col">
-                                                                            <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase">إجمالي المسدد</span>
-                                                                            <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{fmt(c.total_paid)} د.ل</span>
-                                                                        </div>
-                                                                        <div className="px-6 py-3.5 rounded-[18px] bg-primary/10 border-2 border-primary/30 flex flex-col">
-                                                                            <span className="text-xs font-black text-primary uppercase">الرصيد المتبقي</span>
-                                                                            <span className="text-2xl font-black text-primary">{fmt(c.total_debt)} د.ل</span>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* Movements Grid / Table */}
-                                                                {(!c.movements || c.movements.length === 0) ? (
-                                                                    <div className="flex flex-col items-center justify-center py-12 text-slate-400 dark:text-slate-500 gap-2">
-                                                                        <History className="w-12 h-12 opacity-30" />
-                                                                        <p className="font-bold text-xl">لا توجد حركات سابقة مسجلة لهذا العميل</p>
-                                                                    </div>
-                                                                ) : (
-                                                                    <div className="overflow-x-auto rounded-[22px] border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-md">
-                                                                        <table className="w-full text-right border-collapse min-w-[850px]">
-                                                                            <thead>
-                                                                                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-lg sm:text-xl font-black uppercase">
-                                                                                    <th className="p-5 rounded-r-[18px]">رقم المرجع</th>
-                                                                                    <th className="p-5">نوع الحركة</th>
-                                                                                    <th className="p-5">التاريخ</th>
-                                                                                    <th className="p-5">المبلغ</th>
-                                                                                    <th className="p-5">عمر الحركة</th>
-                                                                                    <th className="p-5 rounded-l-[18px]">رصيد ما بعد الحركة</th>
-                                                                                </tr>
-                                                                            </thead>
-                                                                            <tbody className="divide-y-2 divide-slate-100 dark:divide-slate-800/80 font-black text-xl sm:text-2xl">
-                                                                                {(customerMovementsMap[c.customer_id] || c.movements || []).map((m, idx) => {
-                                                                                    const cfg = typeConfig[m.type] || typeConfig.invoice;
-                                                                                    return (
-                                                                                        <tr key={idx} className="hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors">
-                                                                                            <td className="p-5 font-black text-primary flex items-center gap-2">
-                                                                                                <FileText className="w-5 h-5 text-primary/70 shrink-0" />
-                                                                                                <span>{m.ref}</span>
-                                                                                            </td>
-                                                                                            <td className="p-5 whitespace-nowrap">
-                                                                                                <span className={`px-4 py-2 rounded-xl text-base font-black inline-flex items-center gap-2 ${cfg.class}`}>
-                                                                                                    {cfg.label}
-                                                                                                </span>
-                                                                                            </td>
-                                                                                            <td className="p-5 text-slate-600 dark:text-slate-400 font-bold text-lg whitespace-nowrap">{m.date ? m.date.slice(0, 10) : '—'}</td>
-                                                                                            <td className={`p-5 whitespace-nowrap ${cfg.amountClass}`}>
-                                                                                                {m.amount > 0 ? '+' : ''}{fmt(m.amount)} <span className="text-base font-normal">د.ل</span>
-                                                                                            </td>
-                                                                                            <td className="p-5 text-slate-600 dark:text-slate-400 font-bold text-lg whitespace-nowrap">
-                                                                                                {m.days_old !== null ? (
-                                                                                                    <span className="inline-flex items-center gap-1.5">
-                                                                                                        <Clock className="w-5 h-5 text-slate-400" />
-                                                                                                        <span>{m.days_old} يوم</span>
-                                                                                                    </span>
-                                                                                                ) : '—'}
-                                                                                            </td>
-                                                                                            <td className="p-5 font-black text-slate-900 dark:text-white whitespace-nowrap">{fmt(m.balance)} <span className="text-base font-bold text-slate-400">د.ل</span></td>
-                                                                                        </tr>
-                                                                                    );
-                                                                                })}
-                                                                            </tbody>
-                                                                        </table>
-
-                                                                        {/* Load More Button per Customer Movements */}
-                                                                        {(customerHasMoreMap[c.customer_id] || (customerMovementsMap[c.customer_id]?.length ?? 0) < (c.movements_count ?? c.movements?.length ?? 0)) && (
-                                                                            <div className="p-4 border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/30 flex items-center justify-center">
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => handleLoadMoreMovements(c)}
-                                                                                    disabled={loadingCustomerMap[c.customer_id]}
-                                                                                    className="px-8 py-4 rounded-[22px] bg-primary hover:bg-blue-600 text-white font-black text-lg flex items-center justify-center gap-3 shadow-xl active:scale-95 transition-all cursor-pointer disabled:opacity-60 border-2 border-primary/40 touch-manipulation"
-                                                                                >
-                                                                                    {loadingCustomerMap[c.customer_id] ? (
-                                                                                        <>
-                                                                                            <RotateCcw className="w-6 h-6 animate-spin" />
-                                                                                            <span>جاري تحميل 30 حركة إضافية...</span>
-                                                                                        </>
-                                                                                    ) : (
-                                                                                        <>
-                                                                                            <Download className="w-6 h-6" />
-                                                                                            <span>رؤية المزيد من الحركات (تم عرض {customerMovementsMap[c.customer_id]?.length || (c.movements?.length || 0)} من أصل {c.movements_count || c.movements?.length || 0})</span>
-                                                                                        </>
-                                                                                    )}
-                                                                                </button>
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                )}
-                                            </>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+                    </div>
                 </SpatialCard>
 
+                {/* Executive KPI Bento Grid (7 + 5) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    {/* Right Card (7 cols): Debt & Collection Summary */}
+                    <div className="lg:col-span-7 flex flex-col">
+                        <SpatialCard hideHeader className="h-full flex flex-col justify-between">
+                            <div className="flex flex-col gap-5 h-full justify-between">
+                                <div className="flex items-start justify-between gap-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-4">
+                                    <div>
+                                        <div className="flex items-center gap-2 text-muted-foreground text-xs font-bold mb-1.5">
+                                            <Wallet className="w-4 h-4 text-primary" />
+                                            <span>إجمالي الديون المستحقة على العملاء</span>
+                                        </div>
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-3xl sm:text-4xl font-black text-foreground tracking-tight font-number">
+                                                {formatMoney(summary.totalDebt)}
+                                            </span>
+                                            <span className="text-sm font-extrabold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="px-3 py-1.5 rounded-control bg-primary/10 border border-primary/20 text-primary text-xs font-black shrink-0 font-number">
+                                        {formatQuantity(summary.debtorsCount)} عميل مدين
+                                    </div>
+                                </div>
+
+                                {/* Current vs Overdue Highlight Cards */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div className="rounded-card p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-1.5 text-sm font-black text-success">
+                                                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                                <span>جارية (0 - 30 يوم)</span>
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-badge text-[11px] font-black bg-success text-success-foreground font-number">
+                                                {summary.currentPct.toFixed(1)}%
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-baseline gap-1.5">
+                                            <span className="text-2xl font-black text-foreground font-number">
+                                                {formatMoney(summary.sumCurrent)}
+                                            </span>
+                                            <span className="text-xs font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="rounded-card p-4 bg-destructive/[0.04] dark:bg-destructive/[0.06] border-2 border-destructive/60 dark:border-destructive/70 shadow-sm flex flex-col justify-between gap-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-1.5 text-sm font-black text-destructive">
+                                                <AlertTriangle className="w-4 h-4 shrink-0" />
+                                                <span>متأخرة (+30 يوم)</span>
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-badge text-[11px] font-black bg-destructive text-destructive-foreground font-number">
+                                                {summary.overduePct.toFixed(1)}%
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-baseline gap-1.5">
+                                            <span className="text-2xl font-black text-foreground font-number">
+                                                {formatMoney(summary.overdueTotal)}
+                                            </span>
+                                            <span className="text-xs font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Bottom 4 Metric Summary Boxes */}
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1">
+                                            إجمالي الفواتير
+                                        </div>
+                                        <div className="text-lg font-black text-foreground font-number flex items-baseline gap-1">
+                                            <span>{formatMoney(summary.totalInvoiced)}</span>
+                                            <span className="text-[11px] font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1">
+                                            إجمالي التسويات
+                                        </div>
+                                        <div className="text-lg font-black text-info font-number flex items-baseline gap-1">
+                                            <span>{formatMoney(summary.totalSettled)}</span>
+                                            <span className="text-[11px] font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1">
+                                            إجمالي المسدد
+                                        </div>
+                                        <div className="text-lg font-black text-success font-number flex items-baseline gap-1">
+                                            <span>{formatMoney(summary.totalPaid)}</span>
+                                            <span className="text-[11px] font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className={innerCardCls}>
+                                        <div className="text-xs font-bold text-muted-foreground mb-1">
+                                            إجمالي المرتجعات
+                                        </div>
+                                        <div className="text-lg font-black text-warning font-number flex items-baseline gap-1">
+                                            <span>{formatMoney(summary.totalReturned)}</span>
+                                            <span className="text-[11px] font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </SpatialCard>
+                    </div>
+
+                    {/* Left Card (5 cols): Aging Buckets Distribution */}
+                    <div className="lg:col-span-5 flex flex-col">
+                        <SpatialCard hideHeader className="h-full flex flex-col">
+                            <div className="flex flex-col gap-4 h-full">
+                                <div className="flex items-center justify-between gap-3 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3.5">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="w-8 h-8 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                            <Clock className="w-4 h-4" />
+                                        </span>
+                                        <div>
+                                            <h2 className="text-base font-black text-foreground">
+                                                توزيع أعمار الديون
+                                            </h2>
+                                            <p className="text-xs font-semibold text-muted-foreground">
+                                                تصنيف المديونية حسب مدة الاستحقاق
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 flex flex-col justify-between gap-2.5">
+                                    {agingBuckets.map((bucket) => {
+                                        const pct =
+                                            summary.totalDebt > 0
+                                                ? Math.min(
+                                                      100,
+                                                      Math.max(
+                                                          0,
+                                                          (bucket.amount / summary.totalDebt) * 100
+                                                      )
+                                                  )
+                                                : 0;
+                                        return (
+                                            <div
+                                                key={bucket.key}
+                                                className={cn(
+                                                    innerCardCls,
+                                                    'py-2.5 px-3.5 flex flex-col gap-1.5'
+                                                )}
+                                            >
+                                                <div className="flex items-center justify-between gap-2 text-xs">
+                                                    <span className="font-black text-foreground truncate">
+                                                        {bucket.label}
+                                                    </span>
+                                                    <div className="flex items-center gap-2 shrink-0">
+                                                        <span className="text-sm font-black text-foreground font-number">
+                                                            {formatMoney(bucket.amount)}{' '}
+                                                            <span className="text-[11px] font-bold text-muted-foreground">
+                                                                {CURRENCY_LABEL}
+                                                            </span>
+                                                        </span>
+                                                        <span
+                                                            className={cn(
+                                                                'px-2 py-0.5 rounded-badge text-[11px] font-black font-number min-w-[44px] text-center',
+                                                                bucket.pillCls
+                                                            )}
+                                                        >
+                                                            {pct.toFixed(1)}%
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <div className="h-1.5 w-full rounded-control bg-black/[0.07] dark:bg-white/[0.08] overflow-hidden">
+                                                    <div
+                                                        className={cn(
+                                                            'h-full rounded-control transition-all duration-500',
+                                                            bucket.barCls
+                                                        )}
+                                                        style={{
+                                                            width: `${Math.min(100, Math.max(bucket.amount > 0 ? 3 : 0, pct))}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </SpatialCard>
+                    </div>
+                </div>
+
+                {/* Customers Aging Table Card */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col gap-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                                <span className="w-8 h-8 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                    <Users className="w-4 h-4" />
+                                </span>
+                                <div>
+                                    <h3 className="text-base font-black text-foreground">
+                                        تفصيل ديون العملاء والحركات
+                                    </h3>
+                                    <p className="text-xs font-semibold text-muted-foreground">
+                                        اضغط على أي عميل لعرض كشف الحساب والحركات المالية التفصيلية
+                                    </p>
+                                </div>
+                            </div>
+
+                            {showAllHistory && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 self-start sm:self-center">
+                                    <History className="w-3.5 h-3.5" />
+                                    <span>شامل الحركات التاريخية</span>
+                                </span>
+                            )}
+                        </div>
+
+                        <DashboardDataTable
+                            minWidthClass="min-w-[920px]"
+                            isEmpty={data.length === 0}
+                            emptyState={
+                                <div className="py-12 text-center flex flex-col items-center gap-2">
+                                    <Users className="w-10 h-10 text-muted-foreground/50" />
+                                    <p className="text-base font-black text-foreground">
+                                        لا توجد بيانات ديون مطابقة لمعايير التصفية الحالية
+                                    </p>
+                                </div>
+                            }
+                            headerRow={
+                                <>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground whitespace-nowrap">
+                                        اسم العميل
+                                    </th>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        إجمالي الدين
+                                    </th>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        جارية (0-30 يوم)
+                                    </th>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        30-60 يوم
+                                    </th>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        60-90 يوم
+                                    </th>
+                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        +90 يوم (حرج)
+                                    </th>
+                                    <th className="py-3.5 px-4 text-center text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                        كشف الحساب
+                                    </th>
+                                </>
+                            }
+                            footerRow={
+                                data.length > 0 ? (
+                                    <>
+                                        <td className="py-3.5 px-4 text-sm font-black text-foreground">
+                                            الإجمالي الكلي ({formatQuantity(data.length)} عميل)
+                                        </td>
+                                        <td className="py-3.5 px-4 text-base font-black text-foreground font-number border-s border-borderSubtle whitespace-nowrap">
+                                            {formatMoney(summary.totalDebt)}{' '}
+                                            <span className="text-xs font-bold text-muted-foreground">
+                                                {CURRENCY_LABEL}
+                                            </span>
+                                        </td>
+                                        <td className="py-3.5 px-4 text-sm font-black text-success font-number border-s border-borderSubtle whitespace-nowrap">
+                                            {formatMoney(summary.sumCurrent)}
+                                        </td>
+                                        <td className="py-3.5 px-4 text-sm font-black text-warning font-number border-s border-borderSubtle whitespace-nowrap">
+                                            {formatMoney(summary.sum3060)}
+                                        </td>
+                                        <td className="py-3.5 px-4 text-sm font-black text-warning font-number border-s border-borderSubtle whitespace-nowrap">
+                                            {formatMoney(summary.sum6090)}
+                                        </td>
+                                        <td className="py-3.5 px-4 text-sm font-black text-destructive font-number border-s border-borderSubtle whitespace-nowrap">
+                                            {formatMoney(summary.sumOver90)}
+                                        </td>
+                                        <td className="py-3.5 px-4 border-s border-borderSubtle" />
+                                    </>
+                                ) : undefined
+                            }
+                        >
+                            {data.map((c) => {
+                                const isExpanded = expanded.has(c.customer_id);
+                                const loadedMovements =
+                                    customerMovementsMap[c.customer_id] || c.movements || [];
+                                const totalMovements =
+                                    c.movements_count ?? loadedMovements.length;
+                                const canLoadMore =
+                                    Boolean(customerHasMoreMap[c.customer_id]) ||
+                                    loadedMovements.length < totalMovements;
+
+                                return (
+                                    <React.Fragment key={c.customer_id}>
+                                        <tr
+                                            onClick={() => toggleExpand(c.customer_id)}
+                                            className={cn(
+                                                'border-t border-borderSubtle transition-colors cursor-pointer',
+                                                isExpanded
+                                                    ? 'bg-primary/[0.06]'
+                                                    : 'hover:bg-primary/10 dark:hover:bg-primary/15'
+                                            )}
+                                        >
+                                            <td className="py-3.5 px-4 align-middle text-[15px] font-black text-foreground">
+                                                {c.customer_name}
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap">
+                                                <span
+                                                    className={cn(
+                                                        'text-base font-black font-number',
+                                                        c.total_debt > 0
+                                                            ? 'text-foreground'
+                                                            : 'text-success'
+                                                    )}
+                                                >
+                                                    {formatMoney(c.total_debt)}{' '}
+                                                    <span className="text-xs font-bold text-muted-foreground">
+                                                        {CURRENCY_LABEL}
+                                                    </span>
+                                                </span>
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap text-sm font-black text-success font-number">
+                                                {formatMoney(c.current)}
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap text-sm font-black text-warning font-number">
+                                                {formatMoney(c.days_30_60)}
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap text-sm font-black text-warning font-number">
+                                                {formatMoney(c.days_60_90)}
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle whitespace-nowrap text-sm font-black text-destructive font-number">
+                                                {formatMoney(c.over_90)}
+                                            </td>
+
+                                            <td className="py-3.5 px-4 align-middle border-s border-borderSubtle text-center whitespace-nowrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        toggleExpand(c.customer_id);
+                                                    }}
+                                                    className={cn(
+                                                        buttonVariants({
+                                                            variant: isExpanded
+                                                                ? 'dashboard-primary'
+                                                                : 'dashboard-soft',
+                                                            size: 'dashboard-xs',
+                                                        }),
+                                                        'cursor-pointer gap-2'
+                                                    )}
+                                                >
+                                                    <ChevronLeft
+                                                        className={cn(
+                                                            'w-4 h-4 transition-transform duration-200',
+                                                            isExpanded && '-rotate-90'
+                                                        )}
+                                                    />
+                                                    <span>
+                                                        {isExpanded
+                                                            ? 'إخفاء الحركات'
+                                                            : 'عرض الحركات'}
+                                                    </span>
+                                                    <span
+                                                        className={cn(
+                                                            'px-1.5 py-0.5 rounded-badge text-[11px] font-black font-number',
+                                                            isExpanded
+                                                                ? 'bg-white/25 text-current'
+                                                                : 'bg-primary text-primary-foreground'
+                                                        )}
+                                                    >
+                                                        {formatQuantity(totalMovements)}
+                                                    </span>
+                                                </button>
+                                            </td>
+                                        </tr>
+
+                                        {isExpanded && (
+                                            <tr className="border-t border-borderSubtle bg-black/[0.02] dark:bg-white/[0.02] modern:bg-surface-subtle">
+                                                <td colSpan={7} className="p-4 sm:p-5">
+                                                    <div className="rounded-card bg-card border border-borderSubtle p-4 sm:p-5 flex flex-col gap-4 shadow-sm">
+                                                        {/* Customer Account Strip */}
+                                                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-borderSubtle pb-4">
+                                                            <div className="flex items-center gap-3">
+                                                                <span className="w-10 h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                                                    <Users className="w-5 h-5" />
+                                                                </span>
+                                                                <div>
+                                                                    <h4 className="text-base font-black text-foreground">
+                                                                        كشف حساب العميل:{' '}
+                                                                        <span className="text-primary">
+                                                                            {c.customer_name}
+                                                                        </span>
+                                                                    </h4>
+                                                                    <p className="text-xs font-semibold text-muted-foreground">
+                                                                        سجل الفواتير، الدفعات، التسويات، والمرتجعات
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+
+                                                            {(() => {
+                                                                const openingBalance =
+                                                                    loadedMovements.find(
+                                                                        (m) =>
+                                                                            m.type ===
+                                                                            'opening_balance'
+                                                                    )?.amount ?? 0;
+
+                                                                const cols = [
+                                                                    ...(Math.abs(openingBalance) >
+                                                                    0.001
+                                                                        ? [
+                                                                              {
+                                                                                  label: 'رصيد سابق',
+                                                                                  val: openingBalance,
+                                                                                  cls: 'text-foreground',
+                                                                                  highlight: false,
+                                                                              },
+                                                                          ]
+                                                                        : []),
+                                                                    {
+                                                                        label: 'الفواتير (+)',
+                                                                        val: c.total_invoiced,
+                                                                        cls: 'text-destructive',
+                                                                        highlight: false,
+                                                                    },
+                                                                    {
+                                                                        label: 'التسويات (+)',
+                                                                        val: c.total_settled,
+                                                                        cls: 'text-info',
+                                                                        highlight: false,
+                                                                    },
+                                                                    {
+                                                                        label: 'المسدد (-)',
+                                                                        val: c.total_paid,
+                                                                        cls: 'text-success',
+                                                                        highlight: false,
+                                                                    },
+                                                                    {
+                                                                        label: 'المرتجعات (-)',
+                                                                        val: c.total_returned,
+                                                                        cls: 'text-warning',
+                                                                        highlight: false,
+                                                                    },
+                                                                    {
+                                                                        label: 'المتبقي (=)',
+                                                                        val: c.total_debt,
+                                                                        cls: 'text-primary',
+                                                                        highlight: true,
+                                                                    },
+                                                                ];
+
+                                                                return (
+                                                                    <div className="rounded-control border border-borderSubtle bg-surface-subtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] flex flex-wrap lg:flex-nowrap overflow-hidden divide-x divide-x-reverse divide-borderSubtle">
+                                                                        {cols.map((col) => (
+                                                                            <div
+                                                                                key={col.label}
+                                                                                className={cn(
+                                                                                    'px-4 py-2.5 flex flex-col gap-0.5 min-w-[115px] flex-1',
+                                                                                    col.highlight &&
+                                                                                        'bg-primary/10'
+                                                                                )}
+                                                                            >
+                                                                                <span
+                                                                                    className={cn(
+                                                                                        'text-[11px] font-bold whitespace-nowrap',
+                                                                                        col.highlight
+                                                                                            ? 'text-primary'
+                                                                                            : 'text-muted-foreground'
+                                                                                    )}
+                                                                                >
+                                                                                    {col.label}
+                                                                                </span>
+                                                                                <span
+                                                                                    className={cn(
+                                                                                        'text-sm font-black font-number whitespace-nowrap',
+                                                                                        col.cls
+                                                                                    )}
+                                                                                >
+                                                                                    {formatMoney(
+                                                                                        col.val
+                                                                                    )}{' '}
+                                                                                    <span className="text-[11px] font-bold text-muted-foreground">
+                                                                                        {
+                                                                                            CURRENCY_LABEL
+                                                                                        }
+                                                                                    </span>
+                                                                                </span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                );
+                                                            })()}
+                                                        </div>
+
+                                                        {/* Customer Movements Subtable */}
+                                                        <DashboardDataTable
+                                                            minWidthClass="min-w-[740px]"
+                                                            isEmpty={loadedMovements.length === 0}
+                                                            emptyState={
+                                                                <div className="py-8 text-center flex flex-col items-center gap-2">
+                                                                    <History className="w-8 h-8 text-muted-foreground/50" />
+                                                                    <p className="text-sm font-black text-muted-foreground">
+                                                                        لا توجد حركات مسجلة لهذا العميل
+                                                                    </p>
+                                                                </div>
+                                                            }
+                                                            headerRow={
+                                                                <>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground whitespace-nowrap">
+                                                                        المرجع
+                                                                    </th>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                                        النوع
+                                                                    </th>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                                        التاريخ
+                                                                    </th>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                                        المبلغ
+                                                                    </th>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                                        عمر الحركة
+                                                                    </th>
+                                                                    <th className="py-3 px-3.5 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
+                                                                        الرصيد التراكمي
+                                                                    </th>
+                                                                </>
+                                                            }
+                                                        >
+                                                            {loadedMovements.map((m, idx) => {
+                                                                const cfg =
+                                                                    typeConfig[m.type] ??
+                                                                    typeConfig.invoice;
+                                                                return (
+                                                                    <tr
+                                                                        key={`${m.ref}-${idx}`}
+                                                                        className="border-t border-borderSubtle hover:bg-primary/5 transition-colors"
+                                                                    >
+                                                                        <td className="py-3 px-3.5 text-sm font-black text-primary font-number whitespace-nowrap">
+                                                                            <span className="inline-flex items-center gap-1.5">
+                                                                                <FileText className="w-3.5 h-3.5 opacity-70" />
+                                                                                <span>{m.ref}</span>
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="py-3 px-3.5 border-s border-borderSubtle whitespace-nowrap">
+                                                                            <span
+                                                                                className={cn(
+                                                                                    'inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black border',
+                                                                                    cfg.badgeCls
+                                                                                )}
+                                                                            >
+                                                                                {cfg.label}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="py-3 px-3.5 border-s border-borderSubtle text-xs font-bold text-muted-foreground font-number whitespace-nowrap">
+                                                                            {m.date
+                                                                                ? m.date.slice(
+                                                                                      0,
+                                                                                      10
+                                                                                  )
+                                                                                : '—'}
+                                                                        </td>
+                                                                        <td
+                                                                            className={cn(
+                                                                                'py-3 px-3.5 border-s border-borderSubtle text-sm font-number whitespace-nowrap',
+                                                                                cfg.amountCls
+                                                                            )}
+                                                                        >
+                                                                            {m.amount > 0
+                                                                                ? '+'
+                                                                                : ''}
+                                                                            {formatMoney(m.amount)}{' '}
+                                                                            <span className="text-xs font-bold text-muted-foreground">
+                                                                                {CURRENCY_LABEL}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="py-3 px-3.5 border-s border-borderSubtle text-xs font-bold text-muted-foreground font-number whitespace-nowrap">
+                                                                            {m.days_old !== null
+                                                                                ? `${formatQuantity(m.days_old)} يوم`
+                                                                                : '—'}
+                                                                        </td>
+                                                                        <td className="py-3 px-3.5 border-s border-borderSubtle text-sm font-black text-foreground font-number whitespace-nowrap">
+                                                                            {formatMoney(m.balance)}{' '}
+                                                                            <span className="text-xs font-bold text-muted-foreground">
+                                                                                {CURRENCY_LABEL}
+                                                                            </span>
+                                                                        </td>
+                                                                    </tr>
+                                                                );
+                                                            })}
+                                                        </DashboardDataTable>
+
+                                                        {canLoadMore && (
+                                                            <div className="pt-1 flex items-center justify-center">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        handleLoadMoreMovements(c)
+                                                                    }
+                                                                    disabled={
+                                                                        loadingCustomerMap[
+                                                                            c.customer_id
+                                                                        ]
+                                                                    }
+                                                                    className={cn(
+                                                                        buttonVariants({
+                                                                            variant:
+                                                                                'dashboard-primary',
+                                                                            size: 'dashboard-sm',
+                                                                        }),
+                                                                        'cursor-pointer gap-2 disabled:opacity-60'
+                                                                    )}
+                                                                >
+                                                                    {loadingCustomerMap[
+                                                                        c.customer_id
+                                                                    ] ? (
+                                                                        <>
+                                                                            <RotateCcw className="w-4 h-4 animate-spin" />
+                                                                            <span>
+                                                                                جاري تحميل 30 حركة
+                                                                                إضافية...
+                                                                            </span>
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            <Download className="w-4 h-4" />
+                                                                            <span className="font-number">
+                                                                                تحميل المزيد (تم
+                                                                                عرض{' '}
+                                                                                {formatQuantity(
+                                                                                    loadedMovements.length
+                                                                                )}{' '}
+                                                                                من أصل{' '}
+                                                                                {formatQuantity(
+                                                                                    totalMovements
+                                                                                )}
+                                                                                )
+                                                                            </span>
+                                                                        </>
+                                                                    )}
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </DashboardDataTable>
+                    </div>
+                </SpatialCard>
             </div>
+
+            <CustomerAgingFilterDrawer
+                isOpen={isFilterOpen}
+                onClose={() => setIsFilterOpen(false)}
+                activeCount={activeFilterCount}
+                customerId={customerId}
+                setCustomerId={setCustomerId}
+                dateFrom={dateFrom}
+                setDateFrom={setDateFrom}
+                dateTo={dateTo}
+                setDateTo={setDateTo}
+                showAllHistory={showAllHistory}
+                setShowAllHistory={setShowAllHistory}
+                customers={customers}
+                onApply={applyFilter}
+                onReset={resetFilter}
+            />
         </AppShell>
     );
 }

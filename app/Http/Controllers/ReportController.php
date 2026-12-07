@@ -434,7 +434,7 @@ class ReportController extends Controller
         $showAllHistory = $request->boolean('show_all_history');
 
         return Inertia::render('Reports/CustomerAging', [
-            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name']),
+            'customers' => fn() => \App\Models\Customer::orderBy('name')->get(['id', 'name']),
             'filters'   => compact('customerId', 'dateFrom', 'dateTo', 'showAllHistory'),
             'data'      => $this->reports->customerAging($customerId, $dateFrom, $dateTo, $showAllHistory),
         ]);
@@ -448,6 +448,10 @@ class ReportController extends Controller
         $dateFrom       = $request->input('date_from');
         $dateTo         = $request->input('date_to');
         $showAllHistory = $request->boolean('show_all_history');
+
+        if (!$customerId) {
+            return response()->json(['movements' => [], 'has_more' => false, 'next_offset' => $offset]);
+        }
 
         $result = $this->reports->loadMoreCustomerMovements(
             $customerId,
