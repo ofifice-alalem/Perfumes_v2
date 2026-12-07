@@ -1777,22 +1777,20 @@ class ReportRepository implements ReportRepositoryInterface
                 ->where('products.category_id', $categoryId));
         }
 
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $query->whereExists(fn($q) => $q->from('purchase_items')
                 ->join('products', 'products.id', '=', 'purchase_items.product_id')
                 ->whereColumn('purchase_items.purchase_id', 'purchases.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
@@ -1810,11 +1808,15 @@ class ReportRepository implements ReportRepositoryInterface
 
         $base = $this->purchasesQuery($dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
 
-        $totalPurchases  = (float) (clone $base)->sum('purchases.total');
-        $purchasesCount  = (int)   (clone $base)->count();
-        $totalPaid       = (float) (clone $base)->sum('purchases.paid_amount');
-        $totalDue        = (float) (clone $base)->sum('purchases.due_amount');
-        $avgPurchase     = $purchasesCount > 0 ? round($totalPurchases / $purchasesCount, 2) : 0;
+        $summary = (clone $base)
+            ->selectRaw('COALESCE(SUM(purchases.total), 0) as total_purchases, COUNT(*) as purchases_count, COALESCE(SUM(purchases.paid_amount), 0) as total_paid, COALESCE(SUM(purchases.due_amount), 0) as total_due')
+            ->first();
+
+        $totalPurchases = (float) ($summary->total_purchases ?? 0);
+        $purchasesCount = (int)   ($summary->purchases_count ?? 0);
+        $totalPaid      = (float) ($summary->total_paid ?? 0);
+        $totalDue       = (float) ($summary->total_due ?? 0);
+        $avgPurchase    = $purchasesCount > 0 ? round($totalPurchases / $purchasesCount, 2) : 0;
 
         $dailyRows = (clone $base)
             ->select(DB::raw('DATE(purchases.created_at) as date'), DB::raw('SUM(purchases.total) as total'), DB::raw('COUNT(*) as count'))
@@ -1836,12 +1838,17 @@ class ReportRepository implements ReportRepositoryInterface
 
         $comparison = null;
         if ($compare && $df && $dt) {
-            $diffDays = \Carbon\Carbon::parse($df)->diffInDays(\Carbon\Carbon::parse($dt)) + 1;
-            $prevDf   = \Carbon\Carbon::parse($df)->subDays($diffDays)->toDateTimeString();
-            $prevDt   = \Carbon\Carbon::parse($df)->subSecond()->toDateTimeString();
-            $prevBase = $this->purchasesQuery(substr($prevDf, 0, 10), substr($prevDt, 0, 10), $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
-            $prevTotal = (float) (clone $prevBase)->sum('purchases.total');
-            $prevCount = (int)   (clone $prevBase)->count();
+            $start     = \Carbon\Carbon::parse($dateFrom)->startOfDay();
+            $end       = \Carbon\Carbon::parse($dateTo)->startOfDay();
+            $diffDays  = (int) $start->diffInDays($end) + 1;
+            $prevDf    = $start->copy()->subDays($diffDays)->toDateString();
+            $prevDt    = $start->copy()->subDay()->toDateString();
+            $prevBase  = $this->purchasesQuery($prevDf, $prevDt, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
+            $prevSummary = (clone $prevBase)
+                ->selectRaw('COALESCE(SUM(purchases.total), 0) as total_purchases, COUNT(*) as purchases_count')
+                ->first();
+            $prevTotal = (float) ($prevSummary->total_purchases ?? 0);
+            $prevCount = (int)   ($prevSummary->purchases_count ?? 0);
             $comparison = [
                 'total_purchases'  => $prevTotal,
                 'purchases_count'  => $prevCount,
@@ -1849,15 +1856,18 @@ class ReportRepository implements ReportRepositoryInterface
             ];
         }
 
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
         $includedProducts = [];
-        if (!empty($filterProductIds) || !empty($searchName)) {
-            $includedProducts = DB::table('products')->where(function($sub) use ($filterProductIds, $searchName) {
-                if (!empty($filterProductIds)) $sub->whereIn('id', $filterProductIds);
-                if ($searchName) {
-                    foreach (explode(',', $searchName) as $term) {
-                        $term = trim($term);
-                        if ($term !== '') $sub->orWhere('name', 'like', '%' . $term . '%');
-                    }
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
+            $includedProducts = DB::table('products')->where(function($sub) use ($filterProductIds, $searchTerms) {
+                if (!empty($filterProductIds)) {
+                    $sub->whereIn('id', $filterProductIds);
+                }
+                foreach ($searchTerms as $term) {
+                    $sub->orWhere('name', 'like', '%' . $term . '%');
                 }
             })->get(['id', 'name'])->toArray();
         }
