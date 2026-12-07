@@ -1945,29 +1945,35 @@ class ReportRepository implements ReportRepositoryInterface
                 ->where('products.category_id', $categoryId));
         }
 
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $purchasesQuery->whereExists(fn($q) => $q->from('purchase_items')
                 ->join('products', 'products.id', '=', 'purchase_items.product_id')
                 ->whereColumn('purchase_items.purchase_id', 'purchases.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
 
         $purchases = $purchasesQuery
             ->join('suppliers', 'suppliers.id', '=', 'purchases.supplier_id')
-            ->select('purchases.id', 'purchases.total', 'purchases.created_at', 'suppliers.id as supplier_id', 'suppliers.name as supplier_name')
+            ->select(
+                'purchases.id',
+                'purchases.total',
+                'purchases.paid_amount',
+                'purchases.due_amount',
+                'purchases.created_at',
+                'suppliers.id as supplier_id',
+                'suppliers.name as supplier_name'
+            )
             ->orderBy('purchases.created_at')
             ->get();
 
@@ -1989,7 +1995,8 @@ class ReportRepository implements ReportRepositoryInterface
                     'products.name as product_name',
                     'purchase_items.unit_cost',
                     DB::raw('MIN(purchase_items.quantity) as quantity'),
-                    DB::raw('COUNT(*) as count')
+                    DB::raw('COUNT(*) as count'),
+                    DB::raw('SUM(purchase_items.line_total) as line_total')
                 )
                 ->groupBy('purchase_items.purchase_id', 'products.id', 'products.name', 'purchase_items.unit_cost')
                 ->get();
@@ -2020,6 +2027,12 @@ class ReportRepository implements ReportRepositoryInterface
 
         $suppliersData = [];
         foreach ($purchases as $p) {
+            $pItems = $itemsByPurchase[$p->id] ?? [];
+            if (empty($pItems) && $categoryId) {
+                // If category filter was applied, and this purchase has NO items for that category, skip adding to result
+                continue;
+            }
+
             $sid = $p->supplier_id;
             if (!isset($suppliersData[$sid])) {
                 $suppliersData[$sid] = [
@@ -2027,27 +2040,27 @@ class ReportRepository implements ReportRepositoryInterface
                     'supplier_name'  => $p->supplier_name,
                     'purchase_count' => 0,
                     'total_amount'   => 0,
+                    'total_paid'     => 0,
+                    'total_due'      => 0,
                     'purchases'      => []
                 ];
-            }
-            
-            $pItems = $itemsByPurchase[$p->id] ?? [];
-            if (empty($pItems) && $categoryId) {
-                // If category filter was applied, and this purchase has NO items for that category, skip adding to result
-                continue;
             }
 
             if ($invoicesLimitPerSupplier === null || count($suppliersData[$sid]['purchases']) < $invoicesLimitPerSupplier) {
                 $suppliersData[$sid]['purchases'][] = [
-                    'id'    => $p->id,
-                    'total' => (float) $p->total,
-                    'date'  => $p->created_at,
-                    'items' => $pItems,
+                    'id'          => $p->id,
+                    'total'       => (float) $p->total,
+                    'paid_amount' => (float) ($p->paid_amount ?? 0),
+                    'due_amount'  => (float) ($p->due_amount ?? 0),
+                    'date'        => $p->created_at,
+                    'items'       => $pItems,
                 ];
             }
             
             $suppliersData[$sid]['purchase_count']++;
             $suppliersData[$sid]['total_amount'] += (float)$p->total;
+            $suppliersData[$sid]['total_paid']   += (float)($p->paid_amount ?? 0);
+            $suppliersData[$sid]['total_due']    += (float)($p->due_amount ?? 0);
         }
 
         $result = array_values($suppliersData);
@@ -2085,22 +2098,20 @@ class ReportRepository implements ReportRepositoryInterface
                 ->where('products.category_id', $categoryId));
         }
 
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $purchasesQuery->whereExists(fn($q) => $q->from('purchase_items')
                 ->join('products', 'products.id', '=', 'purchase_items.product_id')
                 ->whereColumn('purchase_items.purchase_id', 'purchases.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
@@ -2108,7 +2119,7 @@ class ReportRepository implements ReportRepositoryInterface
         $totalPurchases = (clone $purchasesQuery)->count();
 
         $purchases = (clone $purchasesQuery)
-            ->select('purchases.id', 'purchases.total', 'purchases.created_at')
+            ->select('purchases.id', 'purchases.total', 'purchases.paid_amount', 'purchases.due_amount', 'purchases.created_at')
             ->orderBy('purchases.created_at')
             ->skip($offset)
             ->take($limit)
@@ -2134,7 +2145,8 @@ class ReportRepository implements ReportRepositoryInterface
                 'products.name as product_name',
                 'purchase_items.unit_cost',
                 DB::raw('MIN(purchase_items.quantity) as quantity'),
-                DB::raw('COUNT(*) as count')
+                DB::raw('COUNT(*) as count'),
+                DB::raw('SUM(purchase_items.line_total) as line_total')
             )
             ->groupBy('purchase_items.purchase_id', 'products.id', 'products.name', 'purchase_items.unit_cost')
             ->get();
@@ -2166,10 +2178,12 @@ class ReportRepository implements ReportRepositoryInterface
                 continue;
             }
             $purchasesFormatted[] = [
-                'id'    => $p->id,
-                'total' => (float) $p->total,
-                'date'  => $p->created_at,
-                'items' => $pItems,
+                'id'          => $p->id,
+                'total'       => (float) $p->total,
+                'paid_amount' => (float) ($p->paid_amount ?? 0),
+                'due_amount'  => (float) ($p->due_amount ?? 0),
+                'date'        => $p->created_at,
+                'items'       => $pItems,
             ];
         }
 

@@ -763,16 +763,21 @@ class ReportController extends Controller
 
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
+
+        $data = $this->reports->purchasesSupplierInvoices($dateFrom, $dateTo, $userId, $supplierId, $categoryId, $productIds, $searchName);
+        $totalPaid = array_sum(array_column($data, 'total_paid'));
+        $paymentMethodsBreakdown = $this->reports->getPurchasesPaymentMethodsBreakdown($dateFrom, $dateTo, $userId, $supplierId, null, $categoryId, $productIds, $searchName, (float)$totalPaid);
 
         return Inertia::render('Reports/PurchasesSupplierInvoices', [
-            'includedProducts' => $this->reports->getIncludedProducts($productIds, $searchName),
-            'users'      => \App\Models\User::orderBy('name')->get(['id', 'name']),
-            'suppliers'  => \App\Models\Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
-            'products'   => \App\Models\Product::orderBy('name')->get(['id', 'name']),
-            'filters'    => compact('dateFrom', 'dateTo', 'userId', 'supplierId', 'categoryId', 'productIds', 'searchName'),
-            'data'       => $this->reports->purchasesSupplierInvoices($dateFrom, $dateTo, $userId, $supplierId, $categoryId, $productIds, $searchName),
+            'includedProducts'        => $this->reports->getIncludedProducts($productIds, $searchName),
+            'users'                   => fn() => \App\Models\User::orderBy('name')->get(['id', 'name']),
+            'suppliers'               => fn() => \App\Models\Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'categories'              => fn() => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'products'                => fn() => \App\Models\Product::orderBy('name')->get(['id', 'name']),
+            'filters'                 => compact('dateFrom', 'dateTo', 'userId', 'supplierId', 'categoryId', 'productIds', 'searchName'),
+            'data'                    => $data,
+            'paymentMethodsBreakdown' => $paymentMethodsBreakdown,
         ]);
     }
 
@@ -789,7 +794,7 @@ class ReportController extends Controller
 
         $productIds = $request->input('product_ids', []);
         if (is_string($productIds)) $productIds = explode(',', $productIds);
-        $productIds = array_filter(array_map('intval', (array)$productIds));
+        $productIds = array_values(array_filter(array_map('intval', (array)$productIds)));
 
         $result = $this->reports->loadMoreSupplierInvoices(
             $supplierId,
