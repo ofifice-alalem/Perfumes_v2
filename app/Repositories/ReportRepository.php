@@ -26,11 +26,12 @@ class ReportRepository implements ReportRepositoryInterface
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
-        $dateFrom = $dateFrom ? $dateFrom . ' 00:00:00' : null;
-        $dateTo   = $dateTo   ? $dateTo   . ' 23:59:59' : null;
+        $rawDateFrom = $dateFrom;
+        $dateFrom = $dateFrom ? Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s') : null;
+        $dateTo   = $dateTo   ? Carbon::parse($dateTo)->endOfDay()->format('Y-m-d H:i:s') : null;
 
         // ── حساب رصيد أول الفترة ──────────────────────────────────────────
-        $currentStock = DB::table('products')->where('id', $productId)->value('stock') ?? 0;
+        $currentStock = (float) (DB::table('products')->where('id', $productId)->value('stock') ?? 0);
 
         // كل الحركات من date_from (أو من البداية) حتى الآن (لطرحها من الرصيد الحالي)
         $purchasesAfter = DB::table('purchase_items')
@@ -201,10 +202,11 @@ class ReportRepository implements ReportRepositoryInterface
                 $openingDate = \Carbon\Carbon::parse($firstMovementDate)->subSecond()->format('Y-m-d H:i:s');
             }
         } else {
-            $openingDate = \Carbon\Carbon::parse($dateFrom)->subSecond()->format('Y-m-d H:i:s');
+            $openingDate = Carbon::parse($dateFrom)->subSecond()->format('Y-m-d H:i:s');
+            $endOfStartDate = Carbon::parse($rawDateFrom)->endOfDay()->format('Y-m-d H:i:s');
 
             $latestSnapshotBeforeDate = DB::table('period_snapshots')
-                ->where('created_at', '<=', $dateFrom . ' 23:59:59')
+                ->where('created_at', '<=', $endOfStartDate)
                 ->orderBy('id', 'desc')
                 ->first();
             
@@ -243,6 +245,32 @@ class ReportRepository implements ReportRepositoryInterface
 
         $allMovements = $result->values();
         $totalMovementsCount = count($allMovements);
+
+        $inQty = 0.0;
+        $outQty = 0.0;
+        $actualMovementsCount = 0;
+        $byType = [
+            'purchase'   => ['count' => 0, 'qty' => 0.0],
+            'sale'       => ['count' => 0, 'qty' => 0.0],
+            'return_in'  => ['count' => 0, 'qty' => 0.0],
+            'return_out' => ['count' => 0, 'qty' => 0.0],
+            'waste'      => ['count' => 0, 'qty' => 0.0],
+        ];
+        foreach ($allMovements as $m) {
+            if ($m['type'] === 'opening_balance') continue;
+            $actualMovementsCount++;
+            if ($m['quantity'] > 0) $inQty += $m['quantity'];
+            elseif ($m['quantity'] < 0) $outQty += abs($m['quantity']);
+            if (isset($byType[$m['type']])) {
+                $byType[$m['type']]['count']++;
+                $byType[$m['type']]['qty'] += abs($m['quantity']);
+            }
+        }
+
+        foreach ($byType as $k => $v) {
+            $byType[$k]['qty'] = round($v['qty'], 2);
+        }
+
         $slicedMovements = $limit !== null ? $allMovements->take($limit)->all() : $allMovements->all();
 
         return [
@@ -250,6 +278,12 @@ class ReportRepository implements ReportRepositoryInterface
             'movements'             => $slicedMovements,
             'total_movements_count' => $totalMovementsCount,
             'closing_stock'         => round($balance, 2),
+            'summary'               => [
+                'in_qty'                 => round($inQty, 2),
+                'out_qty'                => round($outQty, 2),
+                'actual_movements_count' => $actualMovementsCount,
+                'by_type'                => $byType,
+            ],
         ];
     }
 

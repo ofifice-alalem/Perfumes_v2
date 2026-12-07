@@ -139,16 +139,16 @@ class ReportController extends Controller
         $dateTo    = $request->input('date_to');
         $type      = $request->input('type');
 
-        $data = $productId
-            ? $this->reports->productMovement($productId, $dateFrom, $dateTo, $type)
-            : null;
-
         $product = $productId
             ? Product::with('category')->find($productId)
             : null;
 
+        $data = ($productId && $product)
+            ? $this->reports->productMovement($productId, $dateFrom, $dateTo, $type)
+            : null;
+
         return Inertia::render('Reports/ProductMovement', [
-            'products' => Product::with('category')->orderBy('name')->get(['id', 'name', 'stock', 'category_id', 'qrcode']),
+            'products' => fn() => Product::with('category')->orderBy('name')->get(['id', 'name', 'stock', 'category_id', 'qrcode']),
             'product'  => $product,
             'filters'  => compact('productId', 'dateFrom', 'dateTo', 'type'),
             'data'     => $data,
