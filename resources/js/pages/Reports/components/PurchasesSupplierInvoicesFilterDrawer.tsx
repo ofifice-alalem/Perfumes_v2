@@ -163,6 +163,7 @@ export function PurchasesSupplierInvoicesFilterDrawer({
                     </h4>
 
                     <ModernMultiSelect
+                        compact
                         label="المنتجات أو البحث بالاسم"
                         placeholder="الكل (اختر منتجاً أو اكتب للبحث...)"
                         options={products.map((p) => ({ value: String(p.id), label: p.name }))}

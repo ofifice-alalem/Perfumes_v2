@@ -31,7 +31,7 @@ const buttonVariants = cva(
         "dashboard-success-solid":
           "rounded-control modern:rounded-control bg-success text-success-foreground font-black hover:bg-success/90 active:scale-95 modern:font-bold",
         "dashboard-destructive":
-          "rounded-control modern:rounded-control bg-destructive/15 text-destructive border legacy:border-2 border-destructive/30 font-black hover:bg-destructive hover:text-destructive-foreground active:scale-95 modern:font-bold",
+          "rounded-control modern:rounded-control bg-destructive/12 dark:bg-destructive/22 text-[hsl(var(--destructive-text))] border legacy:border-2 border-destructive/40 dark:border-destructive/60 font-black hover:bg-destructive hover:text-destructive-foreground active:scale-95 modern:font-bold",
         "dashboard-destructive-solid":
           "rounded-control modern:rounded-control bg-destructive text-destructive-foreground font-black hover:bg-destructive/90 active:scale-95 modern:font-bold",
       },

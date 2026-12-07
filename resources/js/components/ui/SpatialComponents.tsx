@@ -407,6 +407,7 @@ export function ModernMultiSelect({
   values,
   allowFreeText = false,
   enableVirtualKeyboard = true,
+  compact = false,
 }: {
   label: string;
   options: { value: string; label: string; meta?: string; badge?: string; searchKey?: string }[];
@@ -417,6 +418,7 @@ export function ModernMultiSelect({
   values?: string[];
   allowFreeText?: boolean;
   enableVirtualKeyboard?: boolean;
+  compact?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>(values !== undefined ? values : defaultValues);
@@ -589,8 +591,18 @@ export function ModernMultiSelect({
   );
 
   return (
-    <div className={`flex flex-col gap-2 modern:gap-1.5 ${className}`} ref={ref}>
-      {label && <label className="text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal">{label}</label>}
+    <div className={`${compact ? 'flex flex-col gap-1.5' : 'flex flex-col gap-2 modern:gap-1.5'} ${className}`} ref={ref}>
+      {label && (
+        <label
+          className={
+            compact
+              ? 'text-sm font-bold text-foreground'
+              : 'text-xs modern:text-sm font-bold text-foreground uppercase tracking-widest modern:tracking-normal'
+          }
+        >
+          {label}
+        </label>
+      )}
       <div className="relative">
         <div ref={triggerRef}
           onClick={() => {
@@ -599,16 +611,35 @@ export function ModernMultiSelect({
             }
             setIsOpen(!isOpen);
           }}
-          className={`spatial-input min-h-[64px] sm:min-h-[80px] modern:min-h-[44px] rounded-control px-5 sm:px-6 modern:px-3.5 py-3 modern:py-2 text-base sm:text-lg modern:text-sm font-black modern:font-bold w-full flex items-center justify-between cursor-pointer select-none border-2 modern:border transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
+          className={`spatial-input ${
+            compact
+              ? 'min-h-[44px] rounded-control px-3.5 py-1.5 text-[15px] font-bold border'
+              : 'min-h-[64px] sm:min-h-[80px] modern:min-h-[44px] rounded-control px-5 sm:px-6 modern:px-3.5 py-3 modern:py-2 text-base sm:text-lg modern:text-sm font-black modern:font-bold border-2 modern:border'
+          } w-full flex items-center justify-between cursor-pointer select-none transition-all ${isOpen ? 'ring-2 ring-primary/40 border-primary bg-card shadow-lg modern:shadow-none' : 'hover:border-primary/40'}`}
         >
-          <div className="flex flex-wrap gap-2 flex-1 items-center">
+          <div className="flex flex-wrap gap-1.5 flex-1 items-center min-w-0">
             {selected.length === 0 ? (
-              <span className="text-base sm:text-lg modern:text-sm font-black modern:font-bold text-muted-foreground">{placeholder}</span>
+              <span
+                className={
+                  compact
+                    ? 'text-[15px] font-bold text-muted-foreground truncate'
+                    : 'text-base sm:text-lg modern:text-sm font-black modern:font-bold text-muted-foreground'
+                }
+              >
+                {placeholder}
+              </span>
             ) : (
               selected.map(val => {
                 const opt = options.find(o => o.value === val);
                 return (
-                  <span key={val} className="flex items-center gap-2 px-3.5 py-1.5 modern:px-2.5 modern:py-0.5 rounded-badge bg-primary/15 text-primary text-sm sm:text-base modern:text-xs font-black border border-primary/30">
+                  <span
+                    key={val}
+                    className={
+                      compact
+                        ? 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary text-xs font-black border border-primary/30'
+                        : 'flex items-center gap-2 px-3.5 py-1.5 modern:px-2.5 modern:py-0.5 rounded-badge bg-primary/15 text-primary text-sm sm:text-base modern:text-xs font-black border border-primary/30'
+                    }
+                  >
                     {opt?.label || val}
                     <button type="button" onClick={(e) => { e.stopPropagation(); toggleOption(val); }} className="hover:bg-primary/20 rounded-full p-0.5 transition-colors">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>

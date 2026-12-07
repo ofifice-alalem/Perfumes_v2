@@ -2215,6 +2215,10 @@ class ReportRepository implements ReportRepositoryInterface
         $df = $dateFrom ? $dateFrom . ' 00:00:00' : null;
         $dt = $dateTo   ? $dateTo   . ' 23:59:59' : null;
 
+        $searchTerms = $searchName
+            ? array_values(array_filter(array_map('trim', explode(',', $searchName)), fn($t) => $t !== ''))
+            : [];
+
         // مرتجعات العملاء
         $crQuery = DB::table('invoice_returns')
             ->whereNull('deleted_at')
@@ -2228,28 +2232,23 @@ class ReportRepository implements ReportRepositoryInterface
                 ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
                 ->where('products.category_id', $categoryId));
         }
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $crQuery->whereExists(fn($q) => $q->from('invoice_return_items')
                 ->join('products', 'products.id', '=', 'invoice_return_items.product_id')
                 ->whereColumn('invoice_return_items.invoice_return_id', 'invoice_returns.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
 
-        $customerReturnsTotal = (float) (clone $crQuery)->sum('total');
-        $customerReturnsCount = (int)   (clone $crQuery)->count();
+        $crSummary = (clone $crQuery)->selectRaw('COALESCE(SUM(total), 0) as total, COUNT(*) as count')->first();
+        $customerReturnsTotal = (float) ($crSummary->total ?? 0);
+        $customerReturnsCount = (int)   ($crSummary->count ?? 0);
 
         // مرتجعات الموردين
         $prQuery = DB::table('purchase_returns')
@@ -2264,28 +2263,23 @@ class ReportRepository implements ReportRepositoryInterface
                 ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
                 ->where('products.category_id', $categoryId));
         }
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
             $prQuery->whereExists(fn($q) => $q->from('purchase_return_items')
                 ->join('products', 'products.id', '=', 'purchase_return_items.product_id')
                 ->whereColumn('purchase_return_items.purchase_return_id', 'purchase_returns.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
 
-        $supplierReturnsTotal = (float) (clone $prQuery)->sum('total');
-        $supplierReturnsCount = (int)   (clone $prQuery)->count();
+        $prSummary = (clone $prQuery)->selectRaw('COALESCE(SUM(total), 0) as total, COUNT(*) as count')->first();
+        $supplierReturnsTotal = (float) ($prSummary->total ?? 0);
+        $supplierReturnsCount = (int)   ($prSummary->count ?? 0);
 
         // مبيعات للمقارنة
         $salesQuery = DB::table('invoices')
@@ -2294,22 +2288,22 @@ class ReportRepository implements ReportRepositoryInterface
             ->when($dt,         fn($q) => $q->where('created_at', '<=', $dt))
             ->when($userId,     fn($q) => $q->where('user_id', $userId))
             ->when($customerId, fn($q) => $q->where('customer_id', $customerId));
-        if (!empty($filterProductIds) || !empty($searchName)) {
+        if ($categoryId) {
             $salesQuery->whereExists(fn($q) => $q->from('invoice_items')
                 ->join('products', 'products.id', '=', 'invoice_items.product_id')
                 ->whereColumn('invoice_items.invoice_id', 'invoices.id')
-                ->where(function($sub) use ($filterProductIds, $searchName) {
+                ->where('products.category_id', $categoryId));
+        }
+        if (!empty($filterProductIds) || !empty($searchTerms)) {
+            $salesQuery->whereExists(fn($q) => $q->from('invoice_items')
+                ->join('products', 'products.id', '=', 'invoice_items.product_id')
+                ->whereColumn('invoice_items.invoice_id', 'invoices.id')
+                ->where(function($sub) use ($filterProductIds, $searchTerms) {
                     if (!empty($filterProductIds)) {
                         $sub->whereIn('products.id', $filterProductIds);
                     }
-                    if ($searchName) {
-                        $terms = explode(',', $searchName);
-                        foreach ($terms as $term) {
-                            $term = trim($term);
-                            if ($term !== '') {
-                                $sub->orWhere('products.name', 'like', '%' . $term . '%');
-                            }
-                        }
+                    foreach ($searchTerms as $term) {
+                        $sub->orWhere('products.name', 'like', '%' . $term . '%');
                     }
                 }));
         }
