@@ -39,8 +39,21 @@ class PaymentMethod extends Model implements Auditable
         return $this->hasMany(SupplierPayment::class);
     }
 
+    public function settlements(): HasMany
+    {
+        return $this->hasMany(Settlement::class);
+    }
+
+    public function supplierSettlements(): HasMany
+    {
+        return $this->hasMany(SupplierSettlement::class);
+    }
+
     public function hasRelatedRecords(): bool
     {
-        return $this->payments()->exists() || $this->supplierPayments()->exists();
+        return $this->payments()->exists()
+            || $this->supplierPayments()->exists()
+            || $this->settlements()->exists()
+            || $this->supplierSettlements()->exists();
     }
 }

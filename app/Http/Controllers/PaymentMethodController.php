@@ -44,13 +44,13 @@ class PaymentMethodController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
-        $method = $this->paymentMethods->find($id);
+        $method = \App\Models\PaymentMethod::findOrFail($id);
 
         if ($method->hasRelatedRecords()) {
             return back()->with('error', 'لا يمكن حذف وسيلة دفع مرتبطة بدفعات أو تسويات');
         }
 
-        $this->paymentMethods->delete($id);
+        $method->delete();
         $this->clearCache();
 
         return back()->with('success', 'تم حذف وسيلة الدفع بنجاح');

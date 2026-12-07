@@ -9,7 +9,14 @@ class PaymentMethodRepository extends Repository implements PaymentMethodReposit
 {
     public function allOrdered()
     {
-        return $this->model->orderBy('id')->get();
+        return $this->model
+            ->withCount(['payments', 'supplierPayments', 'settlements', 'supplierSettlements'])
+            ->orderBy('id')
+            ->get()
+            ->map(function ($pm) {
+                $pm->has_related = ($pm->payments_count + $pm->supplier_payments_count + $pm->settlements_count + $pm->supplier_settlements_count) > 0;
+                return $pm;
+            });
     }
 
     public function activeOnly()
