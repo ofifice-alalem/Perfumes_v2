@@ -39,7 +39,9 @@ function getMethodTheme(name: string) {
     if (n.includes('كاش') || n.includes('نقدي') || n.includes('نقد') || n.includes('cash')) {
         return {
             icon: Banknote,
-            iconCls: 'bg-success/15 text-success border-success/30',
+            iconCls: 'bg-success/15 text-success border-success/35',
+            cardCls:
+                'bg-gradient-to-br from-success/[0.08] via-success/[0.02] to-transparent border-success/45 dark:border-success/50 legacy:bg-white/80 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle',
         };
     }
     if (
@@ -52,7 +54,9 @@ function getMethodTheme(name: string) {
     ) {
         return {
             icon: CreditCard,
-            iconCls: 'bg-info/15 text-info border-info/30',
+            iconCls: 'bg-info/15 text-info border-info/35',
+            cardCls:
+                'bg-gradient-to-br from-info/[0.08] via-info/[0.02] to-transparent border-info/45 dark:border-info/50 legacy:bg-white/80 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle',
         };
     }
     if (
@@ -64,12 +68,16 @@ function getMethodTheme(name: string) {
     ) {
         return {
             icon: ArrowLeftRight,
-            iconCls: 'bg-warning/15 text-warning border-warning/30',
+            iconCls: 'bg-warning/15 text-warning border-warning/35',
+            cardCls:
+                'bg-gradient-to-br from-warning/[0.08] via-warning/[0.02] to-transparent border-warning/45 dark:border-warning/50 legacy:bg-white/80 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle',
         };
     }
     return {
         icon: Wallet,
-        iconCls: 'bg-primary/15 text-primary border-primary/30',
+        iconCls: 'bg-primary/15 text-primary border-primary/35',
+        cardCls:
+            'bg-gradient-to-br from-primary/[0.08] via-primary/[0.02] to-transparent border-primary/40 dark:border-primary/45 legacy:bg-white/80 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle',
     };
 }
 
@@ -181,20 +189,20 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                 <SpatialCard hideHeader>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                                <CreditCard className="w-6 h-6 modern:w-5 modern:h-5" />
+                            <div className="w-14 h-14 modern:w-10 modern:h-10 rounded-control bg-primary/15 border legacy:border-2 border-primary/30 text-primary flex items-center justify-center shrink-0 shadow-sm modern:shadow-none">
+                                <CreditCard className="w-7 h-7 modern:w-5 modern:h-5" />
                             </div>
 
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2.5 flex-wrap">
-                                    <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight truncate">
+                                    <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground tracking-tight truncate">
                                         وسائل الدفع
                                     </h1>
                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 font-number">
                                         {formatQuantity(paymentMethods.length)} وسيلة
                                     </span>
                                 </div>
-                                <p className="text-xs sm:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
+                                <p className="text-sm modern:text-xs sm:modern:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
                                     إضافة وتعديل وسائل الدفع وتحديد الوسيلة الافتراضية لنقاط البيع
                                 </p>
                             </div>
@@ -210,7 +218,7 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                             className={cn(
                                 buttonVariants({
                                     variant: showCreate ? 'dashboard-secondary' : 'dashboard-primary',
-                                    size: 'dashboard-sm',
+                                    size: 'dashboard',
                                 }),
                                 'cursor-pointer whitespace-nowrap gap-2 shrink-0 self-start sm:self-center'
                             )}
@@ -529,25 +537,28 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                                         <div
                                             key={method.id}
                                             className={cn(
-                                                'p-4 sm:p-5 rounded-control border legacy:border-2 transition-all flex flex-col justify-between gap-4 shadow-sm',
-                                                isDefault
-                                                    ? 'bg-primary/[0.04] dark:bg-primary/[0.08] border-primary/60'
-                                                    : 'legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle'
+                                                'p-5 sm:p-6 modern:p-4 rounded-control border-2 modern:border transition-all flex flex-col justify-between gap-4 shadow-md modern:shadow-sm hover:shadow-lg modern:hover:shadow-md',
+                                                !method.is_active
+                                                    ? 'opacity-80 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.03] modern:bg-surface-subtle legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle'
+                                                    : theme.cardCls,
+                                                isDefault &&
+                                                    method.is_active &&
+                                                    'ring-2 ring-primary/25 border-primary shadow-lg modern:shadow-sm'
                                             )}
                                         >
                                             {/* Header: Icon + Name + Active Toggle */}
                                             <div className="flex items-start justify-between gap-3">
-                                                <div className="flex items-center gap-3 min-w-0">
+                                                <div className="flex items-center gap-3.5 min-w-0">
                                                     <div
                                                         className={cn(
-                                                            'w-11 h-11 rounded-control border flex items-center justify-center shrink-0',
+                                                            'w-14 h-14 modern:w-11 modern:h-11 rounded-control border legacy:border-2 flex items-center justify-center shrink-0 shadow-sm modern:shadow-none',
                                                             theme.iconCls
                                                         )}
                                                     >
-                                                        <IconComponent className="w-5 h-5" />
+                                                        <IconComponent className="w-6 h-6 modern:w-5 modern:h-5" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <h3 className="font-black text-foreground text-base sm:text-lg truncate">
+                                                        <h3 className="font-black text-foreground text-lg sm:text-xl modern:text-base truncate">
                                                             {method.name}
                                                         </h3>
                                                         <span className="text-xs font-bold text-muted-foreground font-number">
@@ -560,23 +571,33 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                                                     type="button"
                                                     onClick={() => toggleStatus(method)}
                                                     className={cn(
-                                                        'px-2.5 py-1 rounded-badge border text-xs font-black transition-all cursor-pointer shrink-0',
+                                                        'px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge border legacy:border-2 text-xs font-black transition-all cursor-pointer shrink-0 flex items-center gap-1.5',
                                                         method.is_active
-                                                            ? 'bg-success/15 text-success border-success/30 hover:bg-success/25'
+                                                            ? 'bg-success/15 text-success border-success/40 hover:bg-success/25'
                                                             : 'bg-card text-muted-foreground border-borderSubtle hover:border-foreground/30'
                                                     )}
                                                     title="اضغط لتغيير الحالة"
                                                 >
-                                                    {method.is_active ? 'نشطة' : 'موقوفة'}
+                                                    <span
+                                                        className={cn(
+                                                            'w-2 h-2 rounded-badge shrink-0',
+                                                            method.is_active
+                                                                ? 'bg-success'
+                                                                : 'bg-muted-foreground'
+                                                        )}
+                                                    />
+                                                    <span>
+                                                        {method.is_active ? 'نشطة' : 'موقوفة'}
+                                                    </span>
                                                 </button>
                                             </div>
 
                                             {/* Default Selection Row */}
                                             <div>
                                                 {isDefault ? (
-                                                    <div className="w-full h-9 px-3 rounded-control bg-primary/15 text-primary border border-primary/30 text-xs font-black flex items-center justify-center gap-1.5">
+                                                    <div className="w-full h-11 modern:h-9 px-3.5 rounded-control bg-primary text-primary-foreground text-sm modern:text-xs font-black flex items-center justify-center gap-2 shadow-sm">
                                                         <Check className="w-4 h-4 shrink-0" />
-                                                        <span>وسيلة الدفع الافتراضية</span>
+                                                        <span>وسيلة الدفع الافتراضية حالياً</span>
                                                     </div>
                                                 ) : method.is_active ? (
                                                     <button
@@ -585,23 +606,23 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                                                         className={cn(
                                                             buttonVariants({
                                                                 variant: 'dashboard-soft',
-                                                                size: 'dashboard-xs',
+                                                                size: 'dashboard-sm',
                                                             }),
-                                                            'w-full h-9 cursor-pointer gap-1.5 text-xs'
+                                                            'w-full h-11 modern:h-9 cursor-pointer gap-2 text-sm modern:text-xs'
                                                         )}
                                                     >
-                                                        <Wallet className="w-3.5 h-3.5 shrink-0" />
+                                                        <Wallet className="w-4 h-4 modern:w-3.5 modern:h-3.5 shrink-0" />
                                                         <span>تحديد كوسيلة افتراضية</span>
                                                     </button>
                                                 ) : (
-                                                    <div className="w-full h-9 px-3 rounded-control border border-dashed border-borderSubtle text-xs font-bold text-muted-foreground flex items-center justify-center">
+                                                    <div className="w-full h-11 modern:h-9 px-3 rounded-control border legacy:border-2 border-dashed border-borderSubtle text-xs font-bold text-muted-foreground flex items-center justify-center">
                                                         غير متاحة للتحديد (موقوفة)
                                                     </div>
                                                 )}
                                             </div>
 
                                             {/* Actions Row */}
-                                            <div className="flex items-center gap-2 pt-3 border-t border-borderSubtle">
+                                            <div className="flex items-center gap-2.5 pt-3.5 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
                                                 <button
                                                     type="button"
                                                     onClick={() => startEdit(method)}
@@ -610,7 +631,7 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                                                             variant: 'dashboard-secondary',
                                                             size: 'dashboard-sm',
                                                         }),
-                                                        'flex-1 cursor-pointer gap-1.5'
+                                                        'flex-1 cursor-pointer gap-2'
                                                     )}
                                                 >
                                                     <Pencil className="w-4 h-4 shrink-0" />
@@ -633,7 +654,7 @@ export default function PaymentMethodsIndex({ paymentMethods, flash: propFlash }
                                                                     variant: 'dashboard-destructive',
                                                                     size: 'dashboard-sm',
                                                                 }),
-                                                                'w-full cursor-pointer gap-1.5'
+                                                                'w-full cursor-pointer gap-2'
                                                             )}
                                                             title={
                                                                 method.has_related
