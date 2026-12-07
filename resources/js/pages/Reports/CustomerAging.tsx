@@ -280,7 +280,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
     }, [data]);
 
     const innerCardCls =
-        'rounded-card p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
+        'rounded-control p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
 
     const agingBuckets = [
         {
@@ -420,7 +420,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
 
                                 {/* Current vs Overdue Highlight Cards */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                    <div className="rounded-card p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
+                                    <div className="rounded-control p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="flex items-center gap-1.5 text-sm font-black text-success">
                                                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -441,7 +441,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
                                         </div>
                                     </div>
 
-                                    <div className="rounded-card p-4 bg-destructive/[0.04] dark:bg-destructive/[0.06] border-2 border-destructive/60 dark:border-destructive/70 shadow-sm flex flex-col justify-between gap-3">
+                                    <div className="rounded-control p-4 bg-destructive/[0.04] dark:bg-destructive/[0.06] border-2 border-destructive/60 dark:border-destructive/70 shadow-sm flex flex-col justify-between gap-3">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="flex items-center gap-1.5 text-sm font-black text-destructive">
                                                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -791,7 +791,7 @@ export default function CustomerAging({ customers, filters, data }: Props) {
                                         {isExpanded && (
                                             <tr className="border-t border-borderSubtle bg-black/[0.02] dark:bg-white/[0.02] modern:bg-surface-subtle">
                                                 <td colSpan={7} className="p-4 sm:p-5">
-                                                    <div className="rounded-card bg-card border border-borderSubtle p-4 sm:p-5 flex flex-col gap-4 shadow-sm">
+                                                    <div className="rounded-control bg-card border border-borderSubtle p-4 sm:p-5 flex flex-col gap-4 shadow-sm">
                                                         {/* Customer Account Strip */}
                                                         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-borderSubtle pb-4">
                                                             <div className="flex items-center gap-3">

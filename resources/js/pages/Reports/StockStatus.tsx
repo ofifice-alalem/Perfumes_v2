@@ -268,7 +268,7 @@ export default function StockStatus({
     } as const;
 
     const innerCardCls =
-        'rounded-card p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
+        'rounded-control p-3.5 shadow-sm border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle';
 
     const statusRows = [
         {
@@ -412,7 +412,7 @@ export default function StockStatus({
 
                                 {/* Store vs Operational Stock Capital Highlight Cards */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                    <div className="rounded-card p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
+                                    <div className="rounded-control p-4 bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm flex flex-col justify-between gap-3">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="flex items-center gap-1.5 text-sm font-black text-success">
                                                 <Package className="w-4 h-4 shrink-0" />
@@ -438,7 +438,7 @@ export default function StockStatus({
                                         </div>
                                     </div>
 
-                                    <div className="rounded-card p-4 bg-warning/[0.04] dark:bg-warning/[0.06] border-2 border-warning/60 dark:border-warning/70 shadow-sm flex flex-col justify-between gap-3">
+                                    <div className="rounded-control p-4 bg-warning/[0.04] dark:bg-warning/[0.06] border-2 border-warning/60 dark:border-warning/70 shadow-sm flex flex-col justify-between gap-3">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="flex items-center gap-1.5 text-sm font-black text-warning">
                                                 <Wrench className="w-4 h-4 shrink-0" />

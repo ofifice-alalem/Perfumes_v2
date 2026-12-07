@@ -493,7 +493,7 @@ class ReportController extends Controller
         $showAllHistory = $request->boolean('show_all_history');
 
         return Inertia::render('Reports/SupplierAging', [
-            'suppliers' => \App\Models\Supplier::orderBy('name')->get(['id', 'name']),
+            'suppliers' => fn() => \App\Models\Supplier::orderBy('name')->get(['id', 'name']),
             'filters'   => compact('supplierId', 'dateFrom', 'dateTo', 'showAllHistory'),
             'data'      => $this->reports->supplierAging($supplierId, $dateFrom, $dateTo, $showAllHistory),
         ]);
@@ -507,6 +507,10 @@ class ReportController extends Controller
         $dateFrom       = $request->input('date_from');
         $dateTo         = $request->input('date_to');
         $showAllHistory = $request->boolean('show_all_history');
+
+        if (!$supplierId) {
+            return response()->json(['movements' => [], 'has_more' => false, 'next_offset' => $offset]);
+        }
 
         $result = $this->reports->loadMoreSupplierMovements(
             $supplierId,
