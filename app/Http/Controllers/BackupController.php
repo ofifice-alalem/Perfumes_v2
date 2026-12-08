@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Permission\PermissionRegistrar;
 use ZipArchive;
 
 class BackupController extends Controller
@@ -20,40 +23,36 @@ class BackupController extends Controller
 
     public function index(): Response
     {
-        if (!is_dir($this->backupDir)) {
-            mkdir($this->backupDir, 0755, true);
-        }
+        $this->ensureBackupDir();
 
         $files = glob($this->backupDir . '/*.zip') ?: [];
 
-        $backups = collect($files)->map(function (string $path) {
-            $filename = basename($path);
-            $note     = null;
+        $backups = collect($files)
+            ->map(function (string $path) {
+                $filename = basename($path);
+                $note     = null;
 
-            $zip = new ZipArchive();
-            if ($zip->open($path) === true) {
-                $idx = $zip->locateName('note.txt');
-                if ($idx !== false) {
-                    $note = $zip->getFromIndex($idx);
+                $zip = new ZipArchive();
+                if ($zip->open($path) === true) {
+                    $idx = $zip->locateName('note.txt');
+                    if ($idx !== false) {
+                        $rawNote = $zip->getFromIndex($idx);
+                        $note    = is_string($rawNote) && trim($rawNote) !== '' ? trim($rawNote) : null;
+                    }
+                    $zip->close();
                 }
-                $zip->close();
-            }
 
-            preg_match('/backup_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_database\.zip/', $filename, $m);
-            $date = isset($m[1]) ? str_replace('_', ' ', str_replace('-', ':', str_replace('_', '-', $m[1]))) : null;
-            if ($date) {
-                // إعادة تنسيق: backup_2026-05-09_14-30-00 → 2026-05-09 14:30:00
-                preg_match('/(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})/', $m[1], $d);
-                $date = isset($d[1]) ? "{$d[1]} {$d[2]}:{$d[3]}:{$d[4]}" : null;
-            }
+                $date = $this->extractBackupDate($filename, $path);
 
-            return [
-                'filename' => $filename,
-                'size'     => $this->formatBytes(filesize($path)),
-                'date'     => $date,
-                'note'     => $note,
-            ];
-        })->sortByDesc('date')->values();
+                return [
+                    'filename' => $filename,
+                    'size'     => $this->formatBytes((int) (filesize($path) ?: 0)),
+                    'date'     => $date,
+                    'note'     => $note,
+                ];
+            })
+            ->sortByDesc('date')
+            ->values();
 
         return Inertia::render('Backups/Index', [
             'backups' => $backups,
@@ -62,81 +61,102 @@ class BackupController extends Controller
 
     public function create(Request $request): RedirectResponse
     {
-        set_time_limit(300);
-        ini_set('memory_limit', '512M');
-        session_write_close();
+        $validated = $request->validate([
+            'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'note.max' => 'الملاحظة يجب ألا تتجاوز 1000 حرف',
+        ]);
 
-        if (!is_dir($this->backupDir)) {
-            mkdir($this->backupDir, 0755, true);
-        }
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
+
+        $this->ensureBackupDir();
 
         $timestamp  = now()->format('Y-m-d_H-i-s');
         $filename   = "backup_{$timestamp}_database.zip";
         $zipPath    = $this->backupDir . '/' . $filename;
-        $sqlTmpPath = storage_path("app/backups/tmp_{$timestamp}.sql");
-
-        $pdo    = DB::connection()->getPdo();
-        $dbName = DB::connection()->getDatabaseName();
+        $sqlTmpPath = storage_path("app/backups/tmp_{$timestamp}_" . uniqid('', true) . '.sql');
 
         $handle = fopen($sqlTmpPath, 'w');
         if (!$handle) {
             return back()->with('error', 'تعذّر إنشاء ملف التخزين المؤقت');
         }
 
-        fwrite($handle, "-- Backup: {$filename}\n");
-        fwrite($handle, "-- Generated: " . now()->toDateTimeString() . "\n\n");
-        fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+        try {
+            $pdo = DB::connection()->getPdo();
 
-        $tables = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+            fwrite($handle, "-- Backup: {$filename}\n");
+            fwrite($handle, '-- Generated: ' . now()->toDateTimeString() . "\n\n");
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\n\n");
 
-        foreach ($tables as $table) {
-            // CREATE TABLE
-            $createRow = $pdo->query("SHOW CREATE TABLE `{$table}`")->fetch(\PDO::FETCH_ASSOC);
-            $createSql = array_values($createRow)[1];
-            fwrite($handle, "DROP TABLE IF EXISTS `{$table}`;\n");
-            fwrite($handle, $createSql . ";\n\n");
+            $tables = $pdo
+                ->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+                ->fetchAll(\PDO::FETCH_COLUMN);
 
-            // INSERT DATA بالدفعات والكتابة المباشرة في الملف
-            $count = (int) $pdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
-            if ($count > 0) {
-                $offset = 0;
-                $chunk  = 500;
-                while ($offset < $count) {
-                    $rows = $pdo->query("SELECT * FROM `{$table}` LIMIT {$chunk} OFFSET {$offset}")->fetchAll(\PDO::FETCH_ASSOC);
-                    if (empty($rows)) break;
+            foreach ($tables as $table) {
+                $createRow = $pdo->query("SHOW CREATE TABLE `{$table}`")->fetch(\PDO::FETCH_ASSOC);
+                $createSql = array_values($createRow)[1];
+                fwrite($handle, "DROP TABLE IF EXISTS `{$table}`;\n");
+                fwrite($handle, $createSql . ";\n\n");
 
-                    $cols   = '`' . implode('`, `', array_keys($rows[0])) . '`';
-                    $values = [];
-                    foreach ($rows as $row) {
-                        $vals = array_map(function ($v) use ($pdo) {
-                            return $v === null ? 'NULL' : $pdo->quote((string) $v);
-                        }, array_values($row));
-                        $values[] = '(' . implode(', ', $vals) . ')';
+                $count = (int) $pdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
+                if ($count > 0) {
+                    $offset = 0;
+                    $chunk  = 500;
+                    while ($offset < $count) {
+                        $rows = $pdo
+                            ->query("SELECT * FROM `{$table}` LIMIT {$chunk} OFFSET {$offset}")
+                            ->fetchAll(\PDO::FETCH_ASSOC);
+                        if (empty($rows)) {
+                            break;
+                        }
+
+                        $cols   = '`' . implode('`, `', array_keys($rows[0])) . '`';
+                        $values = [];
+                        foreach ($rows as $row) {
+                            $vals = array_map(
+                                fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v),
+                                array_values($row)
+                            );
+                            $values[] = '(' . implode(', ', $vals) . ')';
+                        }
+                        fwrite($handle, "INSERT INTO `{$table}` ({$cols}) VALUES\n" . implode(",\n", $values) . ";\n");
+                        $offset += $chunk;
                     }
-                    fwrite($handle, "INSERT INTO `{$table}` ({$cols}) VALUES\n" . implode(",\n", $values) . ";\n");
-                    $offset += $chunk;
+                    fwrite($handle, "\n");
                 }
-                fwrite($handle, "\n");
             }
-        }
 
-        fwrite($handle, "SET FOREIGN_KEY_CHECKS=1;\n");
-        fclose($handle);
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=1;\n");
+            fclose($handle);
+            $handle = null;
 
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+            $zip = new ZipArchive();
+            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                return back()->with('error', 'تعذّر ضغط ملف النسخة الاحتياطية');
+            }
+
             $zip->addFile($sqlTmpPath, 'database.sql');
 
-            $note = trim($request->input('note', ''));
+            $note = trim((string) ($validated['note'] ?? ''));
             if ($note !== '') {
                 $zip->addFromString('note.txt', $note);
             }
 
             $zip->close();
-        }
+        } catch (\Throwable $e) {
+            if (file_exists($zipPath)) {
+                @unlink($zipPath);
+            }
 
-        if (file_exists($sqlTmpPath)) {
-            unlink($sqlTmpPath);
+            return back()->with('error', 'فشل إنشاء النسخة الاحتياطية: ' . $e->getMessage());
+        } finally {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+            if (file_exists($sqlTmpPath)) {
+                @unlink($sqlTmpPath);
+            }
         }
 
         return back()->with('success', 'تم إنشاء النسخة الاحتياطية بنجاح');
@@ -144,86 +164,110 @@ class BackupController extends Controller
 
     public function restore(string $filename): RedirectResponse
     {
-        set_time_limit(0);
-        ini_set('memory_limit', '1G');
-        session_write_close();
+        @set_time_limit(0);
+        @ini_set('memory_limit', '1G');
 
-        $zipPath = $this->backupDir . '/' . basename($filename);
-
-        if (!file_exists($zipPath)) {
-            return back()->with('error', 'الملف غير موجود');
+        $zipPath = $this->resolveBackupPath($filename);
+        if (!$zipPath || !file_exists($zipPath)) {
+            return back()->with('error', 'ملف النسخة الاحتياطية غير موجود');
         }
 
-        $tmpDir = storage_path('app/restore_temp_' . time());
+        $tmpDir = storage_path('app/restore_temp_' . uniqid('', true));
         mkdir($tmpDir, 0755, true);
 
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath) !== true) {
-            rmdir($tmpDir);
-            return back()->with('error', 'تعذّر فتح ملف النسخة الاحتياطية');
-        }
-        $zip->extractTo($tmpDir);
-        $zip->close();
-
-        $sqlFile = $tmpDir . '/database.sql';
-        if (file_exists($sqlFile)) {
-            try {
-                $this->restoreLargeSQL($sqlFile);
-            } catch (\Throwable $e) {
-                $this->deleteDir($tmpDir);
-                return back()->with('error', 'فشل استعادة قاعدة البيانات: ' . $e->getMessage());
+        try {
+            $zip = new ZipArchive();
+            if ($zip->open($zipPath) !== true) {
+                return back()->with('error', 'تعذّر فتح ملف النسخة الاحتياطية');
             }
-        }
+            $zip->extractTo($tmpDir);
+            $zip->close();
 
-        $this->deleteDir($tmpDir);
+            $sqlFile = $tmpDir . '/database.sql';
+            if (!file_exists($sqlFile)) {
+                return back()->with('error', 'ملف النسخة الاحتياطية لا يحتوي على ملف قاعدة بيانات صالح (database.sql)');
+            }
+
+            $this->restoreLargeSQL($sqlFile);
+
+            Cache::flush();
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'فشل استعادة قاعدة البيانات: ' . $e->getMessage());
+        } finally {
+            $this->deleteDir($tmpDir);
+        }
 
         return back()->with('success', 'تمت استعادة النسخة الاحتياطية بنجاح');
     }
 
     public function download(string $filename)
     {
-        $zipPath = $this->backupDir . '/' . basename($filename);
+        $safeName = basename($filename);
+        $zipPath  = $this->resolveBackupPath($safeName);
 
-        if (!file_exists($zipPath)) {
+        if (!$zipPath || !file_exists($zipPath)) {
             abort(404);
         }
 
-        return response()->download($zipPath, $filename, [
+        return response()->download($zipPath, $safeName, [
             'Content-Type' => 'application/zip',
         ]);
     }
 
     public function delete(string $filename): RedirectResponse
     {
-        $zipPath = $this->backupDir . '/' . basename($filename);
+        $zipPath = $this->resolveBackupPath($filename);
 
-        if (file_exists($zipPath)) {
-            unlink($zipPath);
+        if (!$zipPath || !file_exists($zipPath)) {
+            return back()->with('error', 'ملف النسخة الاحتياطية غير موجود');
         }
 
-        return back()->with('success', 'تم حذف النسخة الاحتياطية');
+        unlink($zipPath);
+
+        return back()->with('success', 'تم حذف النسخة الاحتياطية بنجاح');
     }
 
     public function upload(Request $request): RedirectResponse
     {
-        // رفع الحد مؤقتاً للعمليات الكبيرة
         @ini_set('memory_limit', '2048M');
         @ini_set('max_execution_time', '600');
 
         $request->validate([
-            'file' => ['required', 'file', 'mimes:zip', 'max:2097152'], // 2GB
+            'file' => ['required', 'file', 'mimes:zip', 'max:2097152'],
+        ], [
+            'file.required' => 'يرجى اختيار ملف نسخة احتياطية بصيغة ZIP',
+            'file.file'     => 'الملف المرفوع غير صالح',
+            'file.mimes'    => 'يجب أن يكون الملف بصيغة .zip فقط',
+            'file.max'      => 'حجم الملف يتجاوز الحد الأقصى المسموح به (2 جيجابايت)',
         ]);
 
-        if (!is_dir($this->backupDir)) {
-            mkdir($this->backupDir, 0755, true);
+        $this->ensureBackupDir();
+
+        $file = $request->file('file');
+        $zip  = new ZipArchive();
+        if ($zip->open($file->getRealPath()) !== true) {
+            return back()->withErrors([
+                'file' => 'تعذّر فتح الملف المرفوع؛ تأكد من أنه أرشيف ZIP سليم',
+            ]);
         }
 
-        $file     = $request->file('file');
-        $original = $file->getClientOriginalName();
+        $hasSql = $zip->locateName('database.sql') !== false;
+        $zip->close();
 
-        // إذا لم يكن الاسم بالصيغة المعتادة، نعيد تسميته
+        if (!$hasSql) {
+            return back()->withErrors([
+                'file' => 'الملف المرفوع ليس أرشيف نسخة احتياطية صالحاً (يجب أن يحتوي على database.sql)',
+            ]);
+        }
+
+        $original = basename($file->getClientOriginalName());
         if (!preg_match('/^backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_database\.zip$/', $original)) {
             $original = 'backup_' . now()->format('Y-m-d_H-i-s') . '_database.zip';
+        }
+
+        if (file_exists($this->backupDir . '/' . $original)) {
+            $original = 'backup_' . now()->format('Y-m-d_H-i-s') . '_' . substr(uniqid('', true), -4) . '_database.zip';
         }
 
         $file->move($this->backupDir, $original);
@@ -233,64 +277,123 @@ class BackupController extends Controller
 
     // ─── Private Helpers ──────────────────────────────────────────────────────
 
+    private function ensureBackupDir(): void
+    {
+        if (!is_dir($this->backupDir)) {
+            mkdir($this->backupDir, 0755, true);
+        }
+    }
+
+    private function resolveBackupPath(string $filename): ?string
+    {
+        $safeName = basename($filename);
+        if (!str_ends_with(strtolower($safeName), '.zip')) {
+            return null;
+        }
+
+        return $this->backupDir . '/' . $safeName;
+    }
+
+    private function extractBackupDate(string $filename, string $path): string
+    {
+        if (preg_match('/backup_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})_database\.zip/', $filename, $m)) {
+            return "{$m[1]} {$m[2]}:{$m[3]}:{$m[4]}";
+        }
+
+        $mtime = @filemtime($path);
+        return $mtime ? Carbon::createFromTimestamp($mtime)->format('Y-m-d H:i:s') : '';
+    }
+
     private function formatBytes(int $bytes): string
     {
-        if ($bytes >= 1073741824) return round($bytes / 1073741824, 2) . ' GB';
-        if ($bytes >= 1048576)    return round($bytes / 1048576, 2)    . ' MB';
-        if ($bytes >= 1024)       return round($bytes / 1024, 2)       . ' KB';
+        if ($bytes >= 1073741824) {
+            return round($bytes / 1073741824, 2) . ' GB';
+        }
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 2) . ' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 2) . ' KB';
+        }
+
         return $bytes . ' B';
     }
 
+    /**
+     * Stream and execute SQL statements sequentially without duplicating the full dump in memory.
+     */
     private function restoreLargeSQL(string $sqlFile): void
     {
         $pdo = DB::connection()->getPdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
 
-        $content    = file_get_contents($sqlFile);
-        $statements = [];
-        $current    = '';
-        $inString   = false;
-        $strChar    = '';
-        $len        = strlen($content);
+        $handle = fopen($sqlFile, 'r');
+        if (!$handle) {
+            throw new \RuntimeException('تعذّر قراءة ملف database.sql');
+        }
 
-        for ($i = 0; $i < $len; $i++) {
-            $char = $content[$i];
+        $current  = '';
+        $inString = false;
+        $strChar  = '';
+        $escaped  = false;
 
-            if ($inString) {
-                $current .= $char;
-                if ($char === '\\') {
-                    $current .= $content[++$i];
-                } elseif ($char === $strChar) {
-                    $inString = false;
+        try {
+            while (($line = fgets($handle)) !== false) {
+                $trimmed = ltrim($line);
+
+                if (!$inString && ($trimmed === '' || str_starts_with($trimmed, '--') || str_starts_with($trimmed, '#'))) {
+                    continue;
                 }
-            } elseif ($char === "'" || $char === '"') {
-                $inString = true;
-                $strChar  = $char;
-                $current .= $char;
-            } elseif ($char === ';') {
-                $stmt = trim($current);
-                if ($stmt !== '') {
-                    $statements[] = $stmt;
+
+                $len = strlen($line);
+                for ($i = 0; $i < $len; $i++) {
+                    $char = $line[$i];
+
+                    if ($inString) {
+                        $current .= $char;
+                        if ($escaped) {
+                            $escaped = false;
+                        } elseif ($char === '\\') {
+                            $escaped = true;
+                        } elseif ($char === $strChar) {
+                            $inString = false;
+                        }
+                    } else {
+                        if ($char === "'" || $char === '"') {
+                            $inString = true;
+                            $strChar  = $char;
+                            $current .= $char;
+                        } elseif ($char === '-' && $i + 1 < $len && $line[$i + 1] === '-') {
+                            break;
+                        } elseif ($char === ';') {
+                            $stmt = trim($current);
+                            if ($stmt !== '') {
+                                $pdo->exec($stmt);
+                            }
+                            $current = '';
+                        } else {
+                            $current .= $char;
+                        }
+                    }
                 }
-                $current = '';
-            } else {
-                $current .= $char;
             }
-        }
 
-        foreach ($statements as $stmt) {
-            if (str_starts_with(strtoupper(ltrim($stmt)), '--')) continue;
-            if (trim($stmt) === '') continue;
-            $pdo->exec($stmt);
+            $tail = trim($current);
+            if ($tail !== '') {
+                $pdo->exec($tail);
+            }
+        } finally {
+            fclose($handle);
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
         }
-
-        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
     }
 
     private function deleteDir(string $dir): void
     {
-        if (!is_dir($dir)) return;
-        $items = array_diff(scandir($dir), ['.', '..']);
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = array_diff(scandir($dir) ?: [], ['.', '..']);
         foreach ($items as $item) {
             $path = $dir . '/' . $item;
             is_dir($path) ? $this->deleteDir($path) : unlink($path);

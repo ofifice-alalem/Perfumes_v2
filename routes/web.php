@@ -70,9 +70,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/',                    [BackupController::class, 'index'])  ->name('index');
         Route::post('/create',             [BackupController::class, 'create']) ->name('create');
         Route::post('/upload',             [BackupController::class, 'upload']) ->name('upload');
-        Route::post('/restore/{filename}', [BackupController::class, 'restore'])->name('restore');
-        Route::get('/download/{filename}', [BackupController::class, 'download'])->name('download');
-        Route::delete('/{filename}',       [BackupController::class, 'delete']) ->name('delete');
+        Route::post('/restore/{filename}', [BackupController::class, 'restore'])->where('filename', '[A-Za-z0-9_.\-]+')->name('restore');
+        Route::get('/download/{filename}', [BackupController::class, 'download'])->where('filename', '[A-Za-z0-9_.\-]+')->name('download');
+        Route::delete('/{filename}',       [BackupController::class, 'delete']) ->where('filename', '[A-Za-z0-9_.\-]+')->name('delete');
     });
 
     // ── الفترات المحاسبية — super-admin فقط ─────────────────────────────────
