@@ -146,7 +146,10 @@ class RolloverService
     public function executeRollover(string $newPeriodName, ?string $notes = null): AccountingPeriod
     {
         return DB::transaction(function () use ($newPeriodName, $notes) {
-            $current = AccountingPeriod::where('status', 'open')->lockForUpdate()->firstOrFail();
+            $current = AccountingPeriod::where('status', 'open')->lockForUpdate()->first();
+            if (! $current) {
+                throw new \RuntimeException('لا توجد فترة محاسبية مفتوحة لتنفيذ التدوير.');
+            }
             $userId  = Auth::id();
 
             // Step 1: Build snapshot data
@@ -209,7 +212,9 @@ class RolloverService
                 $items[] = ['snapshot_id' => $snapshot->id, 'type' => $type, 'entity_id' => null, 'entity_name' => null, 'balance' => $value, 'created_at' => $now];
             }
 
-            PeriodSnapshotItem::insert($items);
+            foreach (array_chunk($items, 500) as $chunk) {
+                PeriodSnapshotItem::insert($chunk);
+            }
 
             // Save daily profit data
             $dateFrom     = $this->getEffectivePeriodStartDate($current);
@@ -228,8 +233,8 @@ class RolloverService
                     ];
                 }
             }
-            if (!empty($dailyRows)) {
-                PeriodSnapshotDailyProfit::insert($dailyRows);
+            foreach (array_chunk($dailyRows, 500) as $chunk) {
+                PeriodSnapshotDailyProfit::insert($chunk);
             }
 
             // Save stock profit data
@@ -256,14 +261,15 @@ class RolloverService
                     'profit'               => $sp['profit'],
                 ];
             }
-            if (!empty($stockProfitRows)) {
-                \App\Models\PeriodSnapshotStockProfit::insert($stockProfitRows);
+            foreach (array_chunk($stockProfitRows, 500) as $chunk) {
+                \App\Models\PeriodSnapshotStockProfit::insert($chunk);
             }
 
             // Step 3: Update opening balances and reset totals for the new period
             foreach ($customerBalances as $row) {
                 Customer::where('id', $row['id'])->update([
                     'opening_balance'   => $row['balance'],
+                    'total_debt'        => $row['balance'],
                     'total_purchases'   => 0,
                     'total_paid'        => 0,
                     'total_returns'     => 0,
@@ -273,6 +279,7 @@ class RolloverService
             foreach ($supplierBalances as $row) {
                 Supplier::where('id', $row['id'])->update([
                     'opening_balance'   => $row['balance'],
+                    'total_debt'        => $row['balance'],
                     'total_purchases'   => 0,
                     'total_paid'        => 0,
                     'total_returns'     => 0,
@@ -643,7 +650,7 @@ class RolloverService
         $totalWaste = WasteItem::where(fn($q) => $this->scopePeriod($q, $periodId))
             ->join('products', 'waste_items.product_id', '=', 'products.id')
             ->leftJoin(
-                DB::raw('(SELECT product_id, SUM(quantity * unit_cost) / NULLIF(SUM(quantity), 0) as avg_cost FROM purchase_items GROUP BY product_id) as wavg_cost'),
+                DB::raw('(SELECT pi.product_id, SUM(pi.quantity * pi.unit_cost) / NULLIF(SUM(pi.quantity), 0) as avg_cost FROM purchase_items pi INNER JOIN purchases pu ON pi.purchase_id = pu.id WHERE pu.deleted_at IS NULL GROUP BY pi.product_id) as wavg_cost'),
                 'waste_items.product_id', '=', 'wavg_cost.product_id'
             )
             ->selectRaw('SUM(waste_items.quantity * COALESCE(wavg_cost.avg_cost, 0)) as total')

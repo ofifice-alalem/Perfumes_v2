@@ -24,6 +24,7 @@ class RolloverRequest extends FormRequest
         return [
             'new_period_name.required' => 'اسم الفترة الجديدة مطلوب',
             'new_period_name.max'      => 'اسم الفترة لا يتجاوز 100 حرف',
+            'notes.max'                => 'الملاحظات لا تتجاوز 1000 حرف',
         ];
     }
 }

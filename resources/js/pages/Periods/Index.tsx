@@ -1,476 +1,330 @@
-import { useState, useMemo } from 'react';
-import { Link, router } from '@inertiajs/react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
-import { SpatialCard, DraggableOnScreenKeyboard, Pagination } from '@/components/ui/SpatialComponents';
-import { AdminKpiCard, AdminFlashAlert } from '@/components/admin';
+import { SpatialCard, Pagination } from '@/components/ui/SpatialComponents';
+import { AdminFlashAlert, AdminKpiCard } from '@/components/admin';
+import { buttonVariants } from '@/components/ui/button';
+import { formatQuantity, formatShortDate } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
-    RefreshCw,
-    Eye,
-    Trash2,
-    AlertTriangle,
-    X,
-    Play,
+    Archive,
     Calendar,
-    Keyboard,
-    Sparkles,
-    ShieldAlert,
-    FileText,
     CheckCircle2,
-    Archive
+    Eye,
+    Play,
+    RefreshCw,
+    ShieldAlert,
+    Sparkles,
+    Trash2,
 } from 'lucide-react';
-
-interface Period {
-    id: number;
-    name: string;
-    status: 'open' | 'closed';
-    started_at: string;
-    closed_at: string | null;
-    created_by: number;
-    created_by_name?: string;
-    snapshot: { id: number } | null;
-}
-
-interface Paginated<T> {
-    data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: { url: string | null; label: string; active: boolean }[];
-}
+import { PurgePeriodModal } from './components/PurgePeriodModal';
+import { StartPeriodModal } from './components/StartPeriodModal';
+import type { PaginatedData, PeriodSummary } from './types';
 
 interface Props {
-    periods: Paginated<Period & { created_by_user?: { name: string } }>;
-    currentPeriod: Period | null;
+    periods: PaginatedData<PeriodSummary>;
+    currentPeriod: PeriodSummary | null;
+    stats: {
+        closed_count: number;
+        snapshots_count: number;
+    };
     flash?: { success?: string; error?: string };
 }
 
-function fmtDate(v: string | null): string {
-    if (!v) return '—';
-    const d = new Date(v.replace(' ', 'T'));
-    return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '-');
-}
+export default function PeriodsIndex({
+    periods,
+    currentPeriod,
+    stats,
+    flash: propFlash,
+}: Props) {
+    const pageProps = usePage().props as {
+        flash?: { success?: string; error?: string };
+    };
+    const flash = propFlash ?? pageProps.flash;
 
-/* =========================================================================
-   1. PURGE PERIOD MODAL (with Safety Confirmation Text)
-   ========================================================================= */
-function PurgeModal({ period, onClose }: { period: Period; onClose: () => void }) {
-    const [loading, setLoading] = useState(false);
-    const [confirmText, setConfirmText] = useState('');
-
-    const isConfirmed = confirmText.trim() === 'تأكيد' || confirmText.trim() === period.name.trim();
-
-    function confirm() {
-        if (!isConfirmed) return;
-        setLoading(true);
-        router.delete(`/periods/${period.id}/purge`, {
-            onSuccess: onClose,
-            onFinish: () => setLoading(false),
-        });
-    }
-
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 select-none dir-rtl">
-            <div
-                className="absolute inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
-                onClick={onClose}
-            />
-
-            <div className="relative w-full max-w-lg rounded-[32px] p-6 sm:p-8 flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200
-                border-2 border-red-500/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.6)] z-[10000]">
-
-                <div className="flex items-center justify-between border-b-2 border-slate-200 dark:border-slate-800 pb-5">
-                    <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-[22px] bg-red-500/15 border-2 border-red-500/30 flex items-center justify-center text-red-500 shadow-md shrink-0">
-                            <AlertTriangle className="w-8 h-8" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">حذف وتطهير بيانات الفترة</h3>
-                            <p className="text-base font-bold text-red-600 dark:text-red-400 mt-0.5">
-                                تطهير السجلات التشغيلية نهائياً
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="w-12 h-12 rounded-[18px] bg-slate-200 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer border-2 border-slate-300 dark:border-slate-700 active:scale-95 shrink-0"
-                    >
-                        <X className="w-6 h-6" />
-                    </button>
-                </div>
-
-                <div className="p-5 rounded-[22px] bg-red-500/10 border-2 border-red-500/20 text-slate-800 dark:text-slate-200 flex flex-col gap-2.5">
-                    <p className="text-lg font-bold leading-relaxed">
-                        سيتم تطهير جميع الفواتير والمشتريات والمرتجعات وحركات الخزينة الخاصة بالفترة <strong className="text-red-600 dark:text-red-400 text-xl font-black">"{period.name}"</strong>.
-                    </p>
-                    <p className="text-sm font-black text-slate-500 dark:text-slate-400">
-                        🛡️ ملاحظة: الـ Snapshot الإحصائي سيبقى محفوظاً للأبد ولن تتأثر تقارير الأرباح التراكمية.
-                    </p>
-                </div>
-
-                {/* Confirmation input to prevent accidental purge */}
-                <div className="flex flex-col gap-2">
-                    <label className="text-sm font-black text-slate-700 dark:text-slate-300">
-                        اكتب كلمة <strong className="text-red-500 font-black">تأكيد</strong> للمتابعة:
-                    </label>
-                    <input
-                        type="text"
-                        value={confirmText}
-                        onChange={(e) => setConfirmText(e.target.value)}
-                        placeholder="اكتب تأكيد هنا..."
-                        className="spatial-input h-14 rounded-[18px] px-5 text-lg font-black border-2 border-red-500/30 w-full"
-                        autoFocus
-                    />
-                </div>
-
-                <div className="flex items-center gap-4 pt-2">
-                    <button
-                        onClick={confirm}
-                        disabled={loading || !isConfirmed}
-                        className="h-16 sm:h-18 rounded-[22px] bg-red-600 hover:bg-red-700 text-white font-black text-lg sm:text-xl flex items-center justify-center gap-3 flex-1 shadow-xl shadow-red-600/30 active:scale-95 cursor-pointer border-2 border-red-400/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                    >
-                        {loading ? (
-                            <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                            <Trash2 className="w-6 h-6" />
-                        )}
-                        <span>{loading ? 'جارٍ التطهير...' : 'تأكيد التطهير النهائي'}</span>
-                    </button>
-
-                    <button
-                        onClick={onClose}
-                        className="h-16 sm:h-18 px-8 rounded-[22px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-lg sm:text-xl border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
-                    >
-                        إلغاء
-                    </button>
-                </div>
-            </div>
-        </div>,
-        document.body
-    );
-}
-
-/* =========================================================================
-   2. START FIRST PERIOD MODAL (with Virtual Keyboard)
-   ========================================================================= */
-function StartFirstPeriodModal({ onClose }: { onClose: () => void }) {
-    const [name, setName] = useState('الفترة المحاسبية الأولى');
-    const [loading, setLoading] = useState(false);
-    const [showKeyboard, setShowKeyboard] = useState(false);
-
-    function submit() {
-        if (!name.trim()) return;
-        setLoading(true);
-        router.post('/periods/start-first', { name }, {
-            onSuccess: onClose,
-            onFinish: () => setLoading(false),
-        });
-    }
-
-    const handleKeyPress = (char: string) => setName(prev => prev + char);
-    const handleBackspace = () => setName(prev => prev.slice(0, -1));
-    const handleClear = () => setName('');
-    const handleSpace = () => setName(prev => prev + ' ');
-
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 select-none dir-rtl">
-            <div
-                className="absolute inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
-                onClick={onClose}
-            />
-
-            <div className="relative w-full max-w-xl rounded-[32px] p-6 sm:p-8 flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200
-                border-2 border-emerald-500/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.6)] z-[10000]">
-
-                <div className="flex items-center justify-between border-b-2 border-slate-200 dark:border-slate-800 pb-5">
-                    <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-[22px] bg-emerald-500/15 border-2 border-emerald-500/30 flex items-center justify-center text-emerald-500 shadow-md shrink-0">
-                            <Play className="w-8 h-8" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">بدء فترة محاسبية جديدة</h3>
-                            <p className="text-base font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                                فتح السجل المالي والقيود اليومية
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="w-12 h-12 rounded-[18px] bg-slate-200 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer border-2 border-slate-300 dark:border-slate-700 active:scale-95 shrink-0"
-                    >
-                        <X className="w-6 h-6" />
-                    </button>
-                </div>
-
-                <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-3">
-                        <label className="text-lg font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                            <FileText className="w-6 h-6 text-emerald-500" />
-                            <span>اسم الفترة المحاسبية <span className="text-red-500">*</span></span>
-                        </label>
-
-                        <button
-                            type="button"
-                            onClick={() => setShowKeyboard(!showKeyboard)}
-                            className={`h-12 px-5 rounded-[16px] border-2 flex items-center gap-2.5 font-black text-base transition-all shrink-0 cursor-pointer shadow-md active:scale-95 touch-manipulation ${
-                                showKeyboard
-                                    ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/30 ring-2 ring-amber-500/40'
-                                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                            }`}
-                        >
-                            <Keyboard className="w-5 h-5 shrink-0" />
-                            <span>لوحة المفاتيح</span>
-                        </button>
-                    </div>
-
-                    <input
-                        type="text"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        placeholder="مثلاً: الفترة المحاسبية 2026 أو الفترة الافتتاحية"
-                        className="spatial-input rounded-[22px] h-18 px-5 text-xl font-black w-full"
-                        autoFocus
-                    />
-                </div>
-
-                <div className="flex items-center gap-4 pt-2">
-                    <button
-                        onClick={submit}
-                        disabled={!name.trim() || loading}
-                        className="h-16 sm:h-18 rounded-[22px] bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg sm:text-xl flex items-center justify-center gap-3 flex-1 shadow-xl shadow-emerald-600/30 disabled:opacity-50 active:scale-95 cursor-pointer border-2 border-emerald-400/30"
-                    >
-                        {loading ? (
-                            <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                            <Play className="w-6 h-6" />
-                        )}
-                        <span>{loading ? 'جارٍ التفعيل...' : 'تأكيد وبدء الفترة'}</span>
-                    </button>
-
-                    <button
-                        onClick={onClose}
-                        className="h-16 sm:h-18 px-8 rounded-[22px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-lg sm:text-xl border-2 border-slate-300 dark:border-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
-                    >
-                        إلغاء
-                    </button>
-                </div>
-            </div>
-
-            {showKeyboard && (
-                <DraggableOnScreenKeyboard
-                    value={name}
-                    onKeyPress={handleKeyPress}
-                    onBackspace={handleBackspace}
-                    onClear={handleClear}
-                    onSpace={handleSpace}
-                    onClose={() => setShowKeyboard(false)}
-                />
-            )}
-        </div>,
-        document.body
-    );
-}
-
-/* =========================================================================
-   MAIN PERIODS INDEX PAGE
-   ========================================================================= */
-export default function PeriodsIndex({ periods, currentPeriod, flash }: Props) {
-    const [purgeTarget, setPurgeTarget] = useState<Period | null>(null);
+    const [purgeTarget, setPurgeTarget] = useState<PeriodSummary | null>(null);
     const [showStartModal, setShowStartModal] = useState(false);
-
-    const closedPeriodsCount = useMemo(() => periods.data.filter(p => p.status === 'closed').length, [periods.data]);
-    const snapshotsCount = useMemo(() => periods.data.filter(p => p.snapshot !== null).length, [periods.data]);
 
     return (
         <AppShell pageTitle="الإقفال والجرد">
-            <div className="flex flex-col gap-8 pb-32 lg:pb-0 dir-rtl select-none">
+            <Head title="الإقفال والتدوير المحاسبي" />
 
-                {/* Header Banner */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-slate-100/80 dark:bg-slate-800/40 p-6 sm:p-8 rounded-[30px] border-2 border-slate-200/80 dark:border-slate-700/60 shadow-lg">
-                    <div className="flex items-center gap-5">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] bg-primary/15 text-primary border-2 border-primary/30 flex items-center justify-center font-black shrink-0 shadow-md">
-                            <RefreshCw className="w-8 h-8 sm:w-10 sm:h-10" />
-                        </div>
-                        <div>
-                            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                                الإقفال للجرد والتدوير المحاسبي
-                            </h1>
-                            <p className="text-base sm:text-xl font-bold text-slate-500 dark:text-slate-400 mt-1">
-                                متابعة الفترات المالية المحاسبية، وتدوير الحسابات والأرصدة
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                        {currentPeriod ? (
-                            <Link
-                                href="/periods/rollover"
-                                className="h-16 sm:h-18 px-8 sm:px-10 rounded-[22px] bg-primary hover:bg-blue-600 text-white font-black text-base sm:text-xl flex items-center justify-center gap-3 active:scale-95 shadow-xl shadow-primary/30 border-2 border-primary/30 touch-manipulation cursor-pointer transition-all"
-                            >
-                                <RefreshCw className="w-6 h-6" />
-                                <span>تنفيذ التدوير المحاسبي</span>
-                            </Link>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => setShowStartModal(true)}
-                                className="h-16 sm:h-18 px-8 sm:px-10 rounded-[22px] bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base sm:text-xl flex items-center justify-center gap-3 active:scale-95 shadow-xl shadow-emerald-600/30 border-2 border-emerald-400/30 touch-manipulation cursor-pointer"
-                            >
-                                <Play className="w-6 h-6" />
-                                <span>بدء فترة محاسبية جديدة</span>
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Flash Notifications */}
+            <div className="flex flex-col gap-5 modern:gap-4 pb-20 lg:pb-6 select-none" dir="rtl">
                 <AdminFlashAlert flash={flash} />
 
-                {/* KPI Summary Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                {/* Top Header */}
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-14 h-14 modern:w-10 modern:h-10 rounded-control bg-primary/15 border legacy:border-2 border-primary/30 text-primary flex items-center justify-center shrink-0 shadow-sm modern:shadow-none">
+                                <RefreshCw className="w-7 h-7 modern:w-5 modern:h-5" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground tracking-tight truncate">
+                                        الإقفال للجرد والتدوير المحاسبي
+                                    </h1>
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge text-xs font-black bg-primary/15 text-primary border border-primary/25 font-number">
+                                        {formatQuantity(periods.total)} فترة
+                                    </span>
+                                </div>
+                                <p className="text-sm modern:text-xs sm:modern:text-sm font-semibold text-muted-foreground mt-0.5 truncate">
+                                    متابعة الدورات المحاسبية، توثيق الأرصدة الدائمة (Snapshot)، وتدوير
+                                    الحسابات
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="shrink-0">
+                            {currentPeriod ? (
+                                <Link
+                                    href="/periods/rollover"
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'dashboard-primary',
+                                            size: 'dashboard',
+                                        }),
+                                        'cursor-pointer whitespace-nowrap gap-2'
+                                    )}
+                                >
+                                    <RefreshCw className="w-4 h-4 shrink-0" />
+                                    <span>تنفيذ التدوير المحاسبي</span>
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowStartModal(true)}
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'dashboard-success-solid',
+                                            size: 'dashboard',
+                                        }),
+                                        'cursor-pointer whitespace-nowrap gap-2'
+                                    )}
+                                >
+                                    <Play className="w-4 h-4 shrink-0" />
+                                    <span>بدء فترة محاسبية جديدة</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </SpatialCard>
+
+                {/* KPI Overview Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 modern:gap-3">
                     <AdminKpiCard
                         title="الفترة المحاسبية النشطة"
                         value={currentPeriod ? currentPeriod.name : 'لا توجد'}
-                        icon={<CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                        highlightColor={currentPeriod ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}
-                        subtitle={currentPeriod ? `مفتوحة منذ ${fmtDate(currentPeriod.started_at)}` : 'يتطلب بدء فترة لتسجيل العمليات'}
+                        icon={<CheckCircle2 className="w-4 h-4 text-success" />}
+                        highlightColor={
+                            currentPeriod ? 'text-success' : 'text-muted-foreground'
+                        }
+                        subtitle={
+                            currentPeriod
+                                ? `مفتوحة منذ ${formatShortDate(currentPeriod.started_at)}`
+                                : 'يتطلب بدء فترة لتسجيل العمليات'
+                        }
+                        className="legacy:rounded-control"
                     />
+
                     <AdminKpiCard
                         title="إجمالي الفترات المسجلة"
-                        value={periods.total}
-                        icon={<Calendar className="w-5 h-5 text-primary" />}
-                        subtitle="تاريخ الفترات المحاسبية"
+                        value={formatQuantity(periods.total)}
+                        unit="فترة"
+                        icon={<Calendar className="w-4 h-4 text-primary" />}
+                        subtitle="السجل التاريخي للدورات المحاسبية"
+                        className="legacy:rounded-control"
                     />
+
                     <AdminKpiCard
                         title="الفترات المغلقة والمؤرشفة"
-                        value={closedPeriodsCount}
-                        icon={<Archive className="w-5 h-5 text-blue-500" />}
-                        highlightColor="text-blue-600 dark:text-blue-400"
-                        subtitle={`${snapshotsCount} فترة تملك Snapshot إحصائي`}
+                        value={formatQuantity(stats.closed_count)}
+                        unit="فترة"
+                        icon={<Archive className="w-4 h-4 text-info" />}
+                        highlightColor="text-info"
+                        subtitle={`${formatQuantity(stats.snapshots_count)} فترة تملك Snapshot إحصائي`}
+                        className="legacy:rounded-control"
                     />
                 </div>
 
-                {/* Current Status Box */}
+                {/* Active Period Status Banner */}
                 {currentPeriod ? (
-                    <div className="p-6 rounded-[28px] bg-emerald-500/10 border-2 border-emerald-500/30 flex items-center justify-between gap-4 shadow-md">
-                        <div className="flex items-center gap-5">
-                            <div className="relative">
-                                <div className="w-6 h-6 rounded-full bg-emerald-500" />
-                                <div className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-75" />
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="text-base font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">
+                    <div className="p-4 sm:p-5 rounded-control border legacy:border-2 border-success/35 bg-success/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="relative flex w-3.5 h-3.5 shrink-0">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-success" />
+                            </span>
+                            <div className="min-w-0">
+                                <span className="text-xs font-black text-success block">
                                     الفترة المالية النشطة حالياً
                                 </span>
-                                <span className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white mt-0.5">
-                                    {currentPeriod.name} — مفتوحة منذ {fmtDate(currentPeriod.started_at)}
-                                </span>
+                                <p className="text-base sm:text-lg font-black text-foreground truncate">
+                                    {currentPeriod.name}{' '}
+                                    <span className="text-sm font-bold text-muted-foreground font-number">
+                                        — مفتوحة منذ {formatShortDate(currentPeriod.started_at)}
+                                    </span>
+                                </p>
                             </div>
                         </div>
+
+                        <Link
+                            href="/periods/rollover"
+                            className={cn(
+                                buttonVariants({
+                                    variant: 'dashboard-soft',
+                                    size: 'dashboard-sm',
+                                }),
+                                'cursor-pointer gap-1.5 shrink-0 self-start sm:self-center'
+                            )}
+                        >
+                            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                            <span>معاينة التدوير</span>
+                        </Link>
                     </div>
                 ) : (
-                    <div className="p-6 rounded-[28px] bg-red-500/10 border-2 border-red-500/30 flex items-center gap-4 shadow-md">
-                        <ShieldAlert className="w-9 h-9 text-red-500 shrink-0" />
-                        <div className="flex flex-col">
-                            <span className="text-xl font-black text-red-700 dark:text-red-400">
+                    <div className="p-4 sm:p-5 rounded-control border legacy:border-2 border-destructive/35 bg-destructive/10 flex items-start gap-3.5">
+                        <ShieldAlert className="w-6 h-6 text-destructive-text shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                            <span className="text-base font-black text-destructive-text block">
                                 لا توجد فترة محاسبية مفتوحة حالياً
                             </span>
-                            <span className="text-base font-bold text-slate-600 dark:text-slate-300 mt-0.5">
-                                يتطلب النظام وجود فترة مالية نشطة لتسجيل المبيعات، الفواتير، وحركات الخزينة.
-                            </span>
+                            <p className="text-xs sm:text-sm font-semibold text-foreground/85 mt-0.5 leading-relaxed">
+                                يتطلب النظام وجود فترة مالية نشطة لتسجيل المبيعات، المشتريات، وحركات
+                                الخزينة.
+                            </p>
                         </div>
                     </div>
                 )}
 
-                {/* Periods Table / Cards */}
+                {/* Periods Archive Table & Mobile List */}
                 <SpatialCard
-                    title={`سجل الفترات المحاسبية (${periods.total})`}
-                    icon={<Calendar className="w-7 h-7 text-primary" />}
+                    title={`سجل الفترات المحاسبية (${formatQuantity(periods.total)})`}
+                    icon={<Calendar className="w-5 h-5 text-primary" />}
                 >
                     {periods.data.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-slate-500 gap-4 text-center">
-                            <div className="w-24 h-24 rounded-[32px] bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center text-5xl shadow-inner">
-                                📅
+                        <div className="py-12 px-4 flex flex-col items-center justify-center gap-3 text-center">
+                            <div className="w-16 h-16 modern:w-12 modern:h-12 rounded-control bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
+                                <Calendar className="w-7 h-7 modern:w-5 modern:h-5 opacity-60" />
                             </div>
-                            <span className="font-black text-2xl text-slate-700 dark:text-slate-300">لا توجد فترات محاسبية مسجلة</span>
-                            <p className="text-lg font-bold text-slate-500 dark:text-slate-400 max-w-md">
-                                يمكنك بدء أول فترة محاسبية للبدء بتسجيل العمليات وحركات المخزون والمبيعات.
-                            </p>
+                            <div>
+                                <p className="text-base font-black text-foreground">
+                                    لا توجد فترات محاسبية مسجلة بعد
+                                </p>
+                                <p className="text-xs font-semibold text-muted-foreground mt-1">
+                                    ابدأ أول فترة محاسبية لتفعيل التتبع الزمني وتدوير الأرصدة
+                                </p>
+                            </div>
                         </div>
                     ) : (
-                        <>
-                            {/* Desktop & Tablet Table */}
-                            <div className="hidden md:block overflow-x-auto">
+                        <div className="flex flex-col gap-4">
+                            {/* Desktop Table */}
+                            <div className="hidden md:block overflow-x-auto rounded-control border border-borderSubtle">
                                 <table className="w-full text-right border-collapse">
                                     <thead>
-                                        <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-base sm:text-lg font-black uppercase">
-                                            <th className="p-5 rounded-r-[18px]">#</th>
-                                            <th className="p-5">اسم الفترة</th>
-                                            <th className="p-5">الحالة</th>
-                                            <th className="p-5">تاريخ الفتح</th>
-                                            <th className="p-5">تاريخ الإغلاق</th>
-                                            <th className="p-5">Snapshot</th>
-                                            <th className="p-5 rounded-l-[18px] text-center">الإجراءات</th>
+                                        <tr className="bg-surface-subtle border-b border-borderSubtle text-xs font-black text-muted-foreground">
+                                            <th className="p-3.5 whitespace-nowrap">#</th>
+                                            <th className="p-3.5">اسم الفترة</th>
+                                            <th className="p-3.5 whitespace-nowrap">الحالة</th>
+                                            <th className="p-3.5 whitespace-nowrap">تاريخ الفتح</th>
+                                            <th className="p-3.5 whitespace-nowrap">تاريخ الإغلاق</th>
+                                            <th className="p-3.5 whitespace-nowrap">Snapshot</th>
+                                            <th className="p-3.5 text-center whitespace-nowrap">
+                                                الإجراءات
+                                            </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y-2 divide-slate-100 dark:divide-slate-800/60 font-black text-lg sm:text-xl">
-                                        {periods.data.map(period => (
+                                    <tbody className="divide-y divide-borderSubtle text-sm font-bold">
+                                        {periods.data.map((period) => (
                                             <tr
                                                 key={period.id}
-                                                className="hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors group"
+                                                className="hover:bg-primary/[0.04] transition-colors align-middle"
                                             >
-                                                <td className="p-5 font-black text-slate-400 dark:text-slate-500">#{period.id}</td>
-                                                <td className="p-5 font-black text-slate-900 dark:text-white">{period.name}</td>
-                                                <td className="p-5">
-                                                    <span className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] font-black text-sm border-2 ${
-                                                        period.status === 'open'
-                                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
-                                                            : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                                                    }`}>
-                                                        {period.status === 'open' ? 'مفتوحة' : 'مغلقة'}
+                                                <td className="p-3.5 text-muted-foreground font-number">
+                                                    #{period.id}
+                                                </td>
+                                                <td className="p-3.5 font-black text-foreground">
+                                                    {period.name}
+                                                </td>
+                                                <td className="p-3.5 whitespace-nowrap">
+                                                    <span
+                                                        className={cn(
+                                                            'inline-flex items-center px-2.5 py-0.5 rounded-badge border text-xs font-black',
+                                                            period.status === 'open'
+                                                                ? 'bg-success/15 text-success border-success/35'
+                                                                : 'bg-surface-subtle text-muted-foreground border-borderSubtle'
+                                                        )}
+                                                    >
+                                                        {period.status === 'open'
+                                                            ? 'مفتوحة'
+                                                            : 'مغلقة'}
                                                     </span>
                                                 </td>
-                                                <td className="p-5 whitespace-nowrap">
-                                                    <span className="px-4 py-2 rounded-[14px] bg-slate-200/80 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-black text-base">
-                                                        {fmtDate(period.started_at)}
+                                                <td className="p-3.5 whitespace-nowrap">
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge bg-surface-subtle border border-borderSubtle text-xs font-bold text-foreground font-number">
+                                                        {formatShortDate(period.started_at)}
                                                     </span>
                                                 </td>
-                                                <td className="p-5 whitespace-nowrap">
-                                                    <span className="px-4 py-2 rounded-[14px] bg-slate-200/80 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-black text-base">
-                                                        {fmtDate(period.closed_at)}
+                                                <td className="p-3.5 whitespace-nowrap">
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge bg-surface-subtle border border-borderSubtle text-xs font-bold text-foreground font-number">
+                                                        {formatShortDate(period.closed_at)}
                                                     </span>
                                                 </td>
-                                                <td className="p-5">
+                                                <td className="p-3.5 whitespace-nowrap">
                                                     {period.snapshot ? (
-                                                        <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary/15 text-primary border-2 border-primary/40 font-black text-sm">
-                                                            <Sparkles className="w-4 h-4" /> محفوظ
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/30 text-xs font-black">
+                                                            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                                            <span>محفوظ</span>
                                                         </span>
                                                     ) : (
-                                                        <span className="text-slate-400 dark:text-slate-600 font-bold">—</span>
+                                                        <span className="text-muted-foreground/70 text-xs">
+                                                            —
+                                                        </span>
                                                     )}
                                                 </td>
-                                                <td className="p-5 whitespace-nowrap">
-                                                    <div className="flex items-center justify-center gap-3">
-                                                        {period.snapshot && (
+                                                <td className="p-3.5 whitespace-nowrap">
+                                                    <div className="flex items-center justify-center gap-2">
+                                                        {period.snapshot ? (
                                                             <Link
                                                                 href={`/periods/${period.id}/snapshot`}
-                                                                className="h-14 px-5 rounded-[18px] border-2 border-primary/40 bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm touch-manipulation cursor-pointer"
+                                                                className={cn(
+                                                                    buttonVariants({
+                                                                        variant: 'dashboard-soft',
+                                                                        size: 'dashboard-xs',
+                                                                    }),
+                                                                    'cursor-pointer gap-1.5'
+                                                                )}
                                                             >
-                                                                <Eye className="w-5 h-5" />
+                                                                <Eye className="w-3.5 h-3.5 shrink-0" />
                                                                 <span>عرض Snapshot</span>
                                                             </Link>
+                                                        ) : (
+                                                            <span className="text-xs font-semibold text-muted-foreground">
+                                                                فترة نشطة
+                                                            </span>
                                                         )}
 
-                                                        {period.status === 'closed' && period.snapshot && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setPurgeTarget(period)}
-                                                                className="h-14 px-5 rounded-[18px] border-2 border-red-500/40 bg-red-500/10 hover:bg-red-600 hover:text-white text-red-600 dark:text-red-400 font-black text-base flex items-center gap-2 transition-all active:scale-95 shadow-sm touch-manipulation cursor-pointer"
-                                                            >
-                                                                <Trash2 className="w-5 h-5" />
-                                                                <span>تطهير البيانات (Purge)</span>
-                                                            </button>
-                                                        )}
+                                                        {period.status === 'closed' &&
+                                                            period.snapshot && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setPurgeTarget(period)
+                                                                    }
+                                                                    className={cn(
+                                                                        buttonVariants({
+                                                                            variant:
+                                                                                'dashboard-destructive',
+                                                                            size: 'dashboard-xs',
+                                                                        }),
+                                                                        'cursor-pointer gap-1.5'
+                                                                    )}
+                                                                >
+                                                                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                                                    <span>تطهير البيانات</span>
+                                                                </button>
+                                                            )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -480,78 +334,109 @@ export default function PeriodsIndex({ periods, currentPeriod, flash }: Props) {
                             </div>
 
                             {/* Mobile Cards View */}
-                            <div className="flex flex-col gap-4 md:hidden">
-                                {periods.data.map(period => (
+                            <div className="flex flex-col gap-3.5 md:hidden">
+                                {periods.data.map((period) => (
                                     <div
                                         key={period.id}
-                                        className="rounded-[28px] border-2 border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 p-5 flex flex-col gap-4 shadow-md"
+                                        className="rounded-control border legacy:border-2 border-borderSubtle bg-surface-subtle p-4 flex flex-col gap-3.5"
                                     >
-                                        <div className="flex items-center justify-between border-b-2 border-slate-100 dark:border-slate-800 pb-3">
+                                        <div className="flex items-start justify-between gap-2 border-b border-borderSubtle pb-3">
                                             <div>
-                                                <span className="font-black text-slate-900 dark:text-white text-xl">{period.name}</span>
-                                                <div className="text-sm font-bold text-slate-400 mt-0.5">#{period.id}</div>
+                                                <h3 className="font-black text-foreground text-base">
+                                                    {period.name}
+                                                </h3>
+                                                <span className="text-xs font-bold text-muted-foreground font-number">
+                                                    #{period.id}
+                                                </span>
                                             </div>
-                                            <span className={`px-4 py-1.5 rounded-[14px] font-black text-sm border-2 ${
-                                                period.status === 'open'
-                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
-                                                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
-                                            }`}>
+                                            <span
+                                                className={cn(
+                                                    'inline-flex items-center px-2.5 py-0.5 rounded-badge border text-xs font-black',
+                                                    period.status === 'open'
+                                                        ? 'bg-success/15 text-success border-success/35'
+                                                        : 'bg-card text-muted-foreground border-borderSubtle'
+                                                )}
+                                            >
                                                 {period.status === 'open' ? 'مفتوحة' : 'مغلقة'}
                                             </span>
                                         </div>
 
-                                        <div className="flex flex-col gap-2 text-base font-bold">
-                                            <div className="flex justify-between">
-                                                <span className="text-slate-500">تاريخ الفتح:</span>
-                                                <span className="font-black text-slate-800 dark:text-slate-200">{fmtDate(period.started_at)}</span>
+                                        <div className="grid grid-cols-2 gap-2.5 text-xs font-bold">
+                                            <div className="p-2.5 rounded-control bg-card border border-borderSubtle flex flex-col gap-0.5">
+                                                <span className="text-muted-foreground">
+                                                    تاريخ الفتح
+                                                </span>
+                                                <span className="font-black text-foreground font-number">
+                                                    {formatShortDate(period.started_at)}
+                                                </span>
                                             </div>
-                                            <div className="flex justify-between">
-                                                <span className="text-slate-500">تاريخ الإغلاق:</span>
-                                                <span className="font-black text-slate-800 dark:text-slate-200">{fmtDate(period.closed_at)}</span>
+                                            <div className="p-2.5 rounded-control bg-card border border-borderSubtle flex flex-col gap-0.5">
+                                                <span className="text-muted-foreground">
+                                                    تاريخ الإغلاق
+                                                </span>
+                                                <span className="font-black text-foreground font-number">
+                                                    {formatShortDate(period.closed_at)}
+                                                </span>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3 pt-3 border-t-2 border-slate-100 dark:border-slate-800">
-                                            {period.snapshot && (
-                                                <Link
-                                                    href={`/periods/${period.id}/snapshot`}
-                                                    className="flex-1 h-14 rounded-[18px] border-2 border-primary/40 bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-base flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm touch-manipulation cursor-pointer"
-                                                >
-                                                    <Eye className="w-5 h-5" />
-                                                    <span>عرض Snapshot</span>
-                                                </Link>
-                                            )}
+                                        {(period.snapshot ||
+                                            (period.status === 'closed' && period.snapshot)) && (
+                                            <div className="flex items-center gap-2 pt-1">
+                                                {period.snapshot && (
+                                                    <Link
+                                                        href={`/periods/${period.id}/snapshot`}
+                                                        className={cn(
+                                                            buttonVariants({
+                                                                variant: 'dashboard-soft',
+                                                                size: 'dashboard-sm',
+                                                            }),
+                                                            'flex-1 cursor-pointer gap-1.5'
+                                                        )}
+                                                    >
+                                                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>عرض Snapshot</span>
+                                                    </Link>
+                                                )}
 
-                                            {period.status === 'closed' && period.snapshot && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setPurgeTarget(period)}
-                                                    className="flex-1 h-14 rounded-[18px] border-2 border-red-500/40 bg-red-500/10 hover:bg-red-600 hover:text-white text-red-600 dark:text-red-400 font-black text-base flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm touch-manipulation cursor-pointer"
-                                                >
-                                                    <Trash2 className="w-5 h-5" />
-                                                    <span>تطهير</span>
-                                                </button>
-                                            )}
-                                        </div>
+                                                {period.status === 'closed' && period.snapshot && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPurgeTarget(period)}
+                                                        className={cn(
+                                                            buttonVariants({
+                                                                variant: 'dashboard-destructive',
+                                                                size: 'dashboard-sm',
+                                                            }),
+                                                            'flex-1 cursor-pointer gap-1.5'
+                                                        )}
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>تطهير</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
 
-                            {/* Standard Reusable Pagination Component */}
                             <Pagination
                                 links={periods.links}
                                 currentPage={periods.current_page}
                                 lastPage={periods.last_page}
                             />
-                        </>
+                        </div>
                     )}
                 </SpatialCard>
-
             </div>
 
-            {/* Modals */}
-            {purgeTarget && <PurgeModal period={purgeTarget} onClose={() => setPurgeTarget(null)} />}
-            {showStartModal && <StartFirstPeriodModal onClose={() => setShowStartModal(false)} />}
+            {purgeTarget && (
+                <PurgePeriodModal period={purgeTarget} onClose={() => setPurgeTarget(null)} />
+            )}
+            {showStartModal && (
+                <StartPeriodModal onClose={() => setShowStartModal(false)} />
+            )}
         </AppShell>
     );
 }

@@ -8,6 +8,7 @@ use App\Repositories\Contracts\AccountingPeriodRepositoryInterface;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Services\RolloverService;
 use App\Models\AccountingPeriod;
+use App\Models\PeriodSnapshot;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,10 @@ class PeriodController extends Controller
         return Inertia::render('Periods/Index', [
             'periods'       => $this->periods->paginated(20),
             'currentPeriod' => $this->rollover->getCurrentPeriod(),
+            'stats'         => [
+                'closed_count'    => AccountingPeriod::closed()->count(),
+                'snapshots_count' => PeriodSnapshot::count(),
+            ],
         ]);
     }
 
@@ -39,14 +44,14 @@ class PeriodController extends Controller
 
         abort_unless($current, 404, 'لا توجد فترة مفتوحة');
 
-        // Comprehensive check across ALL tables with period_id to ensure full coverage
         $dateFrom = $this->rollover->getEffectivePeriodStartDate($current);
         $dateTo   = now()->toDateString();
+        $preview  = $this->rollover->previewSnapshot();
 
         return Inertia::render('Periods/Rollover', [
             'currentPeriod' => $current,
-            'preview'       => $this->rollover->previewSnapshot(),
-            'profitSummary' => $this->reports->dailyProfitSummary($dateFrom, $dateTo, null, $current->id),
+            'preview'       => $preview,
+            'profitSummary' => $preview['profit_summary'],
             'periodDateFrom'=> $dateFrom,
             'periodDateTo'  => $dateTo,
         ]);
