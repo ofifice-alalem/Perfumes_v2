@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Head, Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
@@ -27,6 +28,7 @@ import {
     TrendingUp,
     TrendingDown,
     Boxes,
+    X,
 } from 'lucide-react';
 
 interface ProductStock {
@@ -105,7 +107,7 @@ export default function InventoryCount({
     useEffect(() => {
         if (!showConfirm) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setShowConfirm(false);
+            if (e.key === 'Escape' && !processing) setShowConfirm(false);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -862,83 +864,123 @@ export default function InventoryCount({
                 />
             )}
 
-            {showConfirm && (
-                <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center px-4 bg-foreground/40 dark:bg-background/80 backdrop-blur-sm"
-                    onClick={() => !processing && setShowConfirm(false)}
-                >
+            {showConfirm &&
+                typeof document !== 'undefined' &&
+                createPortal(
                     <div
+                        className="fixed inset-0 z-[1000] flex items-center justify-center p-4 select-none"
                         dir="rtl"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-lg bg-card border border-borderSubtle rounded-card shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-200 flex flex-col gap-4"
                     >
-                        <div className="flex items-center gap-3">
-                            <span className="w-12 h-12 rounded-control bg-warning/15 border border-warning/30 text-warning flex items-center justify-center shrink-0">
-                                <AlertTriangle className="w-6 h-6" />
-                            </span>
-                            <div>
-                                <h3 className="text-lg font-black text-foreground">
-                                    تنبيه: وجود زيادة في المخزون الفعلي
-                                </h3>
-                                <p className="text-xs font-bold text-muted-foreground">
-                                    سيقوم النظام بإنشاء فاتورة مشتريات (بتكلفة صفر) لتسوية الزيادة
-                                </p>
+                        <div
+                            className="fixed inset-0 bg-black/60 backdrop-blur-md modern:backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
+                            onClick={() => !processing && setShowConfirm(false)}
+                        />
+
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="relative z-10 w-full max-w-lg bg-card border legacy:border-2 border-warning/40 modern:border-borderSubtle text-foreground rounded-card shadow-2xl p-6 modern:p-5 animate-in fade-in zoom-in-95 duration-200 flex flex-col gap-5"
+                        >
+                            {/* Header */}
+                            <div className="flex items-start justify-between gap-3 border-b border-borderSubtle pb-4">
+                                <div className="flex items-center gap-3.5 min-w-0">
+                                    <span className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-warning/15 border legacy:border-2 border-warning/35 text-warning flex items-center justify-center shrink-0">
+                                        <AlertTriangle className="w-6 h-6 modern:w-5 modern:h-5" />
+                                    </span>
+                                    <div className="min-w-0">
+                                        <h3 className="text-lg font-black text-foreground">
+                                            تنبيه: وجود زيادة في المخزون الفعلي
+                                        </h3>
+                                        <p className="text-xs font-bold text-muted-foreground mt-0.5 leading-relaxed">
+                                            سيقوم النظام بإنشاء فاتورة مشتريات (بتكلفة صفر) لتسوية
+                                            الزيادة تلقائياً
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={() => !processing && setShowConfirm(false)}
+                                    disabled={processing}
+                                    aria-label="إغلاق"
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'dashboard-secondary',
+                                            size: 'dashboard-sm',
+                                        }),
+                                        'w-10 h-10 px-0 shrink-0 cursor-pointer'
+                                    )}
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            {/* Surplus Items List */}
+                            <div className="rounded-control bg-surface-subtle border border-borderSubtle divide-y divide-borderSubtle max-h-56 overflow-y-auto">
+                                {purchasedItems.map((p) => {
+                                    const actual =
+                                        parseActualStock(items[p.id]?.actual_stock) ?? p.stock;
+                                    const diff = Math.round((actual - p.stock) * 10000) / 10000;
+                                    const unitLabel = formatQuantityUnitLabel(diff, p.unit) || 'قطعة';
+                                    return (
+                                        <div
+                                            key={p.id}
+                                            className="flex items-center justify-between gap-3 text-sm px-4 py-3"
+                                        >
+                                            <span className="font-bold text-foreground">
+                                                {p.name}
+                                            </span>
+                                            <span className="font-black text-success font-number shrink-0 inline-flex items-center gap-1">
+                                                <span dir="ltr">+{formatQuantity(diff)}</span>
+                                                <span>{unitLabel}</span>
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Footer Actions */}
+                            <div className="flex items-center gap-3 pt-1 border-t border-borderSubtle">
+                                <button
+                                    type="button"
+                                    onClick={submitData}
+                                    disabled={processing}
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'dashboard-warning',
+                                            size: 'dashboard-sm',
+                                        }),
+                                        'flex-1 bg-warning text-warning-foreground border-warning hover:bg-warning/90 cursor-pointer gap-2 shadow-sm'
+                                    )}
+                                >
+                                    {processing ? (
+                                        <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" />
+                                    ) : (
+                                        <Check className="w-4 h-4 shrink-0" />
+                                    )}
+                                    <span>
+                                        {processing ? 'جاري التسوية والحفظ...' : 'تأكيد التسوية والحفظ'}
+                                    </span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfirm(false)}
+                                    disabled={processing}
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'dashboard-secondary',
+                                            size: 'dashboard-sm',
+                                        }),
+                                        'flex-1 cursor-pointer'
+                                    )}
+                                >
+                                    إلغاء ومراجعة
+                                </button>
                             </div>
                         </div>
-
-                        <div className="rounded-control bg-black/[0.03] dark:bg-white/[0.04] modern:bg-surface-subtle border border-borderSubtle p-3.5 flex flex-col gap-2 max-h-52 overflow-y-auto">
-                            {purchasedItems.map((p) => {
-                                const actual = parseActualStock(items[p.id]?.actual_stock) ?? p.stock;
-                                const diff = Math.round((actual - p.stock) * 10000) / 10000;
-                                const unitLabel = formatQuantityUnitLabel(diff, p.unit) || 'قطعة';
-                                return (
-                                    <div
-                                        key={p.id}
-                                        className="flex items-center justify-between text-sm py-1 border-b last:border-b-0 border-borderSubtle"
-                                    >
-                                        <span className="font-bold text-foreground">{p.name}</span>
-                                        <span className="font-black text-success font-number">
-                                            +{formatQuantity(diff)} {unitLabel}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        <div className="flex items-center gap-3 pt-1">
-                            <button
-                                type="button"
-                                onClick={submitData}
-                                disabled={processing}
-                                className={cn(
-                                    buttonVariants({
-                                        variant: 'dashboard-warning',
-                                        size: 'dashboard-sm',
-                                    }),
-                                    'flex-1 cursor-pointer gap-2'
-                                )}
-                            >
-                                <Check className="w-4 h-4" />
-                                <span>تأكيد التسوية والحفظ</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setShowConfirm(false)}
-                                disabled={processing}
-                                className={cn(
-                                    buttonVariants({
-                                        variant: 'dashboard-secondary',
-                                        size: 'dashboard-sm',
-                                    }),
-                                    'flex-1 cursor-pointer'
-                                )}
-                            >
-                                إلغاء ومراجعة
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                    </div>,
+                    document.body
+                )}
         </AppShell>
     );
 }
