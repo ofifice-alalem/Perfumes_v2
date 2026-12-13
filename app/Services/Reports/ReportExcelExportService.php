@@ -194,15 +194,26 @@ class ReportExcelExportService
                 $headers = ['#', 'المنتج', 'إجمالي المشتراه', 'إجمالي المخزون', 'إجمالي المبيعات', 'إجمالي التالف', 'مرتجع مورد', 'متوسط ارجاع المورد', 'مرتجع زبائن', 'متوسط ارجاع الزبائن', 'متوسط شراء', 'متوسط بيع', 'الربح (د.ل)'];
             }
         } else {
-            $headers = ['#', 'المنتج', 'التصنيف', 'المخزون', 'الحد الأدنى', 'الحالة', 'آخر شراء (د.ل)', 'متوسط شراء (د.ل)', 'آخر بيع (د.ل)', 'متوسط بيع (د.ل)'];
+            $headers = ['#', 'المنتج', 'التصنيف', 'المخزون', 'الحد الأدنى', 'الحالة', 'آخر شراء (دينار)', 'متوسط شراء (دينار)', 'آخر بيع (دينار)', 'متوسط بيع (دينار)'];
             if ($showSold)   $headers[] = 'إجمالي المبيع';
             if ($showWasted) $headers[] = 'إجمالي التالف';
+            $headers[] = 'قيمة الرصيد (دينار)';
+            $headers[] = 'صافي الربح (دينار)';
         }
+
+        $totalCapital = array_reduce($data, function ($carry, $item) {
+            $qty = max(0, (float) ($item['stock'] ?? 0));
+            $cost = (float) ($item['avg_purchase_cost'] ?? $item['last_purchase_cost'] ?? 0);
+            return $carry + ($qty * $cost);
+        }, 0.0);
+        $totalProfitAll = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
 
         $cppLines = [];
         if ($showPurchased) {
-            $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
-            $cppLines[] = ["#SUMMARY", "إجمالي الربح الكلي", $fmtN($totalProfit) . " د.ل"];
+            $cppLines[] = ["#SUMMARY", "إجمالي الربح الكلي", $fmtN($totalProfitAll) . " دينار"];
+        } else {
+            $cppLines[] = ["#SUMMARY", "إجمالي قيمة المخزون", $fmtN($totalCapital) . " دينار"];
+            $cppLines[] = ["#SUMMARY", "إجمالي صافي الربح", $fmtN($totalProfitAll) . " دينار"];
         }
         $cppLines[] = array_merge(["#TABLE_HEADER"], $headers);
 
@@ -223,6 +234,10 @@ class ReportExcelExportService
                     ];
                 }
             } else {
+                $stockQty = max(0, (float) ($p['stock'] ?? 0));
+                $unitCost = (float) ($p['avg_purchase_cost'] ?? $p['last_purchase_cost'] ?? 0);
+                $balanceValue = $stockQty * $unitCost;
+
                 $rowData = [
                     $i + 1, $p['name'], $p['category'], $fmtN($p['stock']) . ' ' . $p['unit'],
                     $fmtN($p['min_stock']) . ' ' . $p['unit'], $statusLabels[$p['status']] ?? $p['status'],
@@ -231,6 +246,8 @@ class ReportExcelExportService
                 ];
                 if ($showSold)   $rowData[] = $fmtN($p['total_sold'])   . ' ' . $p['unit'];
                 if ($showWasted) $rowData[] = $fmtN($p['total_wasted']) . ' ' . $p['unit'];
+                $rowData[] = $fmtN($balanceValue);
+                $rowData[] = $fmtN($p['profit']);
             }
             $cppLines[] = array_merge(["#TABLE_ROW"], $rowData);
         }
@@ -251,7 +268,7 @@ class ReportExcelExportService
                 $options->setColumnWidth(25, 4);
                 $options->setColumnWidth(25, 5);
             },
-            function ($writer) use ($showPurchased, $dateFrom, $dateTo, $productNames, $categoryName, $data, $fmtN, $headers, $compactView, $statusLabels, $showSold, $showWasted) {
+            function ($writer) use ($showPurchased, $dateFrom, $dateTo, $productNames, $categoryName, $data, $fmtN, $headers, $compactView, $statusLabels, $showSold, $showWasted, $totalCapital, $totalProfitAll) {
                 $titleStyle = (new Style())
                     ->withFontName('Tajawal')->withFontSize(15)->withFontBold(true)
                     ->withFontColor('FFFFFF')->withBackgroundColor('1565C0')
@@ -282,8 +299,10 @@ class ReportExcelExportService
                 $writer->addRow(Row::fromValuesWithStyle(['تاريخ الإنشاء', now()->format('Y-m-d H:i')], $infoStyle));
 
                 if ($showPurchased) {
-                    $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
-                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي الربح الكلي', $fmtN($totalProfit) . ' د.ل'], $grandTotalStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي الربح الكلي', $fmtN($totalProfitAll) . ' دينار'], $grandTotalStyle));
+                } else {
+                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي قيمة المخزون', $fmtN($totalCapital) . ' دينار'], $grandTotalStyle));
+                    $writer->addRow(Row::fromValuesWithStyle(['إجمالي صافي الربح', $fmtN($totalProfitAll) . ' دينار'], $infoStyle));
                 }
                 $writer->addRow(new Row([]));
 
@@ -306,6 +325,10 @@ class ReportExcelExportService
                             ];
                         }
                     } else {
+                        $stockQty = max(0, (float) ($p['stock'] ?? 0));
+                        $unitCost = (float) ($p['avg_purchase_cost'] ?? $p['last_purchase_cost'] ?? 0);
+                        $balanceValue = $stockQty * $unitCost;
+
                         $rowData = [
                             $i + 1, $p['name'], $p['category'], $fmtN($p['stock']) . ' ' . $p['unit'],
                             $fmtN($p['min_stock']) . ' ' . $p['unit'], $statusLabels[$p['status']] ?? $p['status'],
@@ -314,6 +337,8 @@ class ReportExcelExportService
                         ];
                         if ($showSold)   $rowData[] = $fmtN($p['total_sold'])   . ' ' . $p['unit'];
                         if ($showWasted) $rowData[] = $fmtN($p['total_wasted']) . ' ' . $p['unit'];
+                        $rowData[] = $fmtN($balanceValue);
+                        $rowData[] = $fmtN($p['profit']);
                     }
 
                     $writer->addRow(Row::fromValuesWithStyle($rowData, $rowStyle));

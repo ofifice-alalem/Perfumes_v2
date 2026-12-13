@@ -153,19 +153,27 @@
         <div class="summary-value">{{ $labels['total_products'] }}</div>
     </div>
     @else
-    <div class="summary-cell" style="width:25%;">
+    <div class="summary-cell" style="width:20%;">
+        <div class="summary-label">{{ $g('إجمالي قيمة المخزون') }}</div>
+        <div class="summary-value" style="font-size: 14px; color: #0f172a;">{{ $fmtN($labels['total_capital']) }}</div>
+    </div>
+    <div class="summary-cell" style="border-right: none; width:20%;">
+        <div class="summary-label">{{ $g('إجمالي صافي الربح') }}</div>
+        <div class="summary-value" style="font-size: 14px; color: {{ $labels['total_profit'] >= 0 ? '#16a34a' : '#dc2626' }};">{{ $fmtN($labels['total_profit']) }}</div>
+    </div>
+    <div class="summary-cell" style="border-right: none; width:15%;">
         <div class="summary-label">{{ $g('حرج') }}</div>
         <div class="summary-value" style="color: #dc2626;">{{ $labels['critical_count'] }}</div>
     </div>
-    <div class="summary-cell" style="border-right: none; width:25%;">
+    <div class="summary-cell" style="border-right: none; width:15%;">
         <div class="summary-label">{{ $g('تحذير') }}</div>
         <div class="summary-value" style="color: #d97706;">{{ $labels['warning_count'] }}</div>
     </div>
-    <div class="summary-cell" style="border-right: none; width:25%;">
+    <div class="summary-cell" style="border-right: none; width:15%;">
         <div class="summary-label">{{ $g('جيد') }}</div>
         <div class="summary-value" style="color: #16a34a;">{{ $labels['ok_count'] }}</div>
     </div>
-    <div class="summary-cell" style="width:25%;">
+    <div class="summary-cell" style="border-right: none; width:15%;">
         <div class="summary-label">{{ $g('إجمالي المنتجات') }}</div>
         <div class="summary-value">{{ $labels['total_products'] }}</div>
     </div>
@@ -200,18 +208,16 @@
                     <th style="width:4%; text-align:center">#</th>
                 @endif
             @else
-                <th style="width:9%">{{ $labels['col_status'] }}</th>
-                <th style="width:9%">{{ $labels['col_price'] }}</th>
-                <th style="width:9%">{{ $labels['col_avg_price'] }}</th>
-                <th style="width:9%">{{ $labels['col_cost'] }}</th>
-                <th style="width:9%">{{ $labels['col_avg_cost'] }}</th>
-                @if($labels['show_sold'])<th style="width:9%">{{ $labels['col_sold'] }}</th>@endif
-                @if($labels['show_wasted'])<th style="width:9%">{{ $labels['col_wasted'] }}</th>@endif
-                <th style="width:10%">{{ $labels['col_min'] }}</th>
-                <th style="width:10%">{{ $labels['col_stock'] }}</th>
-                <th style="width:15%">{{ $labels['col_category'] }}</th>
-                <th>{{ $labels['col_name'] }}</th>
-                <th style="width:5%; text-align:center">#</th>
+                <th style="width:11%">{{ $labels['col_net_profit'] }}</th>
+                <th style="width:11%">{{ $labels['col_balance_val'] }}</th>
+                @if($labels['show_wasted'])<th style="width:8%">{{ $labels['col_wasted'] }}</th>@endif
+                @if($labels['show_sold'])<th style="width:8%">{{ $labels['col_sold'] }}</th>@endif
+                <th style="width:13%">{{ $labels['col_price'] }}</th>
+                <th style="width:13%">{{ $labels['col_cost'] }}</th>
+                <th style="width:7%">{{ $labels['col_status'] }}</th>
+                <th style="width:9%">{{ $labels['col_stock'] }}</th>
+                <th>{{ $labels['col_name_cat'] }}</th>
+                <th style="width:4%; text-align:center">#</th>
             @endif
         </tr>
     </thead>
@@ -246,17 +252,70 @@
                     <td class="idx">{{ $i + 1 }}</td>
                 @endif
             @else
-                <td class="{{ $statusClass }}">{{ $statusLabel }}</td>
-                <td class="num">{{ $fmtN($p['last_sale_price']) }}</td>
-                <td class="num">{{ $fmtN($p['avg_sale_price']) }}</td>
-                <td class="num">{{ $fmtN($p['last_purchase_cost']) }}</td>
-                <td class="num">{{ $fmtN($p['avg_purchase_cost']) }}</td>
-                @if($labels['show_sold'])<td class="num">{{ $fmtN($p['total_sold']) }}</td>@endif
+                @php
+                    $stockQty = max(0, (float) ($p['stock'] ?? 0));
+                    $unitCost = (float) ($p['avg_purchase_cost'] ?? $p['last_purchase_cost'] ?? 0);
+                    $balanceValue = $stockQty * $unitCost;
+                    $profitVal = (float) ($p['profit'] ?? 0);
+                @endphp
+                <td class="num" style="color: {{ $profitVal > 0 ? '#16a34a' : ($profitVal < 0 ? '#dc2626' : '#64748b') }}">
+                    {{ $labels['lbl_currency'] }} {{ $fmtN($profitVal) }}
+                </td>
+                <td class="num">
+                    {{ $labels['lbl_currency'] }} {{ $fmtN($balanceValue) }}
+                </td>
                 @if($labels['show_wasted'])<td class="num" style="color:#dc2626">{{ $fmtN($p['total_wasted']) }}</td>@endif
-                <td class="num">{{ $fmtN($p['min_stock']) }}</td>
-                <td class="num">{{ $fmtN($p['stock']) }}</td>
-                <td>{{ $g($p['category']) }}</td>
-                <td style="font-weight: bold; color: #0f172a;">{{ $g($p['name']) }}</td>
+                @if($labels['show_sold'])<td class="num">{{ $fmtN($p['total_sold']) }}</td>@endif
+                <td class="num">
+                    @if(!empty($p['is_operational']))
+                        <span style="color:#64748b; font-size:9px; font-weight:normal;">{{ $labels['lbl_operational'] }}</span>
+                    @else
+                        <div style="font-size: 9.5px; margin-bottom: 2px;">
+                            @if($p['avg_sale_price'] !== null)
+                                <span style="color:#64748b; font-size:8.5px;">{{ $labels['lbl_currency'] }}</span>
+                                <span style="font-weight:bold; color:#0f172a;">{{ $fmtN($p['avg_sale_price']) }}</span>
+                            @else
+                                <span style="color:#94a3b8;">—</span>
+                            @endif
+                            <span style="color:#64748b; font-size:8.5px;"> {{ $labels['lbl_avg'] }}</span>
+                        </div>
+                        <div style="font-size: 9px;">
+                            @if($p['last_sale_price'] !== null)
+                                <span style="color:#64748b; font-size:8.5px;">{{ $labels['lbl_currency'] }}</span>
+                                <span style="font-weight:bold; color:#475569;">{{ $fmtN($p['last_sale_price']) }}</span>
+                            @else
+                                <span style="color:#94a3b8;">—</span>
+                            @endif
+                            <span style="color:#64748b; font-size:8.5px;"> {{ $labels['lbl_last'] }}</span>
+                        </div>
+                    @endif
+                </td>
+                <td class="num">
+                    <div style="font-size: 9.5px; margin-bottom: 2px;">
+                        @if($p['avg_purchase_cost'] !== null)
+                            <span style="color:#64748b; font-size:8.5px;">{{ $labels['lbl_currency'] }}</span>
+                            <span style="font-weight:bold; color:#0f172a;">{{ $fmtN($p['avg_purchase_cost']) }}</span>
+                        @else
+                            <span style="color:#94a3b8;">—</span>
+                        @endif
+                        <span style="color:#64748b; font-size:8.5px;"> {{ $labels['lbl_avg'] }}</span>
+                    </div>
+                    <div style="font-size: 9px;">
+                        @if($p['last_purchase_cost'] !== null)
+                            <span style="color:#64748b; font-size:8.5px;">{{ $labels['lbl_currency'] }}</span>
+                            <span style="font-weight:bold; color:#475569;">{{ $fmtN($p['last_purchase_cost']) }}</span>
+                        @else
+                            <span style="color:#94a3b8;">—</span>
+                        @endif
+                        <span style="color:#64748b; font-size:8.5px;"> {{ $labels['lbl_last'] }}</span>
+                    </div>
+                </td>
+                <td class="{{ $statusClass }}">{{ $statusLabel }}</td>
+                <td class="num">{{ $g($p['unit']) }} {{ $fmtN($p['stock']) }}</td>
+                <td>
+                    <div style="font-weight: bold; color: #0f172a;">{{ $g($p['name']) }}</div>
+                    <div style="font-size: 9px; color: #64748b; margin-top: 2px;">{{ $g($p['category']) }}</div>
+                </td>
                 <td class="idx">{{ $i + 1 }}</td>
             @endif
         </tr>
@@ -273,8 +332,15 @@
                     <td colspan="12" style="text-align: right; color: #64748b;">{{ $g('الإجمالي') }}</td>
                 @endif
             @else
-                <td colspan="7" style="text-align: right; color: #64748b;">{{ $g('إجمالي المنتجات') }}: {{ $labels['total_products'] }}</td>
-                <td colspan="3"></td>
+                <td class="num" style="color: {{ $labels['total_profit'] >= 0 ? '#16a34a' : '#dc2626' }};">
+                    {{ $labels['lbl_currency'] }} {{ $fmtN($labels['total_profit']) }}
+                </td>
+                <td class="num" style="color: #0f172a;">
+                    {{ $labels['lbl_currency'] }} {{ $fmtN($labels['total_capital']) }}
+                </td>
+                <td colspan="{{ 6 + ($labels['show_sold'] ? 1 : 0) + ($labels['show_wasted'] ? 1 : 0) }}" style="text-align: right; color: #0f172a;">
+                    ({{ $labels['total_products'] }}) {{ $labels['lbl_total_all'] }}
+                </td>
             @endif
         </tr>
     </tfoot>

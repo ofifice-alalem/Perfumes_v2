@@ -167,10 +167,12 @@ class ReportPdfExportService
         $productNames = (!empty($filterProductIds) || !empty($searchName) || $compactView) ? collect($data)->pluck('name')->toArray() : [];
         $categoryName = $categoryId ? DB::table('categories')->where('id', $categoryId)->value('name') : null;
 
-        $totalProfit = null;
-        if ($showPurchased) {
-            $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
-        }
+        $totalProfit = array_reduce($data, fn($carry, $item) => $carry + (float)($item['profit'] ?? 0), 0.0);
+        $totalCapital = array_reduce($data, function ($carry, $item) {
+            $qty = max(0, (float) ($item['stock'] ?? 0));
+            $cost = (float) ($item['avg_purchase_cost'] ?? $item['last_purchase_cost'] ?? 0);
+            return $carry + ($qty * $cost);
+        }, 0.0);
 
         $labels = [
             'title'          => $g($showPurchased ? 'تقرير الأرباح' : 'تقرير المخزون الحالي'),
@@ -190,23 +192,32 @@ class ReportPdfExportService
             'warning_count'  => count(array_filter($data, fn($p) => $p['status'] === 'warning')),
             'critical_count' => count(array_filter($data, fn($p) => $p['status'] === 'critical')),
             'col_name'       => $g('المنتج'),
+            'col_name_cat'   => $g('الصنف والتصنيف'),
             'col_category'   => $g('التصنيف'),
-            'col_stock'      => $g('المخزون'),
+            'col_stock'      => $g('الرصيد الحالي'),
             'col_min'        => $g('الحد الأدنى'),
             'col_status'     => $g('الحالة'),
-            'col_cost'       => $g('آخر شراء'),
+            'col_cost'       => $g('سعر التكلفة'),
             'col_avg_cost'   => $g('متوسط شراء'),
-            'col_price'      => $g('آخر بيع'),
+            'col_price'      => $g('سعر البيع'),
             'col_avg_price'  => $g('متوسط بيع'),
-            'col_sold'       => $g('إجمالي المبيع'),
-            'col_wasted'     => $g('إجمالي التالف'),
+            'col_sold'       => $g('حركة المبيعات'),
+            'col_wasted'     => $g('التوالف'),
+            'col_balance_val'=> $g('قيمة الرصيد'),
+            'col_net_profit' => $g('صافي الربح'),
             'col_profit'     => $g('الربح'),
             'col_net_qty'    => $g('صافي البيع'),
+            'lbl_avg'        => $g('متوسط:'),
+            'lbl_last'       => $g('آخر:'),
+            'lbl_currency'   => $g('دينار'),
+            'lbl_operational'=> $g('غير مخصص للبيع'),
+            'lbl_total_all'  => $g('الإجمالي الكلي'),
             'show_sold'      => $showSold,
             'show_wasted'    => $showWasted,
             'show_purchased' => $showPurchased,
             'compact_view'   => $compactView,
             'total_profit'   => $totalProfit,
+            'total_capital'  => $totalCapital,
         ];
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.stock-status-pdf', [
@@ -216,7 +227,7 @@ class ReportPdfExportService
             'g'            => $g,
             'fmtN'         => $fmtN,
         ])
-        ->setPaper($showPurchased && !$compactView ? 'a4' : 'a4', $showPurchased && !$compactView ? 'landscape' : 'portrait')
+        ->setPaper('a4', $compactView ? 'portrait' : 'landscape')
         ->setOption('isHtml5ParserEnabled', true)
         ->setOption('isFontSubsettingEnabled', true);
 
