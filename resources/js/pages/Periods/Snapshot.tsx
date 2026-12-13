@@ -59,18 +59,6 @@ interface Props {
     period: PeriodSnapshotModel;
 }
 
-const STAT_META: { key: string; label: string; isCurrency: boolean }[] = [
-    { key: 'total_sales', label: 'إجمالي المبيعات', isCurrency: true },
-    { key: 'total_purchases', label: 'إجمالي المشتريات', isCurrency: true },
-    { key: 'total_returns_in', label: 'مرتجعات العملاء', isCurrency: true },
-    { key: 'total_returns_out', label: 'مرتجعات الموردين', isCurrency: true },
-    { key: 'total_waste', label: 'تكلفة الهالك والتالف', isCurrency: true },
-    { key: 'total_paid_in', label: 'المتحصلات النقدية', isCurrency: true },
-    { key: 'total_paid_out', label: 'المدفوعات للموردين', isCurrency: true },
-    { key: 'invoices_count', label: 'عدد فواتير البيع', isCurrency: false },
-    { key: 'purchases_count', label: 'عدد فواتير الشراء', isCurrency: false },
-];
-
 export default function PeriodsSnapshot({ period }: Props) {
     const { snapshot } = period;
     const items = snapshot.items ?? [];
@@ -186,6 +174,17 @@ export default function PeriodsSnapshot({ period }: Props) {
         supplierReturnProducts,
         snapshot.stock_profits,
     ]);
+
+    const totalStockValue = useMemo(
+        () =>
+            stockRows.reduce((sum, row) => {
+                if (row.avgPurchaseCost === null || row.avgPurchaseCost === undefined) {
+                    return sum;
+                }
+                return sum + Math.max(0, row.stockQty) * Number(row.avgPurchaseCost);
+            }, 0),
+        [stockRows]
+    );
 
     return (
         <AppShell pageTitle={`Snapshot — ${period.name}`}>
@@ -512,81 +511,264 @@ export default function PeriodsSnapshot({ period }: Props) {
                 )}
 
                 {/* Tab: Summary & Balances */}
-                {activeTab === 'summary' && (
+                {activeTab === 'summary' && (() => {
+                    const totalSales = statLookup.get('total_sales') ?? 0;
+                    const totalPaidIn = statLookup.get('total_paid_in') ?? 0;
+                    const invoicesCount = statLookup.get('invoices_count') ?? 0;
+                    const salesCollectedPct =
+                        totalSales > 0 ? Math.min(100, Math.max(0, (totalPaidIn / totalSales) * 100)) : 0;
+
+                    const totalPurchases = statLookup.get('total_purchases') ?? 0;
+                    const totalPaidOut = statLookup.get('total_paid_out') ?? 0;
+                    const purchasesCount = statLookup.get('purchases_count') ?? 0;
+                    const purchasesPaidPct =
+                        totalPurchases > 0
+                            ? Math.min(100, Math.max(0, (totalPaidOut / totalPurchases) * 100))
+                            : 0;
+
+                    const returnsIn = statLookup.get('total_returns_in') ?? 0;
+                    const returnsOut = statLookup.get('total_returns_out') ?? 0;
+                    const totalWaste = statLookup.get('total_waste') ?? 0;
+
+                    return (
                     <div className="flex flex-col gap-5">
-                        {/* Snapshot Metadata */}
-                        <SpatialCard
-                            title="بيانات توثيق الـ Snapshot"
-                            icon={<Calendar className="w-5 h-5 text-primary" />}
-                        >
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                                <div className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                                    <span className="text-[11px] font-bold text-muted-foreground">
-                                        اسم الفترة
-                                    </span>
-                                    <span className="font-black text-foreground text-sm sm:text-base">
-                                        {period.name}
-                                    </span>
-                                </div>
-                                <div className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                                    <span className="text-[11px] font-bold text-muted-foreground">
-                                        تاريخ الإغلاق
-                                    </span>
-                                    <span className="font-black text-foreground text-sm sm:text-base font-number">
-                                        {formatShortDate(period.closed_at)}
-                                    </span>
-                                </div>
-                                <div className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                                    <span className="text-[11px] font-bold text-muted-foreground">
-                                        تاريخ توثيق Snapshot
-                                    </span>
-                                    <span className="font-black text-foreground text-sm sm:text-base font-number">
-                                        {formatShortDate(snapshot.snapshot_at)}
-                                    </span>
-                                </div>
-                                <div className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                                    <span className="text-[11px] font-bold text-muted-foreground">
-                                        المستخدم المنفذ
-                                    </span>
-                                    <span className="font-black text-primary text-sm sm:text-base">
-                                        {snapshot.created_by?.name ?? '—'}
-                                    </span>
-                                </div>
-                            </div>
+                        {/* Executive 7+5 Bento Grid */}
+                        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                            {/* 7 columns: Financial Progress & Returns/Waste Summary */}
+                            <SpatialCard hideHeader className="xl:col-span-7 flex flex-col justify-between">
+                                <div className="flex flex-col justify-between h-full gap-5">
+                                    {/* Card Header */}
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-9 h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                                                <BarChart2 className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <h2 className="text-base font-black text-foreground">
+                                                    الملخص المالي والتشغيلي للفترة
+                                                </h2>
+                                                <p className="text-xs font-semibold text-muted-foreground">
+                                                    نسب التحصيل من المبيعات والسداد للموردين
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className="text-xs font-black px-2.5 py-1 rounded-badge bg-primary/10 border border-primary/20 text-primary font-number">
+                                            {formatQuantity(invoicesCount + purchasesCount)} عملية
+                                        </span>
+                                    </div>
 
-                            {snapshot.notes && (
-                                <div className="mt-4 p-4 rounded-control bg-surface-subtle border border-borderSubtle text-sm font-bold text-foreground">
-                                    <span className="text-xs font-black text-muted-foreground block mb-1">
-                                        الملاحظات المسجلة
-                                    </span>
-                                    {snapshot.notes}
-                                </div>
-                            )}
-
-                            {statLookup.size > 0 && (
-                                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                                    {STAT_META.map((stat) => {
-                                        const val = statLookup.get(stat.key);
-                                        if (val === undefined) return null;
-                                        return (
-                                            <div
-                                                key={stat.key}
-                                                className="p-3 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1"
-                                            >
-                                                <span className="text-[11px] font-bold text-muted-foreground">
-                                                    {stat.label}
-                                                </span>
-                                                <span className="text-sm font-black text-foreground font-number">
-                                                    {stat.isCurrency
-                                                        ? `${formatMoney(val)} ${CURRENCY_LABEL}`
-                                                        : formatQuantity(val)}
+                                    {/* Sales Collection & Purchases Payment Progress Cards */}
+                                    <div className="grid grid-cols-1 gap-3.5">
+                                        {/* Sales Collection Progress */}
+                                        <div className="p-4 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm space-y-3">
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-black text-success">
+                                                        المتحصل من إجمالي المبيعات
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground font-number">
+                                                        ({formatQuantity(invoicesCount)} فاتورة بيع)
+                                                    </span>
+                                                </div>
+                                                <span className="text-sm font-black bg-success text-success-foreground px-3 py-1 rounded-badge font-number shadow-sm">
+                                                    {salesCollectedPct.toFixed(1)}%
                                                 </span>
                                             </div>
-                                        );
-                                    })}
+
+                                            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                                                <div className="flex items-baseline gap-1.5">
+                                                    <span className="text-2xl sm:text-3xl font-black text-foreground font-number">
+                                                        {formatMoney(totalPaidIn)}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground">
+                                                        {CURRENCY_LABEL}
+                                                    </span>
+                                                </div>
+                                                <span className="text-sm font-bold text-muted-foreground flex items-baseline gap-1.5 flex-wrap">
+                                                    <span>من أصل</span>
+                                                    <span className="text-2xl sm:text-3xl font-black text-foreground font-number">
+                                                        {formatMoney(totalSales)}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground">
+                                                        {CURRENCY_LABEL}
+                                                    </span>
+                                                </span>
+                                            </div>
+
+                                            <div className="w-full h-2.5 rounded-full bg-surface-subtle border border-borderSubtle overflow-hidden">
+                                                <div
+                                                    className="h-full bg-success rounded-full transition-all duration-500"
+                                                    style={{ width: `${salesCollectedPct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Purchases Payment Progress */}
+                                        <div className="p-4 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm space-y-3">
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-black text-primary">
+                                                        المدفوع من إجمالي المشتريات
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground font-number">
+                                                        ({formatQuantity(purchasesCount)} فاتورة شراء)
+                                                    </span>
+                                                </div>
+                                                <span className="text-sm font-black bg-primary text-primary-foreground px-3 py-1 rounded-badge font-number shadow-sm">
+                                                    {purchasesPaidPct.toFixed(1)}%
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                                                <div className="flex items-baseline gap-1.5">
+                                                    <span className="text-2xl sm:text-3xl font-black text-foreground font-number">
+                                                        {formatMoney(totalPaidOut)}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground">
+                                                        {CURRENCY_LABEL}
+                                                    </span>
+                                                </div>
+                                                <span className="text-sm font-bold text-muted-foreground flex items-baseline gap-1.5 flex-wrap">
+                                                    <span>من أصل</span>
+                                                    <span className="text-2xl sm:text-3xl font-black text-foreground font-number">
+                                                        {formatMoney(totalPurchases)}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-muted-foreground">
+                                                        {CURRENCY_LABEL}
+                                                    </span>
+                                                </span>
+                                            </div>
+
+                                            <div className="w-full h-2.5 rounded-full bg-surface-subtle border border-borderSubtle overflow-hidden">
+                                                <div
+                                                    className="h-full bg-primary rounded-full transition-all duration-500"
+                                                    style={{ width: `${purchasesPaidPct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Bottom 3-Card Returns & Waste Strip */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
+                                            <span className="text-xs font-bold text-muted-foreground block mb-1">
+                                                مرتجعات العملاء
+                                            </span>
+                                            <span className="text-base sm:text-lg font-black text-warning font-number">
+                                                {formatMoney(returnsIn)}{' '}
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {CURRENCY_LABEL}
+                                                </span>
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
+                                            <span className="text-xs font-bold text-muted-foreground block mb-1">
+                                                مرتجعات الموردين
+                                            </span>
+                                            <span className="text-base sm:text-lg font-black text-info font-number">
+                                                {formatMoney(returnsOut)}{' '}
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {CURRENCY_LABEL}
+                                                </span>
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
+                                            <span className="text-xs font-bold text-muted-foreground block mb-1">
+                                                تكلفة الهالك والتالف
+                                            </span>
+                                            <span className="text-base sm:text-lg font-black text-destructive-text font-number">
+                                                {formatMoney(totalWaste)}{' '}
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {CURRENCY_LABEL}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
-                            )}
-                        </SpatialCard>
+                            </SpatialCard>
+
+                            {/* 5 columns: Period Documentation & Closure Metadata */}
+                            <SpatialCard hideHeader className="xl:col-span-5 flex flex-col justify-between">
+                                <div className="flex flex-col justify-between h-full gap-4">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-9 h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                                                <Calendar className="w-4 h-4" />
+                                            </div>
+                                            <h2 className="text-base font-black text-foreground">
+                                                بيانات التوثيق والإقفال
+                                            </h2>
+                                        </div>
+                                        <span className="text-xs font-extrabold px-2.5 py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-muted-foreground font-number">
+                                            Snapshot #{snapshot.id}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex-1 flex flex-col justify-evenly gap-2.5">
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex items-center justify-between gap-3">
+                                            <span className="text-xs font-bold text-muted-foreground shrink-0">
+                                                اسم الفترة
+                                            </span>
+                                            <span className="text-sm font-black text-foreground truncate">
+                                                {period.name}
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex items-center justify-between gap-3">
+                                            <span className="text-xs font-bold text-muted-foreground shrink-0">
+                                                بداية الفترة
+                                            </span>
+                                            <span className="text-sm font-black text-foreground font-number">
+                                                {formatShortDate(period.started_at)}
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex items-center justify-between gap-3">
+                                            <span className="text-xs font-bold text-muted-foreground shrink-0">
+                                                تاريخ الإغلاق
+                                            </span>
+                                            <span className="text-sm font-black text-foreground font-number">
+                                                {formatShortDate(period.closed_at)}
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex items-center justify-between gap-3">
+                                            <span className="text-xs font-bold text-muted-foreground shrink-0">
+                                                المستخدم الذي قام بالإغلاق
+                                            </span>
+                                            <span className="text-sm font-black text-primary truncate">
+                                                {snapshot.created_by?.name ?? '—'}
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-control bg-primary/[0.06] border legacy:border-2 border-primary/25 flex items-center justify-between gap-3">
+                                            <span className="text-xs font-black text-primary shrink-0">
+                                                سعر المخزون الكلي (بسعر التكلفة)
+                                            </span>
+                                            <span className="text-base font-black text-foreground font-number">
+                                                {formatMoney(totalStockValue)}{' '}
+                                                <span className="text-xs font-bold text-muted-foreground">
+                                                    {CURRENCY_LABEL}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {snapshot.notes && (
+                                        <div className="p-3.5 rounded-control bg-primary/[0.06] border border-primary/25 text-xs sm:text-sm font-bold text-foreground">
+                                            <span className="text-[11px] font-black text-primary block mb-1">
+                                                الملاحظات المسجلة
+                                            </span>
+                                            <p className="leading-relaxed whitespace-pre-wrap">
+                                                {snapshot.notes}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </SpatialCard>
+                        </div>
 
                         {/* Balance Cards Grid */}
                         <div className="grid lg:grid-cols-2 gap-5">
@@ -728,7 +910,8 @@ export default function PeriodsSnapshot({ period }: Props) {
                             mismatchWarningText="تنبيه: تم تسجيل فرق في كميات بعض المنتجات أثناء الإقفال."
                         />
                     </div>
-                )}
+                    );
+                })()}
             </div>
         </AppShell>
     );
