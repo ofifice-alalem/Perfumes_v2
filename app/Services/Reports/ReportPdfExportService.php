@@ -146,14 +146,14 @@ class ReportPdfExportService
     // ─── Stock Status ──────────────────────────────────────────────────────────
 
 
-    public function exportStockStatusPdf(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): \Illuminate\Http\Response
+    public function exportStockStatusPdf(ReportRepositoryInterface $repo, ?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null, ?string $sortBy = null, ?string $sortDir = null): \Illuminate\Http\Response
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
         $arabic = new \ArPHP\I18N\Arabic();
         $g = fn(mixed $text) => $this->shapeArabic($arabic, $text);
 
-        $data    = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $filterProductIds, null, $searchName, $priceTierId);
+        $data    = $repo->stockStatus($categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $filterProductIds, null, $searchName, $priceTierId, $sortBy, $sortDir);
         
         if ($compactView) {
             $data = array_values(array_filter($data, fn($item) => $item['profit'] !== null));

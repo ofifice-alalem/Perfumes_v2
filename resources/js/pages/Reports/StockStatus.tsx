@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
@@ -30,6 +30,10 @@ import {
     Package,
     ShoppingBag,
     Trash2,
+    ChevronDown,
+    ArrowUpDown,
+    ArrowUp,
+    ArrowDown,
 } from 'lucide-react';
 
 interface StockProduct {
@@ -86,6 +90,74 @@ export default function StockStatus({
     data,
 }: StockStatusProps) {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
+    const BATCH_SIZE = 50;
+    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+    type SortKey = 'stock' | 'cost' | 'sale' | 'value' | 'profit';
+    const [sortKey, setSortKey] = useState<SortKey | null>(null);
+    const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+    useEffect(() => {
+        setVisibleCount(BATCH_SIZE);
+    }, [data]);
+
+    const handleSort = (key: SortKey) => {
+        if (sortKey !== key) {
+            setSortKey(key);
+            setSortDir('asc');
+            return;
+        }
+        if (sortDir === 'asc') {
+            setSortDir('desc');
+            return;
+        }
+        setSortKey(null);
+    };
+
+    const sortedData = useMemo(() => {
+        if (!sortKey) return data;
+
+        const getSortRaw = (p: StockProduct): number | null => {
+            switch (sortKey) {
+                case 'stock':
+                    return Number.isFinite(Number(p.stock)) ? Number(p.stock) : null;
+                case 'cost': {
+                    const c = p.avg_purchase_cost ?? p.last_purchase_cost;
+                    return c !== null && c !== undefined ? Number(c) : null;
+                }
+                case 'sale': {
+                    if (p.is_operational) return null;
+                    const s = p.avg_sale_price ?? p.last_sale_price;
+                    return s !== null && s !== undefined ? Number(s) : null;
+                }
+                case 'value': {
+                    const qty = Math.max(0, Number(p.stock) || 0);
+                    const c = p.avg_purchase_cost ?? p.last_purchase_cost;
+                    if (c === null || c === undefined) return null;
+                    return qty * Number(c);
+                }
+                case 'profit':
+                    return p.profit !== null && p.profit !== undefined ? Number(p.profit) : null;
+            }
+        };
+
+        return [...data].sort((a, b) => {
+            const rawA = getSortRaw(a);
+            const rawB = getSortRaw(b);
+            const valA = rawA ?? 0;
+            const valB = rawB ?? 0;
+
+            if (valA !== valB) {
+                return sortDir === 'asc' ? valA - valB : valB - valA;
+            }
+
+            const nullA = rawA === null ? 1 : 0;
+            const nullB = rawB === null ? 1 : 0;
+            return nullA - nullB;
+        });
+    }, [data, sortKey, sortDir]);
+
+    const visibleData = useMemo(() => sortedData.slice(0, visibleCount), [sortedData, visibleCount]);
+    const remainingCount = Math.max(0, sortedData.length - visibleData.length);
 
     const [categoryId, setCategoryId] = useState(
         filters.categoryId ? String(filters.categoryId) : ''
@@ -185,14 +257,18 @@ export default function StockStatus({
         if (dateTo) params.set('date_to', dateTo);
         if (prodIds.length > 0) params.set('product_ids', prodIds.join(','));
         if (sNames.length > 0) params.set('search_name', sNames.join(','));
+        if (sortKey) {
+            params.set('sort_by', sortKey);
+            params.set('sort_dir', sortDir);
+        }
 
         const qs = params.toString();
         return qs ? `?${qs}` : '';
     };
 
     const exportQuery = buildExportQuery();
-    const exportExcelUrl = `/reports/stock-status/export/excel${exportQuery}`;
-    const exportPdfUrl = `/reports/stock-status/export/pdf${exportQuery}`;
+    const exportExcelUrl = `/reports/stock-status/excel${exportQuery}`;
+    const exportPdfUrl = `/reports/stock-status/pdf${exportQuery}`;
 
     const summary = useMemo(() => {
         let okCount = 0;
@@ -659,17 +735,77 @@ export default function StockStatus({
                                     <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground whitespace-nowrap">
                                         الصنف والتصنيف
                                     </th>
-                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
-                                        الرصيد الحالي
+                                    <th className="py-3.5 px-4 text-start text-xs font-black border-s border-borderSubtle whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort('stock')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-primary',
+                                                sortKey === 'stock'
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span>الرصيد الحالي</span>
+                                            {sortKey === 'stock' ? (
+                                                sortDir === 'asc' ? (
+                                                    <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                                            )}
+                                        </button>
                                     </th>
                                     <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
                                         الحالة
                                     </th>
-                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
-                                        سعر التكلفة
+                                    <th className="py-3.5 px-4 text-start text-xs font-black border-s border-borderSubtle whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort('cost')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-primary',
+                                                sortKey === 'cost'
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span>سعر التكلفة</span>
+                                            {sortKey === 'cost' ? (
+                                                sortDir === 'asc' ? (
+                                                    <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                                            )}
+                                        </button>
                                     </th>
-                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
-                                        سعر البيع
+                                    <th className="py-3.5 px-4 text-start text-xs font-black border-s border-borderSubtle whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort('sale')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-primary',
+                                                sortKey === 'sale'
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span>سعر البيع</span>
+                                            {sortKey === 'sale' ? (
+                                                sortDir === 'asc' ? (
+                                                    <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                                            )}
+                                        </button>
                                     </th>
                                     {showSold && (
                                         <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
@@ -681,11 +817,51 @@ export default function StockStatus({
                                             التوالف
                                         </th>
                                     )}
-                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
-                                        قيمة الرصيد
+                                    <th className="py-3.5 px-4 text-start text-xs font-black border-s border-borderSubtle whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort('value')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-primary',
+                                                sortKey === 'value'
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span>قيمة الرصيد</span>
+                                            {sortKey === 'value' ? (
+                                                sortDir === 'asc' ? (
+                                                    <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                                            )}
+                                        </button>
                                     </th>
-                                    <th className="py-3.5 px-4 text-start text-xs font-black text-muted-foreground border-s border-borderSubtle whitespace-nowrap">
-                                        صافي الربح
+                                    <th className="py-3.5 px-4 text-start text-xs font-black border-s border-borderSubtle whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort('profit')}
+                                            className={cn(
+                                                'inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-primary',
+                                                sortKey === 'profit'
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span>صافي الربح</span>
+                                            {sortKey === 'profit' ? (
+                                                sortDir === 'asc' ? (
+                                                    <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                                            )}
+                                        </button>
                                     </th>
                                 </>
                             }
@@ -721,7 +897,7 @@ export default function StockStatus({
                                 ) : undefined
                             }
                         >
-                            {data.map((p) => {
+                            {visibleData.map((p) => {
                                 const statusInfo = statusConfig[p.status] ?? statusConfig.ok;
                                 const stockQty = Math.max(0, Number(p.stock) || 0);
                                 const unitCost = Number(
@@ -947,6 +1123,48 @@ export default function StockStatus({
                                 );
                             })}
                         </DashboardDataTable>
+
+                        {remainingCount > 0 && (
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-borderSubtle">
+                                <span className="text-xs sm:text-sm font-bold text-muted-foreground font-number">
+                                    يتم عرض {formatQuantity(visibleData.length)} من أصل{' '}
+                                    {formatQuantity(data.length)} صنف
+                                </span>
+                                <div className="flex items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleCount((prev) => prev + BATCH_SIZE)}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'dashboard-soft',
+                                                size: 'dashboard-sm',
+                                            }),
+                                            'cursor-pointer gap-1.5'
+                                        )}
+                                    >
+                                        <ChevronDown className="w-4 h-4 shrink-0" />
+                                        <span>
+                                            عرض المزيد (
+                                            {formatQuantity(Math.min(BATCH_SIZE, remainingCount))}{' '}
+                                            صنف)
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleCount(data.length)}
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'dashboard-secondary',
+                                                size: 'dashboard-sm',
+                                            }),
+                                            'cursor-pointer'
+                                        )}
+                                    >
+                                        عرض الكل ({formatQuantity(remainingCount)} متبقي)
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </SpatialCard>
             </div>

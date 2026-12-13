@@ -255,7 +255,9 @@ class ReportController extends Controller
             $request->boolean('compact_view'),
             $productIds,
             $request->input('search_name'),
-            $request->integer('price_tier_id') ?: null
+            $request->integer('price_tier_id') ?: null,
+            $request->input('sort_by'),
+            $request->input('sort_dir')
         );
     }
 
@@ -277,7 +279,9 @@ class ReportController extends Controller
             $request->boolean('compact_view'),
             $productIds,
             $request->input('search_name'),
-            $request->integer('price_tier_id') ?: null
+            $request->integer('price_tier_id') ?: null,
+            $request->input('sort_by'),
+            $request->input('sort_dir')
         );
     }
 

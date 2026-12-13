@@ -323,7 +323,7 @@ class ReportRepository implements ReportRepositoryInterface
         return $this->pdfExporter->exportProductMovementPdf($this, $productId, $dateFrom, $dateTo, $type, $limit, $offset);
     }
 
-    public function stockStatus(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, ?array $filterProductIds = null, ?int $periodId = null, ?string $searchName = null, ?int $priceTierId = null): array
+    public function stockStatus(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, ?array $filterProductIds = null, ?int $periodId = null, ?string $searchName = null, ?int $priceTierId = null, ?string $sortBy = null, ?string $sortDir = null): array
     {
         @ini_set('memory_limit', '512M');
         @set_time_limit(180);
@@ -559,7 +559,7 @@ class ReportRepository implements ReportRepositoryInterface
             }
         }
 
-        return $query->map(function ($p) use (
+        $result = $query->map(function ($p) use (
             $showSold, $showWasted, $showPurchased, $purchasedAgg, $returnOutAgg, $soldAgg, $returnInAgg, $wastedAgg,
             $fallbackCosts, $fallbackStocks, $productProfits, $lastPurchaseCosts, $lastSalePrices
         ) {
@@ -636,17 +636,47 @@ class ReportRepository implements ReportRepositoryInterface
                 'profit'             => $profit,
             ];
         })->values()->toArray();
+
+        if (in_array($sortBy, ['stock', 'cost', 'sale', 'value', 'profit'], true)) {
+            $dir = $sortDir === 'desc' ? 'desc' : 'asc';
+            $getSortRaw = function (array $p) use ($sortBy): ?float {
+                return match ($sortBy) {
+                    'stock'  => isset($p['stock']) ? (float) $p['stock'] : null,
+                    'cost'   => ($c = $p['avg_purchase_cost'] ?? $p['last_purchase_cost'] ?? null) !== null ? (float) $c : null,
+                    'sale'   => !empty($p['is_operational']) ? null : (($s = $p['avg_sale_price'] ?? $p['last_sale_price'] ?? null) !== null ? (float) $s : null),
+                    'value'  => ($c = $p['avg_purchase_cost'] ?? $p['last_purchase_cost'] ?? null) !== null ? max(0, (float) ($p['stock'] ?? 0)) * (float) $c : null,
+                    'profit' => isset($p['profit']) ? (float) $p['profit'] : null,
+                };
+            };
+
+            usort($result, function (array $a, array $b) use ($getSortRaw, $dir) {
+                $rawA = $getSortRaw($a);
+                $rawB = $getSortRaw($b);
+                $valA = $rawA ?? 0.0;
+                $valB = $rawB ?? 0.0;
+
+                if ($valA !== $valB) {
+                    return $dir === 'asc' ? ($valA <=> $valB) : ($valB <=> $valA);
+                }
+
+                $nullA = $rawA === null ? 1 : 0;
+                $nullB = $rawB === null ? 1 : 0;
+                return $nullA <=> $nullB;
+            });
+        }
+
+        return $result;
     }
 
 
-    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): \Symfony\Component\HttpFoundation\Response
+    public function exportStockStatusExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null, ?string $sortBy = null, ?string $sortDir = null): \Symfony\Component\HttpFoundation\Response
     {
-        return $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId);
+        return $this->excelExporter->exportStockStatusExcel($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId, $sortBy, $sortDir);
     }
 
-    public function exportStockStatusPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null): \Illuminate\Http\Response
+    public function exportStockStatusPdf(?int $categoryId, ?string $sellingType, bool $lowStockOnly, bool $showSold = false, bool $showWasted = false, bool $showPurchased = false, ?string $dateFrom = null, ?string $dateTo = null, bool $compactView = false, ?array $filterProductIds = null, ?string $searchName = null, ?int $priceTierId = null, ?string $sortBy = null, ?string $sortDir = null): \Illuminate\Http\Response
     {
-        return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId);
+        return $this->pdfExporter->exportStockStatusPdf($this, $categoryId, $sellingType, $lowStockOnly, $showSold, $showWasted, $showPurchased, $dateFrom, $dateTo, $compactView, $filterProductIds, $searchName, $priceTierId, $sortBy, $sortDir);
     }
 
     public function exportInventoryCountExcel(?int $categoryId, ?string $sellingType, bool $lowStockOnly, ?int $priceTierId = null): \Symfony\Component\HttpFoundation\Response
@@ -2724,7 +2754,7 @@ class ReportRepository implements ReportRepositoryInterface
             ->orderBy('products.name')
             ->get();
 
-        return $query->map(function ($p) use ($dateFromFull, $dateToFull) {
+        $result = $query->map(function ($p) use ($dateFromFull, $dateToFull) {
             $currentStock = (float)$p->stock;
 
             // ── حساب رصيد أول الفترة ──────────────────────────────────────
