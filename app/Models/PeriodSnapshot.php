@@ -39,6 +39,7 @@ class PeriodSnapshot extends Model
 
     public function stockProfits(): HasMany
     {
-        return $this->hasMany(PeriodSnapshotStockProfit::class, 'snapshot_id');
+        return $this->hasMany(PeriodSnapshotStockProfit::class, 'snapshot_id')
+            ->orderByRaw('profit IS NULL ASC, profit DESC');
     }
 }

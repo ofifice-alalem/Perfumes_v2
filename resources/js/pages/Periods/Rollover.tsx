@@ -131,6 +131,15 @@ export default function PeriodsRollover({
         }));
     }, [preview]);
 
+    const sortedStockProfit = useMemo(() => {
+        return [...(preview.stock_profit_data ?? [])].sort((a, b) => {
+            if (a.profit === null && b.profit === null) return 0;
+            if (a.profit === null) return 1;
+            if (b.profit === null) return -1;
+            return Number(b.profit) - Number(a.profit);
+        });
+    }, [preview.stock_profit_data]);
+
     const toggleExpand = (month: string) => {
         setExpanded((prev) => {
             const next = new Set(prev);
@@ -444,7 +453,7 @@ export default function PeriodsRollover({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-borderSubtle text-sm font-bold">
-                                        {preview.stock_profit_data.map((p) => (
+                                        {sortedStockProfit.map((p) => (
                                             <tr
                                                 key={p.id}
                                                 className="hover:bg-primary/[0.04] transition-colors"
