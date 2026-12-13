@@ -53,6 +53,8 @@ interface SupplierEntry {
     total_amount: number;
     total_paid?: number;
     total_due?: number;
+    matched_total?: number;
+    has_matched?: boolean;
     purchases: Purchase[];
 }
 
@@ -260,19 +262,23 @@ export default function PurchasesSupplierInvoices({
     const paidPct = grandTotal > 0 ? ((grandPaid / grandTotal) * 100).toFixed(1) : '0.0';
     const duePct = grandTotal > 0 ? ((grandDue / grandTotal) * 100).toFixed(1) : '0.0';
 
-    const hasMatchedItems = data.some((s) => s.purchases.some((p) => p.items.some((item) => item.is_matched)));
+    const hasMatchedItems = data.some(
+        (s) => s.has_matched ?? s.purchases.some((p) => p.items.some((item) => item.is_matched))
+    );
     const matchedTotal = data.reduce(
         (sum, supplier) =>
             sum +
-            supplier.purchases.reduce(
-                (pSum, p) =>
-                    pSum +
-                    p.items.reduce(
-                        (itemSum, item) => itemSum + (item.is_matched ? getItemLineTotal(item) : 0),
-                        0
-                    ),
-                0
-            ),
+            (supplier.matched_total ??
+                supplier.purchases.reduce(
+                    (pSum, p) =>
+                        pSum +
+                        p.items.reduce(
+                            (itemSum, item) =>
+                                itemSum + (item.is_matched ? getItemLineTotal(item) : 0),
+                            0
+                        ),
+                    0
+                )),
         0
     );
 

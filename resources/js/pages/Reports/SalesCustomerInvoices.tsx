@@ -54,6 +54,8 @@ interface CustomerEntry {
     total_amount: number;
     total_paid?: number;
     total_due?: number;
+    matched_total?: number;
+    has_matched?: boolean;
     invoices: Invoice[];
 }
 
@@ -264,19 +266,23 @@ export default function SalesCustomerInvoices({
     const paidPct = grandTotal > 0 ? ((grandPaid / grandTotal) * 100).toFixed(1) : '0.0';
     const duePct = grandTotal > 0 ? ((grandDue / grandTotal) * 100).toFixed(1) : '0.0';
 
-    const hasMatchedItems = data.some((c) => c.invoices.some((inv) => inv.items.some((item) => item.is_matched)));
+    const hasMatchedItems = data.some(
+        (c) => c.has_matched ?? c.invoices.some((inv) => inv.items.some((item) => item.is_matched))
+    );
     const matchedTotal = data.reduce(
         (sum, customer) =>
             sum +
-            customer.invoices.reduce(
-                (invSum, inv) =>
-                    invSum +
-                    inv.items.reduce(
-                        (itemSum, item) => itemSum + (item.is_matched ? Number(item.line_total) : 0),
-                        0
-                    ),
-                0
-            ),
+            (customer.matched_total ??
+                customer.invoices.reduce(
+                    (invSum, inv) =>
+                        invSum +
+                        inv.items.reduce(
+                            (itemSum, item) =>
+                                itemSum + (item.is_matched ? Number(item.line_total) : 0),
+                            0
+                        ),
+                    0
+                )),
         0
     );
 

@@ -1610,6 +1610,8 @@ class ReportRepository implements ReportRepositoryInterface
                     'total_amount'  => 0,
                     'total_paid'    => 0,
                     'total_due'     => 0,
+                    'matched_total' => 0.0,
+                    'has_matched'   => false,
                     'invoices'      => []
                 ];
             }
@@ -1618,6 +1620,13 @@ class ReportRepository implements ReportRepositoryInterface
             $customersData[$cid]['total_amount'] += (float)$inv->total;
             $customersData[$cid]['total_paid'] += (float)$inv->paid_amount;
             $customersData[$cid]['total_due'] += (float)$inv->due_amount;
+
+            foreach ($invItems as $invItem) {
+                if (!empty($invItem['is_matched'])) {
+                    $customersData[$cid]['has_matched'] = true;
+                    $customersData[$cid]['matched_total'] += (float) ($invItem['line_total'] ?? 0);
+                }
+            }
 
             if ($invoicesLimitPerCustomer === null || count($customersData[$cid]['invoices']) < $invoicesLimitPerCustomer) {
                 $customersData[$cid]['invoices'][] = [
@@ -2099,6 +2108,8 @@ class ReportRepository implements ReportRepositoryInterface
                     'total_amount'   => 0,
                     'total_paid'     => 0,
                     'total_due'      => 0,
+                    'matched_total'  => 0.0,
+                    'has_matched'    => false,
                     'purchases'      => []
                 ];
             }
@@ -2118,6 +2129,13 @@ class ReportRepository implements ReportRepositoryInterface
             $suppliersData[$sid]['total_amount'] += (float)$p->total;
             $suppliersData[$sid]['total_paid']   += (float)($p->paid_amount ?? 0);
             $suppliersData[$sid]['total_due']    += (float)($p->due_amount ?? 0);
+
+            foreach ($pItems as $pItem) {
+                if (!empty($pItem['is_matched'])) {
+                    $suppliersData[$sid]['has_matched'] = true;
+                    $suppliersData[$sid]['matched_total'] += (float) ($pItem['line_total'] ?? 0);
+                }
+            }
         }
 
         $result = array_values($suppliersData);
