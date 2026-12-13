@@ -27,6 +27,7 @@ export interface StockEquationRowInput {
     wasteQty: number;
     suppRetQty: number;
     stockQty: number;
+    avgPurchaseCost?: number | null;
 }
 
 export interface DailyProfitRow {
@@ -49,6 +50,7 @@ export interface MonthlyProfitGroup {
 
 export interface ProductProfitItem {
     id: number;
+    product_id?: number;
     name: string;
     product_name?: string;
     category?: string;
@@ -64,6 +66,7 @@ export interface ProductProfitItem {
     avg_return_out_price: number | null;
     net_sale_qty: number | null;
     avg_purchase_cost: number | null;
+    last_purchase_cost?: number | null;
     avg_sale_price: number | null;
     profit: number | null;
 }

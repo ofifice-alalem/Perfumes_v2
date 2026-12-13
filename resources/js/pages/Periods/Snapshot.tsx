@@ -137,6 +137,12 @@ export default function PeriodsSnapshot({ period }: Props) {
         const wMap = toMap(wasteProducts);
         const crMap = toMap(customerReturnProducts);
         const srMap = toMap(supplierReturnProducts);
+        const costMap = new Map(
+            (snapshot.stock_profits ?? []).map((p) => [
+                p.product_id ?? p.id,
+                p.avg_purchase_cost ?? null,
+            ])
+        );
 
         const allIds = Array.from(
             new Set([
@@ -168,6 +174,7 @@ export default function PeriodsSnapshot({ period }: Props) {
             wasteQty: Number(wMap.get(id)?.balance ?? 0),
             suppRetQty: Number(srMap.get(id)?.balance ?? 0),
             stockQty: Number(pMap.get(id)?.balance ?? 0),
+            avgPurchaseCost: costMap.get(id) ?? null,
         }));
     }, [
         products,
@@ -177,6 +184,7 @@ export default function PeriodsSnapshot({ period }: Props) {
         wasteProducts,
         customerReturnProducts,
         supplierReturnProducts,
+        snapshot.stock_profits,
     ]);
 
     return (
@@ -715,6 +723,7 @@ export default function PeriodsSnapshot({ period }: Props) {
 
                         <StockEquationCard
                             rows={stockRows}
+                            stockValueLabel="إجمالي قيمة المخزون النهائي المحفوظ (بسعر التكلفة)"
                             balancedText="جميع كميات المخزون متوازنة ومطابقة تماماً."
                             mismatchWarningText="تنبيه: تم تسجيل فرق في كميات بعض المنتجات أثناء الإقفال."
                         />

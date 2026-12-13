@@ -102,6 +102,12 @@ export default function PeriodsRollover({
         const custRetMap = new Map(preview.customer_return_products.map((p) => [p.id, p]));
         const suppRetMap = new Map(preview.supplier_return_products.map((p) => [p.id, p]));
         const stockMap = new Map(preview.products.map((p) => [p.id, p]));
+        const costMap = new Map(
+            (preview.stock_profit_data ?? []).map((p) => [
+                p.id,
+                p.avg_purchase_cost ?? p.last_purchase_cost ?? null,
+            ])
+        );
 
         return allIds.map((id) => ({
             id,
@@ -121,6 +127,7 @@ export default function PeriodsRollover({
             wasteQty: wasteMap.get(id)?.quantity ?? 0,
             suppRetQty: suppRetMap.get(id)?.quantity ?? 0,
             stockQty: stockMap.get(id)?.stock ?? 0,
+            avgPurchaseCost: costMap.get(id) ?? null,
         }));
     }, [preview]);
 

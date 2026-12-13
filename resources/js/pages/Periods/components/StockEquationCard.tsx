@@ -1,13 +1,14 @@
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { formatQuantity } from '@/lib/formatters';
+import { CURRENCY_LABEL, formatMoney, formatQuantity } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2 } from 'lucide-react';
 import type { StockEquationRowInput } from '../types';
 
 interface StockEquationCardProps {
     rows: StockEquationRowInput[];
     mismatchWarningText: string;
     balancedText: string;
+    stockValueLabel?: string;
 }
 
 /**
@@ -17,15 +18,24 @@ export function StockEquationCard({
     rows,
     mismatchWarningText,
     balancedText,
+    stockValueLabel = 'إجمالي قيمة المخزون الحالي (بسعر التكلفة)',
 }: StockEquationCardProps) {
     const computedRows = rows.map((row) => {
         const left = row.openingQty + row.purchasedQty + row.custRetQty;
         const right = row.soldQty + row.wasteQty + row.suppRetQty + row.stockQty;
         const diff = Math.round((right - left) * 10000) / 10000;
         const isBalanced = Math.abs(diff) <= 0.0001;
-        return { ...row, diff: isBalanced ? 0 : diff, isBalanced };
+        const hasCost = row.avgPurchaseCost !== null && row.avgPurchaseCost !== undefined;
+        const balanceValue = hasCost
+            ? Math.max(0, row.stockQty) * Number(row.avgPurchaseCost)
+            : null;
+        return { ...row, diff: isBalanced ? 0 : diff, isBalanced, balanceValue };
     });
 
+    const totalStockValue = computedRows.reduce(
+        (sum, row) => sum + (row.balanceValue ?? 0),
+        0
+    );
     const allBalanced = computedRows.every((r) => r.isBalanced);
 
     return (
@@ -40,6 +50,28 @@ export function StockEquationCard({
             }
         >
             <div className="flex flex-col gap-4">
+                {/* Total Stock Capital Banner */}
+                <div className="p-4 sm:p-5 rounded-control bg-surface-subtle border legacy:border-2 border-borderSubtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+                            <Boxes className="w-4 h-4 text-primary shrink-0" />
+                            <span>{stockValueLabel}</span>
+                        </span>
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-2xl sm:text-3xl font-black text-foreground font-number">
+                                {formatMoney(totalStockValue)}
+                            </span>
+                            <span className="text-xs sm:text-sm font-bold text-muted-foreground">
+                                {CURRENCY_LABEL}
+                            </span>
+                        </div>
+                    </div>
+
+                    <span className="inline-flex items-center px-3 py-1 rounded-badge bg-primary/10 border border-primary/25 text-primary text-xs font-black shrink-0 font-number w-fit">
+                        {formatQuantity(computedRows.length)} صنف
+                    </span>
+                </div>
+
                 {/* Equation Formula Legend */}
                 <div className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle text-xs sm:text-sm font-black text-foreground flex items-center flex-wrap gap-2">
                     <span className="text-muted-foreground">مخزون البداية</span>
@@ -71,7 +103,7 @@ export function StockEquationCard({
                     </div>
                 ) : (
                     <div className="overflow-x-auto rounded-control border border-borderSubtle">
-                        <table className="w-full text-right border-collapse min-w-[880px]">
+                        <table className="w-full text-right border-collapse min-w-[980px]">
                             <thead>
                                 <tr className="bg-surface-subtle border-b border-borderSubtle text-xs font-black text-muted-foreground">
                                     <th className="p-3.5">المنتج</th>
@@ -90,6 +122,9 @@ export function StockEquationCard({
                                         مرتجع موردين
                                     </th>
                                     <th className="p-3.5 whitespace-nowrap">المخزون النهائي</th>
+                                    <th className="p-3.5 text-primary whitespace-nowrap">
+                                        قيمة الرصيد
+                                    </th>
                                     <th className="p-3.5 text-center whitespace-nowrap">الفرق</th>
                                 </tr>
                             </thead>
@@ -128,6 +163,11 @@ export function StockEquationCard({
                                         <td className="p-3.5 font-black text-foreground font-number">
                                             {formatQuantity(row.stockQty)}
                                         </td>
+                                        <td className="p-3.5 font-black text-primary font-number whitespace-nowrap">
+                                            {row.balanceValue !== null
+                                                ? `${formatMoney(row.balanceValue)} ${CURRENCY_LABEL}`
+                                                : '—'}
+                                        </td>
                                         <td className="p-3.5 text-center whitespace-nowrap">
                                             {row.isBalanced ? (
                                                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-badge bg-success/15 text-success border border-success/30 text-xs font-black">
@@ -147,6 +187,17 @@ export function StockEquationCard({
                                     </tr>
                                 ))}
                             </tbody>
+                            <tfoot>
+                                <tr className="bg-surface-subtle border-t-2 border-borderSubtle text-sm font-black">
+                                    <td colSpan={8} className="p-3.5 text-foreground">
+                                        إجمالي قيمة المخزون (بسعر التكلفة)
+                                    </td>
+                                    <td className="p-3.5 text-primary font-number whitespace-nowrap">
+                                        {formatMoney(totalStockValue)} {CURRENCY_LABEL}
+                                    </td>
+                                    <td />
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 )}
