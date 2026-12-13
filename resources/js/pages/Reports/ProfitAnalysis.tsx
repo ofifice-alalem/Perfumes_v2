@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
@@ -137,9 +137,18 @@ export default function ProfitAnalysis({
   const [stockPage, setStockPage] = useState(1);
   const stockPerPage = 50;
 
-  const displayData = compactView
-    ? stockProfitData.filter((p) => p.avg_sale_price !== null)
-    : stockProfitData;
+  const displayData = useMemo(() => {
+    const base = compactView
+      ? stockProfitData.filter((p) => p.avg_sale_price !== null)
+      : [...stockProfitData];
+
+    return base.sort((a, b) => {
+      if (a.profit === null && b.profit === null) return 0;
+      if (a.profit === null) return 1;
+      if (b.profit === null) return -1;
+      return Number(b.profit) - Number(a.profit);
+    });
+  }, [stockProfitData, compactView]);
   const totalStockPages = Math.max(1, Math.ceil(displayData.length / stockPerPage));
   const safeStockPage = Math.min(stockPage, totalStockPages);
   const paginatedStockData = displayData.slice(
