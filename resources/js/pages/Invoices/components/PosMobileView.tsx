@@ -73,6 +73,7 @@ interface PosMobileViewProps {
     setPaymentManuallySet: (v: boolean) => void;
     selMethod: string;
     selAmount: string;
+    setSelAmount: (v: string) => void;
     handleSelectPaymentMethod: (id: string) => void;
     addPayment: () => void;
     processing: boolean;
@@ -122,6 +123,7 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
     setPaymentManuallySet,
     selMethod,
     selAmount,
+    setSelAmount,
     handleSelectPaymentMethod,
     addPayment,
     processing,

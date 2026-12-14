@@ -4,6 +4,9 @@ import { Link } from '@inertiajs/react';
 import { History, X, Printer, Eye, CheckCircle2, User, Clock, Package, RefreshCw } from 'lucide-react';
 import { PrinterAlertModal } from '@/components/ui/PrinterAlertModal';
 import { RecentInvoiceItem } from '@/types/pos';
+import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface RecentInvoicesDrawerProps {
     isOpen: boolean;
@@ -71,112 +74,114 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[9999] flex justify-start dir-rtl touch-manipulation">
+        <div className="fixed inset-0 z-[99999] flex justify-start dir-rtl touch-manipulation">
             {/* Backdrop */}
             <div
                 className="absolute inset-0 bg-black/65 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
                 onClick={onClose}
             />
 
-            {/* Drawer Content - Touch Optimized (Large targets & high contrast) */}
-            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full
-                bg-gradient-to-b from-white via-slate-50 to-slate-100
-                dark:[background:linear-gradient(165deg,#13192e_0%,#0e1220_100%)]
-                shadow-2xl border-l border-white/20 dark:border-white/10
-                flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right"
-            >
-                {/* Touch-Friendly Header */}
-                <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-white/60 dark:bg-white/5 backdrop-blur-xl shrink-0">
+            {/* Drawer Content */}
+            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-card shadow-2xl border-l border-borderSubtle flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right">
+                {/* Header */}
+                <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-borderSubtle flex items-center justify-between bg-surface-subtle shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="p-3.5 rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shadow-inner">
-                            <History className="w-7 h-7 sm:w-8 sm:h-8" />
+                        <div className="w-12 h-12 rounded-control bg-info/15 text-info border border-info/30 flex items-center justify-center shrink-0">
+                            <History className="w-6 h-6" />
                         </div>
                         <div>
-                            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
                                 آخر 4 فواتير
-                                <span className="px-3 py-0.5 rounded-full bg-blue-600 text-white text-xs font-black">POS</span>
+                                <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-black">POS</span>
                             </h2>
-                            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-bold mt-0.5">
+                            <p className="text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
                                 اضغط للمعاينة أو إرسال أمر الطباعة المباشرة
                             </p>
                         </div>
                     </div>
 
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-3 sm:p-3.5 rounded-2xl bg-slate-200/80 dark:bg-white/10 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-all active:scale-90 touch-manipulation cursor-pointer"
+                        className={cn(
+                            buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
+                            'w-10 h-10 rounded-full cursor-pointer'
+                        )}
                         aria-label="إغلاق"
                     >
-                        <X className="w-6 h-6" />
+                        <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                {/* Touch List Container */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 touch-pan-y">
+                {/* List Container */}
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 touch-pan-y">
                     {recentInvoices.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-24 text-slate-400">
-                            <History className="w-20 h-20 stroke-1 mb-4 opacity-40" />
+                        <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
+                            <History className="w-16 h-16 stroke-1 mb-4 opacity-40" />
                             <span className="font-black text-lg">لا توجد فواتير سابقة حتى الآن</span>
                         </div>
                     ) : (
                         recentInvoices.map((inv) => (
                             <div
                                 key={inv.id}
-                                className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900/95 border-2 border-slate-200 dark:border-slate-800 shadow-xl hover:border-blue-500/60 transition-all space-y-3.5"
+                                className="p-4 sm:p-5 rounded-card bg-surface-subtle border border-borderSubtle shadow-xs hover:border-primary/50 transition-all space-y-3.5"
                             >
                                 {/* Top Row: ID Badge & Customer */}
-                                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                                <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
                                     <div className="flex items-center gap-2.5">
-                                        <span className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-blue-600/30 dark:text-blue-200 border border-slate-700/30 dark:border-blue-500/40 font-black text-base shadow-sm">
+                                        <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-sm">
                                             #{inv.invoice_number || inv.id}
                                         </span>
-                                        <span className="text-sm sm:text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                                            <User className="w-4 h-4 text-blue-500" />
+                                        <span className="text-sm sm:text-base font-black text-foreground flex items-center gap-1.5">
+                                            <User className="w-4 h-4 text-primary" />
                                             {inv.customer_name}
                                         </span>
                                     </div>
 
-                                    <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-inner">
-                                        <Clock className="w-4 h-4 text-blue-500" />
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-card px-3 py-1 rounded-control border border-borderSubtle font-number">
+                                        <Clock className="w-3.5 h-3.5 text-primary" />
                                         <span>{inv.created_at}</span>
                                     </div>
                                 </div>
 
                                 {/* Items Summary & Total Amount */}
                                 <div className="flex items-center justify-between gap-3 text-sm">
-                                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                                        <Package className="w-4 h-4 text-emerald-500 shrink-0" />
+                                    <div className="flex items-center gap-2 text-muted-foreground">
+                                        <Package className="w-4 h-4 text-success shrink-0" />
                                         <span className="font-bold line-clamp-1">
                                             {inv.items_summary || `${inv.items_count} منتجات`}
                                         </span>
                                     </div>
 
-                                    <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 shrink-0 bg-emerald-500/10 px-3 py-1 rounded-xl">
-                                        {inv.total.toFixed(2)} <span className="text-xs font-black">د.ل</span>
+                                    <div className="font-number text-lg sm:text-xl font-black text-success shrink-0 bg-success/10 border border-success/25 px-3 py-1 rounded-control">
+                                        {formatMoney(inv.total)} <span className="text-xs font-black">{CURRENCY_LABEL}</span>
                                     </div>
                                 </div>
 
-                                {/* Touch Action Buttons (Clean text with SVG icons, no emojis) */}
+                                {/* Action Buttons */}
                                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                                     <button
                                         type="button"
                                         onClick={() => handlePrint(inv.id)}
                                         disabled={printingId === inv.id}
-                                        className="w-full min-h-[52px] px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.96] text-white font-black text-sm transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 disabled:opacity-50 touch-manipulation cursor-pointer"
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                            'w-full h-12 modern:h-12 rounded-control legacy:rounded-control cursor-pointer gap-2'
+                                        )}
                                     >
                                         {printedSuccessId === inv.id ? (
                                             <>
-                                                <CheckCircle2 className="w-5 h-5 text-white animate-bounce" />
+                                                <CheckCircle2 className="w-4 h-4 animate-bounce" />
                                                 <span>تم الإرسال!</span>
                                             </>
                                         ) : printingId === inv.id ? (
                                             <>
-                                                <RefreshCw className="w-5 h-5 animate-spin" />
+                                                <RefreshCw className="w-4 h-4 animate-spin" />
                                                 <span>جاري الطباعة...</span>
                                             </>
                                         ) : (
                                             <>
-                                                <Printer className="w-5 h-5" />
+                                                <Printer className="w-4 h-4" />
                                                 <span>طباعة فورية</span>
                                             </>
                                         )}
@@ -184,9 +189,12 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
 
                                     <Link
                                         href={`/invoices/${inv.id}`}
-                                        className="w-full min-h-[52px] px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-[0.96] text-slate-900 dark:text-white font-black text-sm transition-all border border-slate-300 dark:border-slate-700 flex items-center justify-center gap-2 touch-manipulation cursor-pointer shadow-sm"
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
+                                            'w-full h-12 modern:h-12 rounded-control legacy:rounded-control cursor-pointer gap-2'
+                                        )}
                                     >
-                                        <Eye className="w-5 h-5 text-blue-500" />
+                                        <Eye className="w-4 h-4 text-primary" />
                                         <span>تفاصيل الفاتورة</span>
                                     </Link>
                                 </div>
@@ -195,9 +203,9 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
                     )}
                 </div>
 
-                {/* Touch Footer */}
-                <div className="p-4 border-t border-slate-200 dark:border-white/10 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md text-center text-xs text-slate-500 dark:text-slate-400 font-bold shrink-0">
-                    طباعة حرارية فائقة السرعة عبر محرك Node RAW Engine ⚡
+                {/* Footer */}
+                <div className="p-4 border-t border-borderSubtle bg-surface-subtle text-center text-xs text-muted-foreground font-bold shrink-0">
+                    طباعة حرارية فائقة السرعة عبر محرك Node RAW Engine
                 </div>
             </div>
 

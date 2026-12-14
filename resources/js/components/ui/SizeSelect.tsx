@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+
 interface Size { id: number; label: string; value: string; }
 
 interface SizeSelectProps {
@@ -52,28 +54,40 @@ export function SizeSelect({ sizes, selectedSizeId, onSizeSelect, onPriceResolve
     }
   }
 
+  if (availableSizes.length === 0) return null;
+
   return (
-    <div className={`flex flex-col gap-2.5 ${className}`}>
-      {/* Mobile: grid 2 cols — Desktop: flex wrap */}
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-3.5">
+    <div className={cn('flex flex-col', className)}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(105px,1fr))] gap-px overflow-hidden rounded-card legacy:rounded-card border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle bg-borderSubtle legacy:bg-black/12 dark:legacy:bg-white/15 shadow-xs">
         {availableSizes.map(size => {
           const price = getPrice(size);
           const isTier = product?.selling_type === 'tier_based';
           // للعطور الأصلية: نعرض السعر الإجمالي للحجم كمعلومة للمستخدم
           const displayPrice = isTier ? price : price * +size.value;
+          const formattedPrice = displayPrice > 0 ? `${parseFloat(displayPrice.toFixed(2))} د` : '—';
           const isSelected = selectedSizeId === String(size.id);
           return (
-            <button key={size.id} onClick={() => handleSelect(String(size.id), size)}
-              className={`flex items-center justify-between px-5 h-16 rounded-[20px] border-2 transition-all active:scale-95 sm:flex-col sm:justify-center sm:px-6 sm:h-[84px] sm:min-w-[105px] ${
+            <button
+              key={size.id}
+              type="button"
+              onClick={() => handleSelect(String(size.id), size)}
+              className={cn(
+                'flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 sm:py-3 transition-colors cursor-pointer active:scale-[0.98]',
                 isSelected
-                  ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25'
-                  : 'border-black/10 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-white/80 hover:border-primary/40 hover:bg-primary/5'
-              }`}>
-              <span className="font-black text-base sm:text-lg leading-tight">{size.label}</span>
-              <span className={`text-xs sm:text-sm font-black sm:mt-1 ${
-                isSelected ? 'text-white/90' : 'text-primary dark:text-primary-light'
-              }`}>
-                {displayPrice > 0 ? `${displayPrice.toFixed(2)} د` : '—'}
+                  ? 'bg-primary text-primary-foreground'
+                  : 'legacy:bg-white dark:legacy:bg-slate-900 modern:bg-card text-foreground hover:bg-primary/8'
+              )}
+            >
+              <span className="font-black text-xs sm:text-sm leading-tight whitespace-nowrap">
+                {size.label}
+              </span>
+              <span
+                className={cn(
+                  'font-number text-base sm:text-lg font-black leading-tight whitespace-nowrap',
+                  isSelected ? 'text-primary-foreground' : 'text-primary'
+                )}
+              >
+                {formattedPrice}
               </span>
             </button>
           );

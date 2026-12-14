@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { router, Link } from '@inertiajs/react';
+import { Head, router, Link, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { ModernSelect } from '@/components/ui/SpatialComponents';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { PrinterAlertModal } from '@/components/ui/PrinterAlertModal';
+import { AdminFlashAlert } from '@/components/admin';
+import { buttonVariants } from '@/components/ui/button';
+import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 import {
     X,
     ShoppingCart,
@@ -20,6 +24,7 @@ import {
     CheckCircle2,
     History,
     RefreshCw,
+    Printer,
 } from 'lucide-react';
 import { ProductSelector } from './components/ProductSelector';
 import { Cart } from './components/Cart';
@@ -36,10 +41,16 @@ export default function InvoicesCreate({
     products = [],
     sizes = [],
     paymentMethods = [],
-    flash,
+    flash: propFlash,
     editInvoice,
     recentInvoices = [],
 }: PosPageProps) {
+    const pageProps = usePage().props as {
+        flash?: PosPageProps['flash'];
+        errors?: Record<string, string>;
+    };
+    const flash = propFlash ?? pageProps.flash;
+    const firstServerError = Object.values(pageProps.errors ?? {})[0];
     const [resetKey, setResetKey] = useState(0);
     const triggerResetKey = useCallback(() => setResetKey(k => k + 1), []);
 
@@ -321,18 +332,21 @@ export default function InvoicesCreate({
 
     const selectedCustomerName = selectedCustomer?.name ?? 'زبون نقدي';
 
+    const pageTitle = isEditMode ? `تعديل فاتورة #${editInvoice!.id}` : 'فاتورة بيع جديدة';
+
     return (
         <>
-            <AppShell pageTitle={isEditMode ? `تعديل فاتورة #${editInvoice!.id}` : 'فاتورة بيع جديدة'}>
-                {/* 🌟 Compact Floating Spatial Toast */}
+            <Head title={pageTitle} />
+            <AppShell pageTitle={pageTitle}>
+                {/* Compact Floating Spatial Toast */}
                 {toastMessage && (
-                    <div className="fixed top-5 left-5 z-[9999] animate-in fade-in slide-in-from-left-4 duration-300">
-                        <div className="spatial-card backdrop-blur-2xl bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-white px-3.5 py-2.5 rounded-[20px] shadow-2xl border border-emerald-500/30 dark:border-emerald-500/25 flex items-center gap-3 max-w-md">
-                            <div className="w-7 h-7 rounded-full bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+                    <div className="fixed top-5 left-5 z-[99999] animate-in fade-in slide-in-from-left-4 duration-300">
+                        <div className="backdrop-blur-2xl bg-card/95 text-foreground px-3.5 py-2.5 rounded-card shadow-2xl border border-success/30 flex items-center gap-3 max-w-md">
+                            <div className="w-7 h-7 rounded-full bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/30">
                                 <CheckCircle2 className="w-4 h-4" />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <p className="font-black text-xs sm:text-sm text-slate-800 dark:text-white leading-tight">
+                                <p className="font-black text-xs sm:text-sm text-foreground leading-tight">
                                     {toastMessage}
                                 </p>
                             </div>
@@ -342,14 +356,21 @@ export default function InvoicesCreate({
                                         type="button"
                                         disabled={reprintingToast}
                                         onClick={() => triggerNodePrint(createdInvId)}
-                                        className="px-2 py-1 rounded-[10px] bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 disabled:opacity-50 text-slate-700 dark:text-slate-200 font-black text-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1 border border-black/5 dark:border-white/10"
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-xs' }),
+                                            'h-7 px-2.5 text-xs cursor-pointer gap-1'
+                                        )}
                                         title="إعادة طباعة نسخة إضافية من الإيصال الحراري"
                                     >
-                                        {reprintingToast ? 'جاري...' : 'طباعة 🖨️'}
+                                        <Printer className="w-3.5 h-3.5" />
+                                        <span>{reprintingToast ? 'جاري...' : 'طباعة'}</span>
                                     </button>
                                     <Link
                                         href={`/invoices/${createdInvId}`}
-                                        className="px-2 py-1 rounded-[10px] bg-primary/10 hover:bg-primary/20 text-primary font-black text-xs transition-all active:scale-95 border border-primary/20"
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-xs' }),
+                                            'h-7 px-2.5 text-xs'
+                                        )}
                                     >
                                         عرض
                                     </Link>
@@ -358,7 +379,7 @@ export default function InvoicesCreate({
                             <button
                                 type="button"
                                 onClick={() => setToastMessage(null)}
-                                className="w-6 h-6 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer"
+                                className="w-6 h-6 rounded-full hover:bg-surface-subtle text-muted-foreground hover:text-foreground flex items-center justify-center transition-all shrink-0 cursor-pointer"
                                 title="إغلاق"
                             >
                                 <X className="w-3.5 h-3.5" />
@@ -367,16 +388,16 @@ export default function InvoicesCreate({
                     </div>
                 )}
 
-                {/* ══ Desktop Layout ══ */}
-                <div className="hidden lg:flex flex-row gap-0 -m-3 lg:-mx-6 lg:-mb-4 lg:mt-0 h-[calc(100dvh-95px)] overflow-hidden">
-                    {/* ══ LEFT PANEL: Catalog & Product Selector ══ */}
-                    <div className="flex-1 flex flex-col overflow-hidden border-r border-black/5 dark:border-white/5">
+                {/* Desktop Layout */}
+                <div className="hidden lg:flex flex-row gap-0 -m-3 lg:-mx-6 lg:-mb-4 lg:mt-0 h-[calc(100dvh-95px)] overflow-hidden" dir="rtl">
+                    {/* Catalog & Product Selector */}
+                    <div className="flex-1 flex flex-col overflow-hidden border-l border-borderSubtle bg-card/40">
                         {/* Top bar */}
-                        <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-black/5 dark:border-white/5 shrink-0">
+                        <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-borderSubtle bg-surface-subtle/60 shrink-0">
                             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                                 <Link
                                     href={isEditMode ? `/invoices/${editInvoice!.id}` : '/invoices'}
-                                    className="flex items-center gap-1 text-slate-400 dark:text-white/40 hover:text-primary transition-all font-bold text-xs sm:text-sm shrink-0"
+                                    className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-all font-bold text-xs sm:text-sm shrink-0"
                                 >
                                     <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                     <span className="hidden sm:inline">
@@ -384,8 +405,8 @@ export default function InvoicesCreate({
                                     </span>
                                     <span className="sm:hidden">رجوع</span>
                                 </Link>
-                                <span className="text-slate-300 dark:text-white/10 hidden sm:inline">/</span>
-                                <span className="font-black text-slate-800 dark:text-white text-xs sm:text-sm truncate">
+                                <span className="text-muted-foreground/40 hidden sm:inline">/</span>
+                                <span className="font-black text-foreground text-xs sm:text-sm truncate">
                                     {isEditMode ? `تعديل فاتورة #${editInvoice!.id}` : 'فاتورة جديدة'}
                                 </span>
                             </div>
@@ -394,47 +415,57 @@ export default function InvoicesCreate({
                                     type="button"
                                     onClick={refreshProductsCatalog}
                                     disabled={isRefreshing}
-                                    className="h-10 sm:h-12 px-3 sm:px-4 rounded-[14px] sm:rounded-[18px] bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 border border-black/10 dark:border-white/20 text-slate-700 dark:text-white/80 font-bold flex items-center gap-2 transition-all shadow-sm active:scale-95 cursor-pointer disabled:opacity-50"
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-sm' }),
+                                        'h-11 modern:h-11 px-3.5 rounded-control gap-2 cursor-pointer'
+                                    )}
                                     title="تحديث قائمة المنتجات ومزامنة المخزون اللحظي"
                                 >
                                     <RefreshCw
-                                        className={`w-4 h-4 sm:w-5 sm:h-5 text-primary ${
+                                        className={`w-4 h-4 text-primary ${
                                             isRefreshing ? 'animate-spin' : ''
                                         }`}
                                     />
                                     <span className="text-xs sm:text-sm font-black hidden md:inline">
                                         تحديث المنتجات
                                     </span>
-                                    <span className="text-[10px] sm:text-xs font-black bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                                    <span className="font-number text-[10px] sm:text-xs font-black bg-primary/15 text-primary px-2 py-0.5 rounded-badge">
                                         {productsList.length}
                                     </span>
                                 </button>
 
                                 {!isEditMode && (
                                     <button
+                                        type="button"
                                         onClick={() => setShowHoldList(!showHoldList)}
-                                        className="relative w-14 h-14 sm:w-20 sm:h-20 rounded-[18px] sm:rounded-[24px] bg-gradient-to-br from-amber-500/25 via-amber-500/20 to-amber-600/25 hover:from-amber-500/35 hover:to-amber-600/35 border-2 border-amber-500/50 hover:border-amber-500/80 text-amber-800 dark:text-amber-200 font-black flex flex-col items-center justify-center gap-0.5 sm:gap-1 transition-all shadow-md hover:shadow-xl active:scale-95 shrink-0 cursor-pointer"
+                                        className="relative h-11 modern:h-11 px-3.5 rounded-control bg-warning/15 hover:bg-warning/25 border border-warning/40 text-warning font-black flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95 shrink-0 cursor-pointer"
                                         title="الفواتير المعلقة"
                                     >
-                                        <Clock className="w-6 h-6 sm:w-9 sm:h-9 text-amber-600 dark:text-amber-300" />
-                                        <span className="text-[10px] sm:text-xs font-black leading-none">معلقة</span>
+                                        <Clock className="w-4 h-4" />
+                                        <span className="text-xs sm:text-sm font-black leading-none">معلقة</span>
                                         {holdInvoices.length > 0 && (
-                                            <span className="absolute -top-2 -right-2 min-w-[24px] sm:min-w-[30px] h-[24px] sm:h-[30px] px-1 rounded-full bg-amber-500 text-white font-black text-xs sm:text-base flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-lg animate-pulse">
+                                            <span className="min-w-[20px] h-5 px-1.5 rounded-badge bg-warning text-warning-foreground font-number font-black text-[11px] flex items-center justify-center shadow-xs">
                                                 {holdInvoices.length}
                                             </span>
                                         )}
                                     </button>
                                 )}
-                                {flash?.error && (
-                                    <span className="text-[10px] sm:text-xs font-bold text-red-500 max-w-[100px] sm:max-w-none truncate">
-                                        {flash.error}
-                                    </span>
-                                )}
                             </div>
                         </div>
 
+                        {(flash?.error || firstServerError) && (
+                            <div className="px-4 pt-3 shrink-0">
+                                <AdminFlashAlert
+                                    flash={{
+                                        ...flash,
+                                        error: flash?.error || firstServerError,
+                                    }}
+                                />
+                            </div>
+                        )}
+
                         {/* Product Selector Form */}
-                        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 sm:py-4 border-b border-black/5 dark:border-white/5">
+                        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 sm:py-4 border-b border-borderSubtle">
                             <ProductSelector
                                 key={`desktop-ps-${productSelectorKey}`}
                                 products={productsList}
@@ -451,57 +482,73 @@ export default function InvoicesCreate({
                         </div>
 
                         {/* Submit Action Bar */}
-                        <div className="px-3 sm:px-5 pt-2.5 sm:pt-3 pb-2 sm:pb-2.5 border-t border-black/5 dark:border-white/5 shrink-0 flex items-stretch gap-2 sm:gap-3">
-                            <div className="flex flex-col gap-2 shrink-0">
+                        <div className="px-4 py-3.5 border-t border-borderSubtle bg-surface-subtle/60 shrink-0 flex items-stretch gap-3">
+                            <div className="flex flex-col gap-2 shrink-0 w-40">
                                 <Link
                                     href={isEditMode ? `/invoices/${editInvoice!.id}` : '/invoices'}
-                                    className="h-16 sm:h-20 w-36 sm:w-48 flex items-center justify-center gap-2.5 rounded-[22px] bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 text-slate-600 dark:text-white/70 font-black text-base sm:text-lg transition-all border border-black/10 dark:border-white/20 shrink-0 shadow-sm active:scale-95"
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
+                                        'h-14 modern:h-14 flex-1 w-full cursor-pointer gap-2 rounded-control legacy:rounded-control text-sm font-black'
+                                    )}
                                 >
-                                    <X className="w-6 h-6" /> إلغاء
+                                    <X className="w-4 h-4" />
+                                    <span>إلغاء</span>
                                 </Link>
                                 {!isEditMode && (
                                     <button
+                                        type="button"
                                         onClick={clearForm}
                                         disabled={cart.length === 0}
-                                        className="h-16 sm:h-20 w-36 sm:w-48 flex items-center justify-center gap-2.5 rounded-[22px] bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-red-500 font-black text-base sm:text-lg transition-all shrink-0 shadow-sm active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+                                        className={cn(
+                                            buttonVariants({ variant: 'destructive', size: 'dashboard' }),
+                                            'h-14 modern:h-14 flex-1 w-full cursor-pointer gap-2 rounded-control legacy:rounded-control text-sm font-black'
+                                        )}
                                     >
-                                        <Trash2 className="w-6 h-6" /> مسح
+                                        <Trash2 className="w-4 h-4" />
+                                        <span>مسح السلة</span>
                                     </button>
                                 )}
                             </div>
                             <button
+                                type="button"
                                 onClick={() => setShowPaymentDrawer(true)}
                                 disabled={cart.length === 0}
-                                className="spatial-button flex-1 flex items-center justify-between px-6 sm:px-10 rounded-[28px] text-xl sm:text-[24px] font-black shadow-2xl disabled:opacity-40 hover:scale-[1.01] active:scale-95 transition-all cursor-pointer"
+                                className={cn(
+                                    buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                    'flex-1 h-auto modern:h-auto min-h-[120px] flex items-center justify-between px-7 rounded-card legacy:rounded-card text-xl font-black shadow-lg cursor-pointer'
+                                )}
                             >
-                                <div className="flex items-center gap-3.5">
-                                    <Wallet className="w-8 h-8 sm:w-10 sm:h-10" />
+                                <div className="flex items-center gap-3">
+                                    <Wallet className="w-7 h-7 shrink-0" />
                                     <span>
                                         {isEditMode ? 'تأكيد الفاتورة والسداد' : 'تأكيد الفاتورة والانتقال للدفع'}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-3.5">
-                                    <span className="text-xs sm:text-sm font-black bg-white/20 dark:bg-black/20 px-3.5 py-2 rounded-full">
+                                <div className="flex items-center gap-3">
+                                    <span className="font-number text-xs font-black bg-primary-foreground/20 px-3 py-1.5 rounded-badge">
                                         {cart.length} أصناف
                                     </span>
-                                    <span className="text-2xl sm:text-3xl font-black">{grandTotal.toFixed(2)} د.ل</span>
-                                    <ChevronUp className="w-7 h-7 sm:w-8 sm:h-8 animate-bounce" />
+                                    <span className="font-number text-2xl font-black">
+                                        {formatMoney(grandTotal)} {CURRENCY_LABEL}
+                                    </span>
+                                    <ChevronUp className="w-6 h-6 animate-bounce" />
                                 </div>
                             </button>
                         </div>
                     </div>
 
-                    {/* ══ RIGHT PANEL: Customer Bar & Cart ══ */}
-                    <div className="w-full lg:w-[600px] flex flex-col overflow-hidden bg-black/2 dark:bg-white/[0.02] shrink-0 border-r border-black/5 dark:border-white/5">
+                    {/* Customer Bar & Cart */}
+                    <div className="w-full lg:w-[560px] xl:w-[600px] flex flex-col overflow-hidden bg-surface-subtle/50 shrink-0">
                         {/* Customer bar */}
-                        <div className="flex flex-col border-b border-black/5 dark:border-white/5 bg-black/2 dark:bg-white/2 shrink-0">
+                        <div className="flex flex-col border-b border-borderSubtle bg-card/60 shrink-0">
                             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3">
                                 <div className="flex items-center gap-2 flex-1 min-w-[160px]">
-                                    <div className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                        <User className="w-4.5 h-4.5 sm:w-4 sm:h-4 text-primary" />
+                                    <div className="w-9 h-9 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                        <User className="w-4 h-4" />
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <ModernSelect
+                                            compact
                                             key={`customer-${resetKey}`}
                                             label=""
                                             options={customerOptions}
@@ -522,14 +569,15 @@ export default function InvoicesCreate({
 
                             {/* Debt warning */}
                             {customerId && originalDebt > 0 && (
-                                <div className="mx-3 sm:mx-5 mb-2.5 sm:mb-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-[12px] sm:rounded-[14px] bg-red-500/10 border border-red-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
+                                <div className="mx-3 sm:mx-4 mb-2.5 px-3 sm:px-4 py-2.5 rounded-control bg-destructive/10 border border-destructive/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
                                     <div className="flex items-center gap-2">
-                                        <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-                                        <span className="text-xs sm:text-sm font-bold text-red-600 dark:text-red-400">
-                                            الدين السابق: {originalDebt.toFixed(2)}
+                                        <AlertCircle className="w-4 h-4 text-destructive shrink-0" />
+                                        <span className="font-number text-xs sm:text-sm font-black text-destructive">
+                                            الدين السابق: {formatMoney(originalDebt)} {CURRENCY_LABEL}
                                         </span>
                                     </div>
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             const m = activePaymentMethods[0];
                                             if (!m) return;
@@ -539,26 +587,28 @@ export default function InvoicesCreate({
                                                 amount: originalDebt.toFixed(2),
                                             });
                                         }}
-                                        className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3 h-9 sm:h-8 rounded-[10px] bg-red-500/20 hover:bg-red-500 text-red-600 dark:text-red-400 hover:text-white font-bold text-xs transition-all shrink-0 active:scale-95 cursor-pointer"
+                                        className={cn(
+                                            buttonVariants({ variant: 'destructive', size: 'dashboard-xs' }),
+                                            'w-full sm:w-auto h-8 px-3 rounded-control cursor-pointer gap-1.5'
+                                        )}
                                     >
-                                        <CreditCard className="w-3.5 h-3.5" /> سداد الدين
+                                        <CreditCard className="w-3.5 h-3.5" />
+                                        <span>سداد الدين</span>
                                     </button>
                                 </div>
                             )}
                         </div>
 
                         {/* Cart Header */}
-                        <div className="flex items-center justify-between px-3 sm:px-5 py-2.5 sm:py-3 border-b border-black/5 dark:border-white/5 shrink-0">
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-borderSubtle bg-card/40 shrink-0">
                             <div className="flex items-center gap-2">
-                                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                                <span className="font-black text-slate-800 dark:text-white text-xs sm:text-sm">
-                                    عناصر الفاتورة
-                                    {cart.length > 0 && (
-                                        <span className="mr-1.5 sm:mr-2 text-[10px] sm:text-xs font-black text-primary bg-primary/10 px-1.5 sm:px-2 py-0.5 rounded-full">
-                                            {cart.length}
-                                        </span>
-                                    )}
-                                </span>
+                                <ShoppingCart className="w-4 h-4 text-primary" />
+                                <span className="font-black text-foreground text-sm">عناصر الفاتورة</span>
+                                {cart.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-badge font-number text-xs font-black bg-primary/15 text-primary border border-primary/25">
+                                        {cart.length}
+                                    </span>
+                                )}
                             </div>
                         </div>
 
@@ -580,16 +630,17 @@ export default function InvoicesCreate({
                         </div>
 
                         {/* Action Bar: Hold Invoice + Recent Invoices Quick Print */}
-                        <div className="px-3 sm:px-4 pb-1.5 sm:pb-2 border-t border-black/5 dark:border-white/5 shrink-0 pt-2 sm:pt-2.5">
+                        <div className="px-3 sm:px-4 pb-3 border-t border-borderSubtle bg-card/40 shrink-0 pt-2.5">
                             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
                                 {!isEditMode && cart.length > 0 && (
                                     <button
+                                        type="button"
                                         onClick={holdCurrentInvoice}
-                                        className="flex-1 sm:flex-none sm:w-56 flex flex-col items-center justify-center gap-1.5 rounded-[18px] sm:rounded-[22px] bg-gradient-to-br from-amber-500/25 via-amber-500/20 to-amber-600/25 hover:from-amber-500/35 hover:to-amber-600/35 border-2 border-amber-500/50 hover:border-amber-500/80 text-amber-800 dark:text-amber-200 font-black transition-all duration-200 shrink-0 shadow-xl hover:shadow-2xl transform hover:scale-[1.02] active:scale-[0.98] min-h-[90px] sm:min-h-[110px] px-4 cursor-pointer"
+                                        className="flex-1 sm:flex-none sm:w-52 flex flex-col items-center justify-center gap-1 rounded-card bg-warning/15 hover:bg-warning/25 border border-warning/40 text-warning font-black transition-all shrink-0 shadow-xs active:scale-[0.98] min-h-[84px] px-4 cursor-pointer"
                                     >
                                         <div className="flex items-center gap-2">
-                                            <Pause className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600 dark:text-amber-300" />
-                                            <span className="text-base sm:text-lg font-black">تعليق الفاتورة</span>
+                                            <Pause className="w-5 h-5" />
+                                            <span className="text-base font-black">تعليق الفاتورة</span>
                                         </div>
                                         <span className="text-xs opacity-85 font-bold">حفظ مؤقت واسترجاع لاحقاً</span>
                                     </button>
@@ -597,17 +648,17 @@ export default function InvoicesCreate({
                                 <button
                                     type="button"
                                     onClick={() => setShowRecentDrawer(true)}
-                                    className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-[18px] sm:rounded-[22px] bg-gradient-to-br from-blue-600/20 via-indigo-600/15 to-purple-600/20 hover:from-blue-600/30 hover:to-purple-600/30 border-2 border-blue-500/40 hover:border-blue-500/70 text-slate-900 dark:text-white font-black transition-all duration-200 shadow-xl hover:shadow-2xl transform hover:scale-[1.01] active:scale-[0.98] min-h-[90px] sm:min-h-[110px] px-5 group cursor-pointer"
+                                    className="flex-1 flex flex-col items-center justify-center gap-1 rounded-card bg-info/12 hover:bg-info/20 border border-info/35 text-foreground font-black transition-all shadow-xs active:scale-[0.98] min-h-[84px] px-5 group cursor-pointer"
                                 >
-                                    <div className="flex items-center gap-2.5">
-                                        <History className="w-5 h-5 sm:w-6 sm:h-6 text-blue-500 group-hover:rotate-[-12deg] transition-transform" />
-                                        <span className="text-base sm:text-lg font-black">آخر 4 فواتير</span>
-                                        <span className="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-black shadow-sm">
+                                    <div className="flex items-center gap-2">
+                                        <History className="w-5 h-5 text-info group-hover:-rotate-12 transition-transform" />
+                                        <span className="text-base font-black">آخر 4 فواتير</span>
+                                        <span className="px-2 py-0.5 rounded-badge bg-info text-info-foreground font-number text-xs font-black">
                                             {recentInvoices?.length || 0}
                                         </span>
                                     </div>
-                                    <span className="text-xs text-slate-500 dark:text-slate-300 font-bold">
-                                        عرض الفواتير السابقة وإعادة طباعتها فورياً ⚡
+                                    <span className="text-xs text-muted-foreground font-bold">
+                                        عرض الفواتير السابقة وإعادة طباعتها فورياً
                                     </span>
                                 </button>
                             </div>
@@ -658,6 +709,7 @@ export default function InvoicesCreate({
                     setPaymentManuallySet={setPaymentManuallySet}
                     selMethod={selMethod}
                     selAmount={selAmount}
+                    setSelAmount={setSelAmount}
                     handleSelectPaymentMethod={handleSelectPaymentMethod}
                     addPayment={addPayment}
                     processing={processing}
@@ -704,7 +756,7 @@ export default function InvoicesCreate({
                     debtPayment={debtPayment}
                     paymentMethods={activePaymentMethods}
                     customerId={customerId}
-                    selectedCustomer={selectedCustomer}
+                    selectedCustomer={selectedCustomer ?? null}
                     originalDebt={originalDebt}
                     isCashCustomer={isCashCustomer}
                     customerType={customerType}

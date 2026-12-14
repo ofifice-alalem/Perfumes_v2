@@ -2,6 +2,9 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, X, Play, Trash2 } from 'lucide-react';
 import { HoldInvoice } from '@/types/pos';
+import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface HoldInvoicesProps {
     showHoldList: boolean;
@@ -23,130 +26,153 @@ export const HoldInvoices: React.FC<HoldInvoicesProps> = ({
     if (!showHoldList) return null;
 
     return createPortal(
-        <div className="fixed inset-0 z-[9999] flex justify-start dir-rtl">
+        <div className="fixed inset-0 z-[99999] flex justify-start dir-rtl">
             {/* Backdrop with Fade Transition */}
             <div
-                className="absolute inset-0 bg-black/60 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
+                className="absolute inset-0 bg-black/65 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
                 onClick={() => setShowHoldList(false)}
             />
 
             {/* Drawer Panel with Slide Transition */}
-            <div className="relative w-full sm:w-[600px] md:w-[700px] lg:w-[800px] max-w-[95vw] h-full
-                bg-gradient-to-b from-white via-slate-50 to-slate-100
-                dark:[background:linear-gradient(165deg,#13192e_0%,#0e1220_100%)]
-                shadow-[-24px_0_60px_rgba(0,0,0,0.4)]
-                border-l-2 border-black/10 dark:border-white/15 flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default">
+            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-card shadow-2xl border-l border-borderSubtle flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default">
 
                 {/* Drawer Header */}
-                <div className="flex items-center justify-between px-6 sm:px-8 py-5 border-b-2 border-black/5 dark:border-white/8 shrink-0 bg-amber-500/10 dark:bg-amber-500/10 backdrop-blur-md">
-                    <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] bg-gradient-to-br from-amber-500/20 via-amber-500/15 to-amber-600/20 border-2 border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-300 shadow-lg shadow-amber-500/10 shrink-0">
-                            <Clock className="w-7 h-7 sm:w-8 sm:h-8" />
+                <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-borderSubtle flex items-center justify-between bg-surface-subtle shrink-0">
+                    <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-control bg-primary/15 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+                            <Clock className="w-6 h-6" />
                         </div>
-                        <div className="flex flex-col">
-                            <h3 className="font-black text-slate-900 dark:text-white text-2xl sm:text-3xl">الفواتير المعلقة</h3>
-                            <p className="text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5">
-                                عدد الفواتير المحفوظة مؤقتاً: <span className="font-black text-base">{holdInvoices.length}</span>
+                        <div>
+                            <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
+                                الفواتير المعلقة
+                                <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                                    {holdInvoices.length}
+                                </span>
+                            </h2>
+                            <p className="text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
+                                الفواتير المحفوظة مؤقتاً للاسترجاع وإكمال البيع
                             </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         onClick={() => setShowHoldList(false)}
-                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-black/5 dark:bg-white/10 hover:bg-red-500 hover:text-white text-slate-500 dark:text-white/60 flex items-center justify-center transition-all border border-black/5 dark:border-white/10 active:scale-95 shrink-0 cursor-pointer"
+                        className={cn(
+                            buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
+                            'w-10 h-10 rounded-full cursor-pointer shrink-0'
+                        )}
                         title="إغلاق"
                     >
-                        <X className="w-6 h-6 sm:w-7 sm:h-7" />
+                        <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 {/* Drawer Content */}
-                <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-4">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
                     {holdInvoices.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center gap-4 text-slate-400 dark:text-white/30 text-center py-20">
-                            <div className="w-24 h-24 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500 border-2 border-amber-500/20 shadow-inner">
-                                <Clock className="w-12 h-12 opacity-80" />
-                            </div>
-                            <span className="font-black text-xl text-slate-700 dark:text-slate-200">لا توجد فواتير معلقة حالياً</span>
-                            <span className="text-sm opacity-70 max-w-sm leading-relaxed font-bold">يمكنك تعليق أي فاتورة بيع بالضغط على زر "تعليق الفاتورة" لاسترجاعها وإكمال عملية البيع لاحقاً.</span>
+                        <div className="flex flex-col items-center justify-center py-24 text-muted-foreground text-center gap-3">
+                            <Clock className="w-16 h-16 stroke-1 opacity-40" />
+                            <span className="font-black text-lg text-foreground">لا توجد فواتير معلقة حالياً</span>
+                            <span className="text-xs sm:text-sm max-w-sm leading-relaxed font-bold">
+                                يمكنك تعليق أي فاتورة بيع بالضغط على زر "تعليق الفاتورة" لاسترجاعها وإكمال عملية البيع لاحقاً.
+                            </span>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 gap-4">
-                            {holdInvoices.map(hold => (
-                                <div key={hold.id} className="flex flex-col gap-4 p-6 rounded-[26px] bg-white dark:bg-slate-800/90 border-2 border-slate-200 dark:border-slate-700 hover:border-amber-500/50 dark:hover:border-amber-500/60 transition-all shadow-md hover:shadow-xl">
-                                    <div className="flex items-start justify-between gap-4">
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-3 flex-wrap mb-1.5">
-                                                <span className="font-black text-slate-900 dark:text-white text-xl sm:text-2xl truncate">{hold.customerName}</span>
-                                                <span className="text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-3 py-1 rounded-full whitespace-nowrap">
-                                                    {hold.cart.length} منتجات
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <span className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/50 px-2.5 py-0.5 rounded-md">
-                                                    {new Date(hold.timestamp).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
-                                                </span>
-                                                {hold.notes && <span className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 truncate">— {hold.notes}</span>}
-                                            </div>
-                                        </div>
-                                        <div className="flex flex-col items-end shrink-0 bg-amber-500/10 dark:bg-amber-500/20 px-4 py-2 rounded-[18px] border border-amber-500/20">
-                                            <span className="text-[11px] text-amber-700 dark:text-amber-300 font-black uppercase tracking-wider">الإجمالي</span>
-                                            <span className="font-black text-primary dark:text-amber-400 text-2xl sm:text-3xl">{hold.total.toFixed(2)} <span className="text-xs font-bold">د.ل</span></span>
-                                        </div>
+                        holdInvoices.map(hold => (
+                            <div
+                                key={hold.id}
+                                className="p-4 sm:p-5 rounded-card bg-surface-subtle border border-borderSubtle shadow-xs hover:border-primary/50 transition-all space-y-3.5"
+                            >
+                                {/* Top Row: Count Badge, Customer & Time */}
+                                <div className="flex items-center justify-between pb-3 border-b border-borderSubtle gap-2">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-xs sm:text-sm shrink-0">
+                                            {hold.cart.length} منتجات
+                                        </span>
+                                        <span className="text-sm sm:text-base font-black text-foreground truncate">
+                                            {hold.customerName}
+                                        </span>
                                     </div>
 
-                                    {/* Cart items list preview */}
-                                    {hold.cart && hold.cart.length > 0 && (
-                                        <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-700/60">
-                                            {hold.cart.slice(0, 5).map((item, idx) => (
-                                                <span key={idx} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs">
-                                                    <span className="font-black text-primary">{item.quantity}×</span>
-                                                    <span className="truncate max-w-[150px]">{item.product_name}</span>
-                                                    {item.size_label && <span className="text-[10px] text-slate-400">({item.size_label})</span>}
-                                                </span>
-                                            ))}
-                                            {hold.cart.length > 5 && (
-                                                <span className="inline-flex items-center px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs font-black text-amber-700 dark:text-amber-300">
-                                                    +{hold.cart.length - 5} منتجات أخرى
-                                                </span>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {/* Touch Action Buttons */}
-                                    <div className="flex items-center gap-3 pt-3 border-t border-slate-200 dark:border-slate-700/60">
-                                        <button
-                                            type="button"
-                                            onClick={() => restoreHoldInvoice(hold)}
-                                            className="flex-1 flex items-center justify-center gap-3 h-14 sm:h-16 rounded-[20px] bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-black text-base sm:text-lg transition-all active:scale-95 shadow-lg shadow-emerald-500/20 hover:shadow-xl cursor-pointer"
-                                        >
-                                            <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-current" />
-                                            <span>استرجاع الفاتورة</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => deleteHoldInvoice(hold.id)}
-                                            className="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-red-500/15 hover:bg-red-500 text-red-600 dark:text-red-400 hover:text-white border-2 border-red-500/30 flex items-center justify-center transition-all active:scale-95 shadow-sm shrink-0 cursor-pointer"
-                                            title="حذف الفاتورة"
-                                        >
-                                            <Trash2 className="w-6 h-6 sm:w-7 sm:h-7" />
-                                        </button>
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-card px-3 py-1 rounded-control border border-borderSubtle font-number shrink-0">
+                                        <Clock className="w-3.5 h-3.5 text-primary" />
+                                        <span>{new Date(hold.timestamp).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</span>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
+
+                                {/* Items Preview & Total Amount */}
+                                <div className="flex items-center justify-between gap-3 text-sm">
+                                    <div className="flex flex-wrap gap-1.5 min-w-0 flex-1">
+                                        {hold.cart?.slice(0, 4).map((item, idx) => (
+                                            <span
+                                                key={idx}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-card border border-borderSubtle text-xs font-bold text-foreground"
+                                            >
+                                                <span className="font-number font-black text-primary">{item.quantity}×</span>
+                                                <span className="truncate max-w-[130px]">{item.product_name}</span>
+                                                {item.size_label && <span className="text-[10px] text-muted-foreground">({item.size_label})</span>}
+                                            </span>
+                                        ))}
+                                        {hold.cart && hold.cart.length > 4 && (
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-control bg-primary/10 border border-primary/25 text-xs font-black text-primary">
+                                                +{hold.cart.length - 4} أخرى
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="font-number text-lg sm:text-xl font-black text-primary shrink-0 bg-primary/10 border border-primary/25 px-3 py-1 rounded-control">
+                                        {formatMoney(hold.total)} <span className="text-xs font-black">{CURRENCY_LABEL}</span>
+                                    </div>
+                                </div>
+
+                                {hold.notes && (
+                                    <p className="text-xs font-bold text-muted-foreground truncate">
+                                        ملاحظة: {hold.notes}
+                                    </p>
+                                )}
+
+                                {/* Action Buttons */}
+                                <div className="flex items-center gap-2.5 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => restoreHoldInvoice(hold)}
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                            'flex-1 h-12 modern:h-12 rounded-control legacy:rounded-control cursor-pointer gap-2'
+                                        )}
+                                    >
+                                        <Play className="w-4 h-4 fill-current" />
+                                        <span>استرجاع الفاتورة</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => deleteHoldInvoice(hold.id)}
+                                        className={cn(
+                                            buttonVariants({ variant: 'dashboard-destructive', size: 'icon' }),
+                                            'w-12 h-12 rounded-control legacy:rounded-control shrink-0 cursor-pointer'
+                                        )}
+                                        title="حذف الفاتورة"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        ))
                     )}
                 </div>
 
                 {/* Drawer Footer */}
                 {holdInvoices.length > 0 && (
-                    <div className="p-6 border-t-2 border-black/8 dark:border-white/10 bg-white/90 dark:bg-[#13192e]/90 backdrop-blur-2xl shrink-0 shadow-2xl">
+                    <div className="p-4 border-t border-borderSubtle bg-surface-subtle shrink-0">
                         <button
                             type="button"
                             onClick={() => setHoldInvoices([])}
-                            className="w-full flex items-center justify-center gap-3 h-14 sm:h-16 rounded-[20px] bg-red-500/15 hover:bg-red-500 text-red-600 dark:text-red-400 hover:text-white border-2 border-red-500/30 font-black text-base sm:text-lg transition-all active:scale-95 shadow-sm cursor-pointer"
+                            className={cn(
+                                buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                                'w-full h-14 modern:h-14 rounded-control legacy:rounded-control bg-destructive/15 border-destructive/40 cursor-pointer gap-2 text-sm sm:text-base font-black'
+                            )}
                         >
-                            <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                            <Trash2 className="w-5 h-5" />
                             <span>حذف جميع الفواتير المعلقة</span>
                         </button>
                     </div>

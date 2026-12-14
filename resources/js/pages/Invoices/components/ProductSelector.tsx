@@ -2,8 +2,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ModernSelect } from '@/components/ui/SpatialComponents';
 import { SizeSelect } from '@/components/ui/SizeSelect';
 import { SaleTypeModal } from '@/components/ui/SaleTypeModal';
-import { Plus, X, AlertCircle, RefreshCw } from 'lucide-react';
+import { Plus, X, AlertCircle, RefreshCw, ChevronDown } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Product, Size, CartItem } from '@/types/pos';
+import { CURRENCY_LABEL } from '@/lib/formatters';
 import {
     fmt,
     getProductDisplayPrice,
@@ -241,13 +244,13 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
     if (products.length === 0) {
         return (
-            <div className="p-6 rounded-[24px] bg-amber-500/10 border-2 border-amber-500/25 flex flex-col items-center justify-center text-center gap-3">
-                <AlertCircle className="w-10 h-10 text-amber-500" />
+            <div className="p-6 rounded-card bg-warning/10 border border-warning/30 flex flex-col items-center justify-center text-center gap-3">
+                <AlertCircle className="w-10 h-10 text-warning" />
                 <div className="flex flex-col gap-1">
-                    <span className="font-black text-slate-800 dark:text-white text-base">
+                    <span className="font-black text-foreground text-base">
                         لا توجد منتجات متوفرة حالياً في القائمة
                     </span>
-                    <span className="text-xs text-slate-500 dark:text-white/60">
+                    <span className="text-xs text-muted-foreground">
                         إذا قمت للتو بشراء منتجات أو إضافة مخزون جديد، اضغط على زر التحديث لمزامنة المخزون فوراً.
                     </span>
                 </div>
@@ -256,7 +259,10 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                         type="button"
                         onClick={onRefreshCatalog}
                         disabled={isRefreshing}
-                        className="mt-2 px-5 py-3 rounded-[16px] bg-primary text-white font-black text-sm flex items-center gap-2 shadow-lg hover:bg-primary/90 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                        className={cn(
+                            buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                            'mt-2 cursor-pointer gap-2'
+                        )}
                     >
                         <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                         <span>تحديث ومزامنة المنتجات الآن</span>
@@ -272,6 +278,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 items-stretch sm:items-center">
                 <div className="flex-1 min-w-0">
                     <ModernSelect
+                        compact
                         key={`p-${resetKey}`}
                         label=""
                         placeholder="اختر المنتج..."
@@ -296,12 +303,10 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowSaleTypeModal(true)}
-                        className="spatial-input h-16 sm:h-20 rounded-[22px] px-4 sm:px-5 text-base sm:text-lg font-black w-full sm:w-48 cursor-pointer hover:border-primary/40 border-2 transition-all flex items-center justify-between shadow-sm shrink-0"
+                        className="spatial-input h-12 rounded-control px-4 text-sm font-black w-full sm:w-44 cursor-pointer hover:border-primary/40 border-2 transition-all flex items-center justify-between shadow-xs shrink-0"
                     >
                         <span className="truncate">{saleTypeOptions().find(o => o.badge === selSaleType)?.label ?? 'نوع البيع'}</span>
-                        <svg className="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
+                        <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
                     </button>
                 )}
 
@@ -311,9 +316,12 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                         type="button"
                         onClick={resetSelection}
                         title="إلغاء اختيار هذا العنصر"
-                        className="h-16 sm:h-20 px-4 sm:px-6 rounded-[22px] bg-red-500/15 hover:bg-red-500/30 border-2 border-red-500/30 text-red-500 font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all shrink-0 active:scale-95 cursor-pointer shadow-sm"
+                        className={cn(
+                            buttonVariants({ variant: 'destructive', size: 'dashboard-sm' }),
+                            'h-12 modern:h-12 px-4 rounded-control legacy:rounded-control cursor-pointer gap-1.5 shrink-0'
+                        )}
                     >
-                        <X className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
+                        <X className="w-4 h-4" />
                         <span>إلغاء</span>
                     </button>
                 )}
@@ -335,20 +343,18 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
             {/* Row 3: Unit price field, Quantity & add button */}
             {showPriceField && (
-                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end p-3.5 sm:p-4 rounded-[22px] bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 backdrop-blur-md">
+                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end p-3.5 sm:p-4 rounded-card bg-surface-subtle border border-borderSubtle">
                     {/* حقل سعر الوحدة مع الليبل فوقه */}
                     <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                            <span className="text-xs sm:text-sm font-black text-foreground uppercase tracking-wider">
                                 سعر الوحدة
                             </span>
                             {selMinPrice > 0 && (
-                                <div className="inline-flex items-baseline gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300 border border-amber-500/30 text-xs font-bold">
-                                    <span>حد أدنى:</span>
-                                    <span className="font-black text-amber-600 dark:text-amber-300">
-                                        {selMinPrice.toFixed(2)}
-                                    </span>
-                                    <span>د.ل</span>
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-badge bg-warning/15 text-warning border border-warning/35 font-number text-xs font-black">
+                                    <span>الحد الأدنى:</span>
+                                    <span>{selMinPrice.toFixed(2)}</span>
+                                    <span>{CURRENCY_LABEL}</span>
                                 </div>
                             )}
                         </div>
@@ -359,9 +365,9 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                                 selUnitPrice,
                                 v => setSelUnitPrice(v),
                             )}
-                            className={`h-16 sm:h-20 rounded-[20px] px-5 sm:px-6 text-xl sm:text-[24px] font-black w-full text-center cursor-pointer transition-all border-2 spatial-input active:scale-95 shadow-sm ${
+                            className={`h-16 rounded-control px-5 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer transition-all border-2 spatial-input active:scale-95 shadow-xs ${
                                 selUnitPrice && +selUnitPrice < selMinPrice
-                                    ? 'border-red-500/60 text-red-500 bg-red-500/5'
+                                    ? 'border-destructive/60 text-destructive bg-destructive/5'
                                     : 'hover:border-primary/40'
                             }`}
                         >
@@ -372,13 +378,13 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                     {/* حقل العدد/الكمية مع الليبل فوقه */}
                     {selectedProduct && (isTier || selSaleType) && (
                         <div className="flex flex-col gap-1.5 shrink-0 w-28 sm:w-32">
-                            <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider text-center">
+                            <span className="text-xs sm:text-sm font-black text-foreground uppercase tracking-wider text-center">
                                 {needsQty ? 'الكمية' : 'العدد'}
                             </span>
                             <button
                                 type="button"
                                 onClick={() => openPad(needsQty ? 'الكمية' : 'العدد', selQty || '1', v => setSelQty(v), maxCount)}
-                                className="spatial-input h-16 sm:h-20 rounded-[20px] px-4 sm:px-6 text-xl sm:text-[24px] font-black w-full text-center cursor-pointer hover:border-primary/40 border-2 transition-all active:scale-95 shadow-sm"
+                                className="spatial-input h-16 rounded-control px-4 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer hover:border-primary/40 border-2 transition-all active:scale-95 shadow-xs"
                             >
                                 {selQty || '1'}
                             </button>
@@ -394,9 +400,13 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                             type="button"
                             onClick={handleAddToCart}
                             disabled={!canAdd || (!!selUnitPrice && +selUnitPrice < selMinPrice)}
-                            className="spatial-button min-w-[130px] sm:min-w-[150px] flex items-center justify-center gap-2.5 sm:gap-3 px-6 sm:px-8 h-16 sm:h-20 rounded-[22px] text-xl sm:text-[22px] font-black disabled:opacity-40 shrink-0 active:scale-95 hover:scale-[1.02] transition-transform shadow-lg cursor-pointer"
+                            className={cn(
+                                buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                'h-16 modern:h-16 min-w-[140px] sm:min-w-[160px] px-6 rounded-control legacy:rounded-control text-lg font-black shrink-0 cursor-pointer gap-2'
+                            )}
                         >
-                            <Plus className="w-6 h-6 sm:w-7 sm:h-7" /> إضافة
+                            <Plus className="w-5 h-5" />
+                            <span>إضافة</span>
                         </button>
                     </div>
                 </div>
@@ -404,24 +414,24 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
             {/* Row 4: Dedicated Item Total preview row */}
             {previewTotal !== null && previewQty !== null && previewQty > 0 && (
-                <div className="flex items-center justify-between px-5 py-3 sm:py-3.5 rounded-[22px] bg-primary/10 dark:bg-primary/15 border-2 border-primary/30 backdrop-blur-md shadow-sm">
-                    <span className="text-sm sm:text-base font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                <div className="flex items-center justify-between px-5 py-3 rounded-card bg-primary/10 border border-primary/25 shadow-xs">
+                    <span className="text-sm sm:text-base font-black text-foreground uppercase tracking-wider">
                         الإجمالي
                     </span>
                     <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl sm:text-3xl font-black text-primary tracking-tight">
+                        <span className="font-number text-2xl sm:text-3xl font-black text-primary tracking-tight">
                             {fmt(previewTotal)}
                         </span>
-                        <span className="text-xs sm:text-sm font-black text-primary">د.ل</span>
+                        <span className="text-xs sm:text-sm font-black text-primary">{CURRENCY_LABEL}</span>
                     </div>
                 </div>
             )}
 
             {/* Stock warning */}
             {selectedProduct && maxCount !== undefined && maxCount === 0 && (
-                <div className="flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-[12px] bg-red-500/10 border border-red-500/20">
-                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-                    <span className="text-xs sm:text-sm font-bold text-red-600 dark:text-red-400">
+                <div className="flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-control bg-destructive/10 border border-destructive/25">
+                    <AlertCircle className="w-4 h-4 text-destructive shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold text-destructive">
                         المخزون غير كافٍ — المتاح: {availableStock} {selectedProduct.category.unit}
                     </span>
                 </div>
@@ -430,6 +440,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
             {/* Sale Type Modal */}
             <SaleTypeModal
                 isOpen={showSaleTypeModal}
+                title="اختر نوع البيع"
                 onClose={() => setShowSaleTypeModal(false)}
                 onSelect={(badge) => {
                     setSelSaleType(badge);

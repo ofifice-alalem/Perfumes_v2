@@ -1,7 +1,10 @@
 import React from 'react';
-import { ShoppingCart, Trash2, Package } from 'lucide-react';
+import { Trash2, Package } from 'lucide-react';
 import { CartItem, Product, Size, PaymentMethod, PaymentEntry } from '@/types/pos';
 import { saleTypeLabels } from '@/lib/posMath';
+import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface CartProps {
     cart: CartItem[];
@@ -49,10 +52,10 @@ export const Cart: React.FC<CartProps> = ({
 
     if (cart.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-300 dark:text-white/20 py-12">
-                <Package className="w-10 h-10 sm:w-12 sm:h-12" />
-                <span className="font-bold text-xs sm:text-sm">لا توجد منتجات</span>
-                <span className="text-[10px] sm:text-xs">أضف منتجاً لبدء الفاتورة</span>
+            <div className="flex flex-col items-center justify-center h-full gap-2.5 text-muted-foreground/60 py-12">
+                <Package className="w-12 h-12" />
+                <span className="font-black text-sm text-foreground/70">لا توجد منتجات</span>
+                <span className="text-xs font-bold">أضف منتجاً لبدء الفاتورة</span>
             </div>
         );
     }
@@ -72,9 +75,9 @@ export const Cart: React.FC<CartProps> = ({
     }, {} as Record<string, any>);
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
             {/* Desktop table header */}
-            <div className="hidden lg:grid grid-cols-[70px_2fr_80px_90px_100px_76px] gap-2.5 px-4 py-2.5 text-xs font-black text-slate-500 dark:text-white/40 bg-slate-100/70 dark:bg-slate-800/70 rounded-[14px] border border-black/5 dark:border-white/10">
+            <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-2 text-xs font-black text-muted-foreground bg-surface-subtle rounded-control border border-borderSubtle">
                 <span className="text-center">عدد</span>
                 <span>المنتج</span>
                 <span className="text-center">حجم</span>
@@ -93,7 +96,7 @@ export const Cart: React.FC<CartProps> = ({
                 return (
                     <div key={idx}>
                         {/* Desktop view - Grid */}
-                        <div className="hidden lg:grid grid-cols-[70px_2fr_80px_90px_100px_76px] gap-2.5 px-4 py-3.5 rounded-[20px] bg-white dark:bg-slate-800 border-2 border-black/5 dark:border-white/10 hover:border-primary/40 transition-all shadow-sm items-center">
+                        <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-3 rounded-card legacy:bg-white/90 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border modern:border-borderSubtle hover:border-primary/40 transition-all shadow-xs items-center">
                             {/* count — clickable to edit */}
                             <div className="flex items-center justify-center">
                                 <button
@@ -125,33 +128,33 @@ export const Cart: React.FC<CartProps> = ({
                                             });
                                         }, cartMax);
                                     }}
-                                    className="w-16 h-14 rounded-[14px] bg-black/5 dark:bg-white/10 border-2 border-black/10 dark:border-white/20 hover:border-primary/50 font-black text-lg text-slate-800 dark:text-white transition-all cursor-pointer active:scale-95 shadow-xs flex items-center justify-center"
+                                    className="w-12 h-11 rounded-control bg-surface-subtle border border-borderSubtle hover:border-primary/50 font-number font-black text-sm text-foreground transition-all cursor-pointer active:scale-95 flex items-center justify-center"
                                 >
                                     {displayCount}
                                 </button>
                             </div>
 
                             <div className="min-w-0 flex flex-col justify-center gap-0.5">
-                                <span className="font-black text-slate-900 dark:text-white text-base truncate">{g.product_name}</span>
-                                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{saleTypeLabels[g.sale_type] ?? g.sale_type}</span>
+                                <span className="font-black text-foreground text-sm truncate">{g.product_name}</span>
+                                <span className="text-xs font-semibold text-muted-foreground truncate">{saleTypeLabels[g.sale_type] ?? g.sale_type}</span>
                             </div>
 
                             <div className="flex items-center justify-center">
                                 {g.size_label ? (
-                                    <span className="text-xs font-black text-white bg-primary px-3 py-1.5 rounded-full shadow-xs">{g.size_label}</span>
+                                    <span className="text-xs font-black text-primary bg-primary/15 border border-primary/25 px-2.5 py-1 rounded-badge font-number">{g.size_label}</span>
                                 ) : g.sale_type === 'full_bottle' ? (
-                                    <span className="text-xs font-black text-white bg-emerald-500 px-3 py-1.5 rounded-full shadow-xs">
+                                    <span className="text-xs font-black text-success bg-success/15 border border-success/25 px-2.5 py-1 rounded-badge font-number">
                                         {products.find(p => p.id === g.product_id)?.original_perfume_detail?.bottle_volume} مل
                                     </span>
-                                ) : <span className="text-slate-400 text-sm font-bold">—</span>}
+                                ) : <span className="text-muted-foreground text-xs font-bold">—</span>}
                             </div>
 
                             <div className="flex items-center justify-center">
-                                <span className="font-bold text-slate-700 dark:text-slate-300 text-base">{g.unit_price}</span>
+                                <span className="font-number font-bold text-foreground text-sm">{g.unit_price}</span>
                             </div>
 
                             <div className="flex items-center justify-center">
-                                <span className="font-black text-primary dark:text-primary-light text-lg">{g.totalAmount.toFixed(2)}</span>
+                                <span className="font-number font-black text-primary text-base">{formatMoney(g.totalAmount)}</span>
                             </div>
 
                             <div className="flex items-center justify-center">
@@ -159,27 +162,33 @@ export const Cart: React.FC<CartProps> = ({
                                     type="button"
                                     onClick={() => removeGroup(g.indices)}
                                     title="حذف العنصر"
-                                    className="w-16 h-16 rounded-[20px] bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-all active:scale-90 shadow-lg shadow-red-500/25 cursor-pointer shrink-0"
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
+                                        'w-10 h-10 rounded-control legacy:rounded-control cursor-pointer shrink-0 shadow-xs'
+                                    )}
                                 >
-                                    <Trash2 className="w-8 h-8 stroke-[2.5]" />
+                                    <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
 
                         {/* Mobile view - Card */}
-                        <div className="lg:hidden flex flex-col gap-2.5 p-4 rounded-[18px] bg-white dark:bg-slate-800 border-2 border-black/5 dark:border-white/10 shadow-sm">
+                        <div className="lg:hidden flex flex-col gap-2.5 p-3.5 rounded-card bg-card border border-borderSubtle shadow-xs">
                             <div className="flex items-center justify-between gap-3">
                                 <div className="flex-1 min-w-0">
-                                    <h3 className="font-black text-slate-900 dark:text-white text-base truncate">{g.product_name}</h3>
-                                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">{saleTypeLabels[g.sale_type] ?? g.sale_type}</p>
+                                    <h3 className="font-black text-foreground text-sm truncate">{g.product_name}</h3>
+                                    <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">{saleTypeLabels[g.sale_type] ?? g.sale_type}</p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => removeGroup(g.indices)}
                                     title="حذف العنصر"
-                                    className="w-14 h-14 rounded-[16px] bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-all active:scale-90 shrink-0 shadow-lg shadow-red-500/25 cursor-pointer"
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
+                                        'w-9 h-9 rounded-control legacy:rounded-control shrink-0 cursor-pointer shadow-xs'
+                                    )}
                                 >
-                                    <Trash2 className="w-7 h-7 stroke-[2.5]" />
+                                    <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>
 
@@ -213,28 +222,28 @@ export const Cart: React.FC<CartProps> = ({
                                             });
                                         }, cartMax);
                                     }}
-                                    className="flex items-center gap-1 px-2.5 h-9 rounded-[10px] bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:border-primary/50 transition-all active:scale-95"
+                                    className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle hover:border-primary/50 transition-all active:scale-95 cursor-pointer"
                                 >
-                                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">عدد:</span>
-                                    <span className="font-black text-sm text-slate-800 dark:text-white">{displayCount}</span>
+                                    <span className="text-[10px] font-bold text-muted-foreground">عدد:</span>
+                                    <span className="font-number font-black text-xs text-foreground">{displayCount}</span>
                                 </button>
 
                                 {g.size_label ? (
-                                    <span className="text-[10px] font-black text-white bg-primary px-2 py-1 rounded-full">{g.size_label}</span>
+                                    <span className="text-[11px] font-black text-primary bg-primary/15 border border-primary/25 px-2 py-0.5 rounded-badge font-number">{g.size_label}</span>
                                 ) : g.sale_type === 'full_bottle' ? (
-                                    <span className="text-[10px] font-black text-white bg-emerald-500 px-2 py-1 rounded-full">
+                                    <span className="text-[11px] font-black text-success bg-success/15 border border-success/25 px-2 py-0.5 rounded-badge font-number">
                                         {products.find(p => p.id === g.product_id)?.original_perfume_detail?.bottle_volume} مل
                                     </span>
                                 ) : null}
 
-                                <div className="flex items-center gap-1 px-2.5 h-9 rounded-[10px] bg-slate-100 dark:bg-slate-700">
-                                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">سعر:</span>
-                                    <span className="font-bold text-sm text-slate-800 dark:text-white">{g.unit_price}</span>
+                                <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle">
+                                    <span className="text-[10px] font-bold text-muted-foreground">سعر:</span>
+                                    <span className="font-number font-bold text-xs text-foreground">{g.unit_price}</span>
                                 </div>
 
-                                <div className="flex items-center gap-1 px-2.5 h-9 rounded-[10px] bg-primary/10 border border-primary/20">
+                                <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-primary/10 border border-primary/25">
                                     <span className="text-[10px] font-bold text-primary">إجمالي:</span>
-                                    <span className="font-black text-sm text-primary">{g.totalAmount.toFixed(2)}</span>
+                                    <span className="font-number font-black text-xs text-primary">{formatMoney(g.totalAmount)} {CURRENCY_LABEL}</span>
                                 </div>
                             </div>
                         </div>
