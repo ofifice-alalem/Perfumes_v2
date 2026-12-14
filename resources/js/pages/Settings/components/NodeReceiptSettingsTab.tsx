@@ -1,4 +1,5 @@
 import { ChangeEvent, FormEvent } from 'react';
+import { Check, ChevronRight, Eye, Printer, Receipt, RefreshCw } from 'lucide-react';
 import { StoreReceiptFields } from './StoreReceiptFields';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { buttonVariants } from '@/components/ui/button';
@@ -58,16 +59,14 @@ export function NodeReceiptSettingsTab({
                 <button
                     type="button"
                     onClick={onBack}
-                    className={cn(buttonVariants({ variant: 'outline' }), 'gap-2 rounded-control px-4 py-2 font-bold')}
+                    className={cn(buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }), 'cursor-pointer gap-2')}
                 >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                    </svg>
+                    <ChevronRight className="w-4 h-4" />
                     العودة لإعدادات النظام
                 </button>
                 <div className="text-right">
-                    <h2 className="text-xl font-black text-foreground">الفواتير الحرارية (Node.js Direct Print)</h2>
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <h2 className="text-xl sm:text-2xl font-black text-foreground">الفواتير الحرارية (Node.js Direct Print)</h2>
+                    <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
                         رسم حراري فائق الدقة باللغة العربية والطباعة المباشرة عبر طابعة ويندوز الافتراضية
                     </p>
                 </div>
@@ -75,36 +74,35 @@ export function NodeReceiptSettingsTab({
 
             <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
                 <form onSubmit={onSubmit} className="space-y-6 lg:col-span-7">
-                    <SpatialCard className="p-6" hideHeader>
-                        <div className="mb-4 flex items-center justify-between border-b border-borderSubtle pb-4">
-                            <h3 className="flex items-center gap-2 text-lg font-black text-foreground">
-                                <span className="h-6 w-2 rounded-full bg-primary" />
-                                إعدادات طابعة الويندوز (Node.js)
-                            </h3>
+                    <SpatialCard
+                        title="إعدادات طابعة الويندوز (Node.js)"
+                        icon={<Printer className="w-5 h-5 text-primary" />}
+                        action={
                             <button
                                 type="button"
                                 onClick={onFetchPrinters}
                                 disabled={loadingPrinters}
                                 className={cn(
-                                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                                    'gap-1.5 rounded-control text-xs font-bold'
+                                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-xs' }),
+                                    'cursor-pointer gap-1.5'
                                 )}
                             >
-                                {loadingPrinters ? 'جاري البحث...' : '🔄 تحديث الطابعات'}
+                                <RefreshCw className={cn('w-3.5 h-3.5', loadingPrinters && 'animate-spin')} />
+                                <span>{loadingPrinters ? 'جاري البحث...' : 'تحديث الطابعات'}</span>
                             </button>
-                        </div>
-
-                        <div className="space-y-4">
-                            <div>
-                                <label className="mb-1.5 block text-xs font-black text-foreground">
-                                    الطابعة الحرارية الافتراضية للنظام (Windows Printer Name)
+                        }
+                    >
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs sm:text-sm font-black text-foreground">
+                                    الطابعة الحرارية الافتراضية
                                 </label>
                                 <select
                                     value={selectedNodePrinter}
                                     onChange={(e) => onSelectNodePrinter(e.target.value)}
-                                    className="spatial-input w-full rounded-control px-4 py-2.5 text-sm font-bold"
+                                    className="spatial-input h-10 w-full rounded-control px-3 text-xs sm:text-sm font-bold"
                                 >
-                                    <option value="">-- اختر الطابعة من القائمة (أو اتركه فارغاً للتلقائي) --</option>
+                                    <option value="">-- اختر الطابعة (أو التلقائي) --</option>
                                     {nodePrinters.map((p) => (
                                         <option key={p.name} value={p.name}>
                                             {p.name} - {p.port}
@@ -112,13 +110,13 @@ export function NodeReceiptSettingsTab({
                                     ))}
                                 </select>
                                 {errors.node_printer_name && (
-                                    <p className="mt-1 text-xs font-bold text-destructive-text">{errors.node_printer_name}</p>
+                                    <p className="text-xs font-bold text-destructive-text">{errors.node_printer_name}</p>
                                 )}
                             </div>
 
-                            <div>
-                                <label className="mb-1.5 block text-xs font-black text-foreground">
-                                    أو اكتب اسم الطابعة يدوياً كما يظهر في لوحة التحكم
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs sm:text-sm font-black text-foreground">
+                                    أو اسم الطابعة يدوياً
                                 </label>
                                 <input
                                     type="text"
@@ -126,7 +124,7 @@ export function NodeReceiptSettingsTab({
                                     onChange={(e) => onSelectNodePrinter(e.target.value)}
                                     placeholder="مثال: XP-80C أو POS-80"
                                     dir="ltr"
-                                    className="spatial-input w-full rounded-control px-4 py-2.5 text-left font-mono text-sm font-bold"
+                                    className="spatial-input h-10 w-full rounded-control px-3 text-left font-mono text-xs sm:text-sm font-bold"
                                 />
                             </div>
                         </div>
@@ -145,8 +143,8 @@ export function NodeReceiptSettingsTab({
                             type="submit"
                             disabled={processing}
                             className={cn(
-                                buttonVariants({ variant: 'default', size: 'lg' }),
-                                'gap-2 rounded-control px-8 font-black shadow-sm'
+                                buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                'cursor-pointer gap-2 px-8'
                             )}
                         >
                             {processing ? (
@@ -156,9 +154,7 @@ export function NodeReceiptSettingsTab({
                                 </>
                             ) : (
                                 <>
-                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                    </svg>
+                                    <Check className="w-4 h-4" />
                                     حفظ إعدادات النظام ومزامنة الطابعة
                                 </>
                             )}
@@ -167,51 +163,60 @@ export function NodeReceiptSettingsTab({
                 </form>
 
                 <div className="sticky top-6 space-y-4 lg:col-span-5">
-                    <SpatialCard className="p-6" hideHeader>
-                        <div className="mb-4 flex items-center justify-between">
-                            <span className="flex items-center gap-1.5 text-sm font-black text-foreground">
-                                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-primary" />
-                                معاينة محرك Node.js الحقيقية (Canvas)
-                            </span>
-                            <span className="rounded-control border border-borderSubtle bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+                    <SpatialCard
+                        title="معاينة محرك Node.js (Canvas)"
+                        icon={<Eye className="w-5 h-5 text-primary" />}
+                        action={
+                            <span className="rounded-badge border border-borderSubtle bg-surface-subtle px-2.5 py-0.5 font-number text-[11px] font-bold text-muted-foreground">
                                 80mm PNG
                             </span>
-                        </div>
-
-                        <div className="mb-4 flex items-end gap-2">
-                            <div className="flex-1">
-                                <label className="mb-1 block text-xs font-bold text-muted-foreground">رقم الفاتورة للمعاينة:</label>
+                        }
+                    >
+                        <div className="mb-4 flex flex-col gap-3">
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="preview-invoice-id"
+                                    className="text-xs sm:text-sm font-black text-foreground"
+                                >
+                                    رقم الفاتورة للمعاينة والطباعة التجريبية
+                                </label>
                                 <input
+                                    id="preview-invoice-id"
                                     type="number"
                                     value={previewInvoiceId}
                                     onChange={(e) => onPreviewInvoiceIdChange(e.target.value)}
                                     min="1"
                                     placeholder="مثال: 1"
-                                    className="spatial-input w-full rounded-control px-3 py-2 text-center text-sm font-bold"
+                                    className="spatial-input h-10 w-full rounded-control px-3.5 text-center font-number text-sm font-black"
                                 />
                             </div>
-                            <button
-                                type="button"
-                                onClick={onFetchNodePreview}
-                                disabled={loadingPreview}
-                                className={cn(
-                                    buttonVariants({ variant: 'secondary' }),
-                                    'rounded-control px-4 py-2 text-sm font-black'
-                                )}
-                            >
-                                {loadingPreview ? 'جاري التوليد...' : '👁️ عرض المعاينة'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onNodePrint}
-                                disabled={printingNode}
-                                className={cn(
-                                    buttonVariants({ variant: 'default' }),
-                                    'rounded-control px-4 py-2 text-sm font-black'
-                                )}
-                            >
-                                {printingNode ? 'جاري الإرسال...' : '🖨️ طباعة تجريبية'}
-                            </button>
+
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={onFetchNodePreview}
+                                    disabled={loadingPreview}
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-sm' }),
+                                        'w-full cursor-pointer gap-1.5'
+                                    )}
+                                >
+                                    <Eye className="h-4 w-4 shrink-0" />
+                                    <span>{loadingPreview ? 'جاري التوليد...' : 'عرض المعاينة'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onNodePrint}
+                                    disabled={printingNode}
+                                    className={cn(
+                                        buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
+                                        'w-full cursor-pointer gap-1.5'
+                                    )}
+                                >
+                                    <Printer className="h-4 w-4 shrink-0" />
+                                    <span>{printingNode ? 'جاري الإرسال...' : 'طباعة تجريبية'}</span>
+                                </button>
+                            </div>
                         </div>
 
                         {nodePrintStatus && (
@@ -240,8 +245,8 @@ export function NodeReceiptSettingsTab({
                                     className="w-[300px] rounded border border-borderSubtle bg-white shadow-md"
                                 />
                             ) : (
-                                <div className="text-center text-xs font-medium text-muted-foreground">
-                                    <p className="mb-1 text-2xl">🧾</p>
+                                <div className="flex flex-col items-center gap-2 text-center text-xs font-medium text-muted-foreground">
+                                    <Receipt className="w-8 h-8 text-muted-foreground/60" />
                                     <p>اضغط على "عرض المعاينة" لرؤية الصورة النهائية المرسومة بواسطة Node.js</p>
                                 </div>
                             )}

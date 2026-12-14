@@ -5,6 +5,19 @@ import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { AdminFlashAlert } from '@/components/admin';
 import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
+import {
+    BookOpen,
+    CalendarCheck,
+    ChevronLeft,
+    CreditCard,
+    Database,
+    FileText,
+    Palette,
+    Printer,
+    QrCode,
+    Settings,
+    Users,
+} from 'lucide-react';
 import { ThemeSelectorView } from './components/ThemeSelectorView';
 import { ReceiptSettingsTab } from './components/ReceiptSettingsTab';
 import { NodeReceiptSettingsTab } from './components/NodeReceiptSettingsTab';
@@ -24,10 +37,20 @@ interface Props {
 
 type ActiveSection = 'grid' | 'theme' | 'receipt' | 'node_receipt' | 'label_printer';
 
+type AccentTone = 'primary' | 'success' | 'warning' | 'info';
+
+const ACCENT_CLASSES: Record<AccentTone, string> = {
+    primary: 'bg-primary/15 text-primary border-primary/25',
+    success: 'bg-success/15 text-success border-success/25',
+    warning: 'bg-warning/15 text-warning border-warning/25',
+    info: 'bg-info/15 text-info border-info/25',
+};
+
 interface SettingCardItem {
     id: string;
     title: string;
     description: string;
+    accent: AccentTone;
     icon: ReactNode;
     href?: string;
     section?: ActiveSection;
@@ -95,8 +118,8 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
         label_show_store_name: settings.label_show_store_name ?? '1',
         label_show_price: settings.label_show_price ?? '1',
         label_show_code_text: settings.label_show_code_text ?? '1',
-        label_qr_size: settings.label_qr_size || '72',
-        label_title_font_size: settings.label_title_font_size || '12',
+        label_qr_size: settings.label_qr_size || '16',
+        label_title_font_size: settings.label_title_font_size || '10',
         label_rotation: settings.label_rotation || '0',
     });
 
@@ -152,6 +175,10 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
         });
         formData.set('node_printer_name', selectedNodePrinter || '');
         formData.set('label_printer_name', selectedLabelPrinter || '');
+        const clampedQr = Math.min(60, Math.max(5, Number(data.label_qr_size) || 16));
+        const clampedTitleFont = Math.min(30, Math.max(4, Number(data.label_title_font_size) || 10));
+        formData.set('label_qr_size', String(clampedQr));
+        formData.set('label_title_font_size', String(clampedTitleFont));
 
         const res = await fetch('/settings', {
             method: 'POST',
@@ -166,7 +193,14 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
             let errMsg = `فشل حفظ الإعدادات (HTTP ${res.status})`;
             try {
                 const payload = await res.json();
-                if (payload?.message) errMsg = payload.message;
+                if (payload?.errors) {
+                    const firstErr = Object.values(payload.errors).flat()[0];
+                    if (typeof firstErr === 'string' && firstErr) {
+                        errMsg = firstErr;
+                    }
+                } else if (payload?.message) {
+                    errMsg = payload.message;
+                }
             } catch {
                 // fallback to HTTP status message
             }
@@ -188,10 +222,14 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
                 body: JSON.stringify({ invoice_id: previewInvoiceId }),
             });
             const json = await res.json();
-            if (res.ok && json.image) {
-                setNodePreviewImg(json.image);
+            const previewSrc = json.preview_src || json.image;
+            if (res.ok && previewSrc) {
+                setNodePreviewImg(previewSrc);
             } else {
-                setNodePrintStatus({ type: 'error', msg: json.error || 'فشل توليد المعاينة' });
+                setNodePrintStatus({
+                    type: 'error',
+                    msg: json.message || json.error || 'فشل توليد المعاينة',
+                });
             }
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'تعذر الاتصال بالخادم';
@@ -221,7 +259,10 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
             if (res.ok && json.success) {
                 setNodePrintStatus({ type: 'success', msg: json.message || 'تمت الطباعة بنجاح!' });
             } else {
-                setNodePrintStatus({ type: 'error', msg: json.error || 'حدث خطأ أثناء الطباعة' });
+                setNodePrintStatus({
+                    type: 'error',
+                    msg: json.message || json.error || 'حدث خطأ أثناء الطباعة',
+                });
             }
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'تعذر الاتصال بخدمة الطباعة';
@@ -244,17 +285,17 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
                 },
                 body: JSON.stringify({
                     product_id: selectedProductId || undefined,
-                    type: labelTab,
-                    value: testValue,
+                    tab: labelTab,
+                    code: testValue,
                     product_name: sampleProductName,
                     price: samplePrice,
                     printer_name: selectedLabelPrinter || undefined,
                     width_mm: Number(data.label_width_mm) || 38,
                     height_mm: Number(data.label_height_mm) || 25,
-                    offset_x_mm: Number(labelOffsetX) || 0,
-                    offset_y_mm: Number(labelOffsetY) || 0,
+                    offset_x: Number(labelOffsetX) || 0,
+                    offset_y: Number(labelOffsetY) || 0,
                     copies: Math.max(1, Number(labelCopies) || 1),
-                    show_store_name: data.label_show_store_name === '1',
+                    show_name: data.label_show_store_name === '1',
                     show_price: data.label_show_price === '1',
                     show_code_text: data.label_show_code_text === '1',
                     qr_size: Number(data.label_qr_size) || 72,
@@ -266,7 +307,10 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
             if (res.ok && json.success) {
                 setNodePrintStatus({ type: 'success', msg: json.message || 'تمت طباعة الملصق بنجاح!' });
             } else {
-                setNodePrintStatus({ type: 'error', msg: json.error || 'حدث خطأ أثناء طباعة الملصق' });
+                setNodePrintStatus({
+                    type: 'error',
+                    msg: json.message || json.error || 'حدث خطأ أثناء طباعة الملصق',
+                });
             }
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'تعذر الاتصال بخدمة الطباعة';
@@ -312,224 +356,170 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
             title: 'مظهر النظام والألوان',
             description: 'التبديل بين التصميم الكلاسيكي والحديث وتخصيص ألوان الواجهة والوضع الليلي.',
             section: 'theme',
+            accent: 'primary',
             badge: 'مظهر الواجهة',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
-                    />
-                </svg>
-            ),
+            icon: <Palette className="w-6 h-6" />,
         },
         {
             id: 'receipt',
             title: 'تخصيص الفاتورة الحرارية',
             description: 'تعديل شعار المتجر، بيانات الاتصال، سياسة الاسترجاع، ومعاينة الفاتورة الحرارية 80mm.',
             section: 'receipt',
+            accent: 'success',
             badge: 'الطباعة القياسية',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                    />
-                </svg>
-            ),
+            icon: <FileText className="w-6 h-6" />,
         },
         {
             id: 'label_printer',
             title: 'استوديو طباعة الملصقات والباركود',
             description: 'إدارة طابعة الملصقات، مقاسات الورق (mm)، رموز EAN-13 و QR، والطباعة التجريبية.',
             section: 'label_printer',
+            accent: 'warning',
             badge: 'الباركود والملصقات',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"
-                    />
-                </svg>
-            ),
+            icon: <QrCode className="w-6 h-6" />,
         },
         {
             id: 'node_receipt',
             title: 'طابعة الفواتير المباشرة (Node.js)',
             description: 'تحديد طابعة الويندوز الافتراضية ومعاينة الرسم الحراري المباشر عبر محرك Node Canvas.',
             section: 'node_receipt',
+            accent: 'info',
             badge: 'طباعة مباشرة',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
-                    />
-                </svg>
-            ),
+            icon: <Printer className="w-6 h-6" />,
         },
         {
             id: 'payments',
             title: 'طرق الدفع',
             description: 'إضافة وتعديل وسائل الدفع المتاحة في نقاط البيع والمحاسبة.',
             href: '/payment-methods',
+            accent: 'success',
             badge: 'المالية',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                    />
-                </svg>
-            ),
+            icon: <CreditCard className="w-6 h-6" />,
         },
         {
             id: 'users',
             title: 'المستخدمون والصلاحيات',
             description: 'إدارة حسابات الموظفين والمديرين وتحديد صلاحيات الوصول.',
             href: '/users',
+            accent: 'primary',
             badge: 'الإدارة',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                    />
-                </svg>
-            ),
+            icon: <Users className="w-6 h-6" />,
         },
         {
             id: 'periods',
             title: 'الفترات المالية والجرد السنوي',
             description: 'إغلاق الفترات المالية، مطابقة الجرد، وتدوير الأرصدة.',
             href: '/periods',
+            accent: 'warning',
             badge: 'المحاسبة',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                </svg>
-            ),
+            icon: <CalendarCheck className="w-6 h-6" />,
         },
         {
             id: 'backups',
             title: 'النسخ الاحتياطي والاسترجاع',
             description: 'إنشاء نسخ احتياطية لقاعدة البيانات وتنزيلها أو استعادتها.',
             href: '/backups',
+            accent: 'info',
             badge: 'الأمان',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
-                    />
-                </svg>
-            ),
+            icon: <Database className="w-6 h-6" />,
         },
         {
             id: 'policy',
             title: 'السياسات ودليل النظام',
             description: 'استعراض قواعد العمل الداخلية وتعليمات التشغيل المعتمدة.',
             href: '/policy',
+            accent: 'primary',
             badge: 'التوثيق',
-            icon: (
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                    />
-                </svg>
-            ),
+            icon: <BookOpen className="w-6 h-6" />,
         },
     ];
 
     return (
-        <AppShell>
+        <AppShell pageTitle="إعدادات النظام">
             <Head title="إعدادات النظام" />
 
-            <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
-                <SpatialCard className="p-6" hideHeader>
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                        <div>
-                            <h1 className="text-2xl font-black tracking-tight text-foreground">إعدادات النظام وتخصيص الفاتورة</h1>
-                            <p className="mt-1 text-sm font-medium text-muted-foreground">
-                                مركز التحكم الموحد لهوية المتجر، الطباعة الحرارية، الملصقات، والمظهر العام
-                            </p>
+            <div className="flex flex-col gap-5 modern:gap-4 pb-20 lg:pb-6 select-none" dir="rtl">
+                <AdminFlashAlert flash={flash} />
+
+                <SpatialCard hideHeader>
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-12 h-12 modern:w-11 modern:h-11 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                <Settings className="w-6 h-6 modern:w-5 modern:h-5" />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
+                                        إعدادات النظام وتخصيص الفاتورة
+                                    </h1>
+                                    <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs">
+                                        {settingCards.length} أقسام
+                                    </span>
+                                </div>
+                                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+                                    مركز التحكم الموحد لهوية المتجر، الطباعة الحرارية، الملصقات، والمظهر العام
+                                </p>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2 rounded-control border border-borderSubtle bg-surface-subtle px-3.5 py-2 text-xs font-bold text-muted-foreground">
+                        <div className="flex items-center gap-2 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle px-3.5 py-2 text-xs sm:text-sm font-bold text-foreground shrink-0">
                             <span className="h-2 w-2 rounded-full bg-primary" />
                             <span>{data.store_name || 'متجر العطور'}</span>
                         </div>
                     </div>
                 </SpatialCard>
 
-                <AdminFlashAlert flash={flash} />
-
                 {activeSection === 'grid' && (
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                         {settingCards.map((card) => {
-                            const cardContent = (
-                                <SpatialCard
-                                    className={cn(
-                                        'group flex h-full flex-col justify-between p-6 transition-all duration-200',
-                                        'hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'
-                                    )}
-                                    hideHeader
-                                >
-                                    <div>
-                                        <div className="mb-4 flex items-start justify-between gap-3">
-                                            <div className="flex h-12 w-12 items-center justify-center rounded-card border border-primary/20 bg-primary/10 text-primary transition-transform duration-200 group-hover:scale-105">
+                            const cardInner = (
+                                <>
+                                    <div className="flex flex-col gap-4">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div
+                                                className={cn(
+                                                    'w-12 h-12 rounded-control border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105',
+                                                    ACCENT_CLASSES[card.accent]
+                                                )}
+                                            >
                                                 {card.icon}
                                             </div>
                                             {card.badge && (
-                                                <span className="rounded-control border border-borderSubtle bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+                                                <span className="px-2.5 py-0.5 rounded-badge legacy:bg-black/[0.04] dark:legacy:bg-white/[0.08] modern:bg-surface-subtle border border-borderSubtle text-[11px] font-bold text-muted-foreground">
                                                     {card.badge}
                                                 </span>
                                             )}
                                         </div>
-                                        <h3 className="mb-2 text-base font-black text-foreground transition-colors group-hover:text-primary">
-                                            {card.title}
-                                        </h3>
-                                        <p className="text-xs font-medium leading-relaxed text-muted-foreground">{card.description}</p>
+                                        <div className="flex flex-col gap-1.5 text-right">
+                                            <h3 className="text-lg font-black text-foreground group-hover:text-primary transition-colors">
+                                                {card.title}
+                                            </h3>
+                                            <p className="text-xs sm:text-sm font-bold text-muted-foreground leading-relaxed">
+                                                {card.description}
+                                            </p>
+                                        </div>
                                     </div>
 
-                                    <div className="mt-5 flex items-center justify-between border-t border-borderSubtle pt-3 text-xs font-bold text-primary">
-                                        <span>فتح القسم</span>
-                                        <svg
-                                            className="h-4 w-4 transition-transform group-hover:-translate-x-1"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                            stroke="currentColor"
-                                        >
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-                                        </svg>
+                                    <div className="pt-3 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center justify-between">
+                                        <span className="text-xs font-black text-muted-foreground group-hover:text-primary transition-colors">
+                                            فتح القسم
+                                        </span>
+                                        <span className="w-8 h-8 legacy:rounded-full modern:rounded-control bg-surface-subtle border border-borderSubtle text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center transition-all group-hover:-translate-x-0.5">
+                                            <ChevronLeft className="w-4 h-4" />
+                                        </span>
                                     </div>
-                                </SpatialCard>
+                                </>
+                            );
+
+                            const cardClass = cn(
+                                'group rounded-card p-5 sm:p-6 transition-all duration-200 flex flex-col justify-between gap-5 cursor-pointer active:scale-[0.99] shadow-sm hover:shadow-lg h-full text-right',
+                                'legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20',
+                                'modern:bg-card modern:border modern:border-borderSubtle hover:border-primary/50'
                             );
 
                             if (card.href) {
                                 return (
-                                    <Link key={card.id} href={card.href} className="block h-full">
-                                        {cardContent}
+                                    <Link key={card.id} href={card.href} className={cardClass}>
+                                        {cardInner}
                                     </Link>
                                 );
                             }
@@ -539,9 +529,9 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
                                     key={card.id}
                                     type="button"
                                     onClick={() => handleCardOpen(card.section)}
-                                    className="block h-full w-full text-right"
+                                    className={cn(cardClass, 'w-full')}
                                 >
-                                    {cardContent}
+                                    {cardInner}
                                 </button>
                             );
                         })}

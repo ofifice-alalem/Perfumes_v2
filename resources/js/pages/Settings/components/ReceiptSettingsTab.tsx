@@ -1,4 +1,6 @@
 import { ChangeEvent, FormEvent } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { StoreReceiptFields } from './StoreReceiptFields';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { buttonVariants } from '@/components/ui/button';
@@ -33,16 +35,14 @@ export function ReceiptSettingsTab({
                 <button
                     type="button"
                     onClick={onBack}
-                    className={cn(buttonVariants({ variant: 'outline' }), 'gap-2 rounded-control px-4 py-2 font-bold')}
+                    className={cn(buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }), 'cursor-pointer gap-2')}
                 >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                    </svg>
+                    <ChevronRight className="w-4 h-4" />
                     العودة لإعدادات النظام
                 </button>
                 <div className="text-right">
-                    <h2 className="text-xl font-black text-foreground">تخصيص وتصميم الفاتورة الحرارية (80mm)</h2>
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <h2 className="text-xl sm:text-2xl font-black text-foreground">تخصيص وتصميم الفاتورة الحرارية (80mm)</h2>
+                    <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
                         ضبط الشعار والهوية والرسائل الترويجية للفواتير المطبوعة
                     </p>
                 </div>
@@ -63,8 +63,8 @@ export function ReceiptSettingsTab({
                             type="submit"
                             disabled={processing}
                             className={cn(
-                                buttonVariants({ variant: 'default', size: 'lg' }),
-                                'gap-2 rounded-control px-8 font-black shadow-sm'
+                                buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                'cursor-pointer gap-2 px-8'
                             )}
                         >
                             {processing ? (
@@ -74,9 +74,7 @@ export function ReceiptSettingsTab({
                                 </>
                             ) : (
                                 <>
-                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                    </svg>
+                                    <Check className="w-4 h-4" />
                                     حفظ الإعدادات وتحديث التصميم
                                 </>
                             )}
@@ -98,7 +96,8 @@ export function ReceiptSettingsTab({
 
                         <div className="flex justify-center overflow-x-auto rounded-card border border-borderSubtle bg-surface-subtle p-4 shadow-inner">
                             <div
-                                className="w-[300px] border border-black bg-white p-4 font-mono text-[11px] leading-snug text-black shadow-md"
+                                className="w-[300px] border border-black bg-white p-3.5 leading-snug text-black shadow-md"
+                                style={{ fontSize: `${Math.max(10, Number(data.receipt_font_size) || 12)}px` }}
                                 dir="rtl"
                             >
                                 <div className="mb-2 border-b-2 border-black pb-2 text-center">
@@ -109,57 +108,55 @@ export function ReceiptSettingsTab({
                                             className="mx-auto mb-1.5 max-h-16 max-w-[140px] object-contain"
                                         />
                                     )}
-                                    <div className="text-[16px] font-black tracking-tight">{data.store_name || 'اسم المتجر'}</div>
-                                    {data.store_subname && <div className="mt-0.5 text-[10px] font-bold">{data.store_subname}</div>}
-                                    {data.store_details && <div className="mt-0.5 whitespace-pre-wrap text-[9px] text-neutral-700">{data.store_details}</div>}
-                                </div>
-
-                                <div className="mb-2 grid grid-cols-2 gap-1 border-b border-dashed border-black pb-2 text-[10px]">
-                                    <div>
-                                        <strong>رقم:</strong> #INV-2026
-                                    </div>
-                                    <div className="text-left">
-                                        <strong>التاريخ:</strong> 2026-04-06
-                                    </div>
-                                    <div className="col-span-2">
-                                        <strong>العميل:</strong> عميل نقدي
+                                    <div className="text-[1.3em] font-black tracking-tight">{data.store_name || 'اسم المتجر'}</div>
+                                    {data.store_subname && <div className="mt-0.5 text-[0.85em] font-bold">{data.store_subname}</div>}
+                                    {data.store_details && (
+                                        <div className="mt-0.5 whitespace-pre-wrap text-[0.8em] text-neutral-800">{data.store_details}</div>
+                                    )}
+                                    <div className="mt-2 inline-flex items-center gap-1.5 border border-black px-2.5 py-0.5 text-[0.85em] font-black">
+                                        <span>فاتورة مبيعات</span>
+                                        <span className="border-r border-black pr-1.5 font-mono">#INV-00012</span>
                                     </div>
                                 </div>
 
-                                <table className="mb-2 w-full border-collapse text-[10px]">
+                                <div className="mb-2 border border-black px-2 py-1.5 text-[0.82em]">
+                                    <div className="flex items-center justify-between font-bold">
+                                        <div>
+                                            الكاشير: <strong>سليم</strong>
+                                        </div>
+                                        <div dir="ltr" className="font-mono">
+                                            <strong>2026-04-06 | 07:30 PM</strong>
+                                        </div>
+                                    </div>
+                                    <div className="mt-1 flex items-center justify-between border-t border-dotted border-black pt-1 font-bold">
+                                        <span>العميل:</span>
+                                        <span>زبون نقدي</span>
+                                    </div>
+                                </div>
+
+                                <table className="mb-2 w-full border-collapse border border-black text-[0.82em]">
                                     <thead>
-                                        <tr className="border-y border-black">
-                                            <th className="p-1 text-right">الصنف</th>
-                                            <th className="p-1 text-center">سعر</th>
-                                            <th className="p-1 text-center">كمية</th>
-                                            <th className="p-1 text-left">إجمالي</th>
+                                        <tr className="border-b border-black bg-neutral-100">
+                                            <th className="border-l border-black p-1 text-right">المنتج</th>
+                                            <th className="border-l border-black p-1 text-center">الكمية × السعر</th>
+                                            <th className="p-1 text-left">الإجمالي</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr className="border-b border-neutral-200">
-                                            <td className="p-1 font-bold">
-                                                عطر كريد أفينتوس
-                                                <br />
-                                                <span className="text-[9px] font-normal">50 مل</span>
-                                            </td>
-                                            <td className="p-1 text-center">150.00</td>
-                                            <td className="p-1 text-center">1</td>
-                                            <td className="p-1 text-left font-bold">150.00</td>
+                                        <tr className="border-b border-black">
+                                            <td className="border-l border-black p-1 font-bold">عود ملكي (50 مل)</td>
+                                            <td className="border-l border-black p-1 text-center font-mono">1 × 150.00</td>
+                                            <td className="p-1 text-left font-mono font-bold">150.00</td>
                                         </tr>
                                         <tr>
-                                            <td className="p-1 font-bold">
-                                                عود أصفهان المركز
-                                                <br />
-                                                <span className="text-[9px] font-normal">100 مل</span>
-                                            </td>
-                                            <td className="p-1 text-center">200.00</td>
-                                            <td className="p-1 text-center">1</td>
-                                            <td className="p-1 text-left font-bold">200.00</td>
+                                            <td className="border-l border-black p-1 font-bold">مسك أبيض (عبوة)</td>
+                                            <td className="border-l border-black p-1 text-center font-mono">1 × 200.00</td>
+                                            <td className="p-1 text-left font-mono font-bold">200.00</td>
                                         </tr>
                                     </tbody>
                                 </table>
 
-                                <div className="mb-2 space-y-1 border-t-2 border-black pt-1.5 text-[10px]">
+                                <div className="mb-2 space-y-1 border-t-2 border-black pt-1.5 text-[0.85em]">
                                     <div className="flex justify-between font-bold">
                                         <span>الإجمالي الفرعي:</span>
                                         <span>350.00 {CURRENCY_LABEL}</span>
@@ -168,23 +165,31 @@ export function ReceiptSettingsTab({
                                         <span>الخصم:</span>
                                         <span>0.00 {CURRENCY_LABEL}</span>
                                     </div>
-                                    <div className="flex justify-between border-t border-black pt-1 text-[13px] font-black">
+                                    <div className="flex justify-between border-t border-black pt-1 text-[1.1em] font-black">
                                         <span>الإجمالي النهائي:</span>
                                         <span>350.00 {CURRENCY_LABEL}</span>
                                     </div>
-                                    <div className="flex justify-between border-t border-dotted border-black pt-1 text-[10px] font-bold">
+                                    <div className="flex justify-between border-t border-dotted border-black pt-1 font-bold">
                                         <span>المدفوع (كاش):</span>
                                         <span>350.00 {CURRENCY_LABEL}</span>
                                     </div>
                                 </div>
 
+                                {data.show_qr_code === '1' && (
+                                    <div className="my-2 flex flex-col items-center justify-center border-t border-dashed border-black pt-2">
+                                        <QRCodeSVG value="INV-00012" size={56} bgColor="#ffffff" fgColor="#000000" />
+                                    </div>
+                                )}
+
                                 <div className="mt-2 space-y-1 border-t border-dashed border-black pt-2 text-center">
                                     {data.policy_notes && (
-                                        <div className="whitespace-pre-wrap text-[9px] font-bold leading-tight text-neutral-800">
+                                        <div className="whitespace-pre-wrap text-[0.78em] font-bold leading-tight text-neutral-800">
                                             {data.policy_notes}
                                         </div>
                                     )}
-                                    <div className="mt-1.5 text-[10px] font-black">{data.thank_you_message || 'شكراً لتسوقكم معنا!'}</div>
+                                    <div className="mt-1 text-[0.88em] font-black">
+                                        {data.thank_you_message || '✨ شكراً لزيارتكم! نتمنى لكم يوماً معطراً ✨'}
+                                    </div>
                                 </div>
                             </div>
                         </div>

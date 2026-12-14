@@ -1,4 +1,5 @@
 import { FormEvent } from 'react';
+import { Check, ChevronRight, Printer, RefreshCw, RotateCw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Barcode from 'react-barcode';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
@@ -98,16 +99,14 @@ export function LabelPrinterTab({
                 <button
                     type="button"
                     onClick={onBack}
-                    className={cn(buttonVariants({ variant: 'outline' }), 'gap-2 rounded-control px-4 py-2 font-bold')}
+                    className={cn(buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }), 'cursor-pointer gap-2')}
                 >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                    </svg>
+                    <ChevronRight className="w-4 h-4" />
                     العودة لإعدادات النظام
                 </button>
                 <div className="text-right">
-                    <h2 className="text-xl font-black text-foreground">استوديو طباعة الملصقات والباركود</h2>
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <h2 className="text-xl sm:text-2xl font-black text-foreground">استوديو طباعة الملصقات والباركود</h2>
+                    <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
                         تصميم ومعاينة ملصقات المنتجات (EAN-13 / QR / كلاسيك) وضبط الطابعة والمقاسات بالمليمتر
                     </p>
                 </div>
@@ -130,11 +129,12 @@ export function LabelPrinterTab({
                                     onClick={handleQuickRotate}
                                     title="تدوير 90 درجة"
                                     className={cn(
-                                        buttonVariants({ variant: 'outline', size: 'sm' }),
-                                        'h-7 rounded-control px-2 text-xs font-bold'
+                                        buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-xs' }),
+                                        'cursor-pointer gap-1'
                                     )}
                                 >
-                                    ↻ {rotation}°
+                                    <RotateCw className="w-3.5 h-3.5" />
+                                    <span>{rotation}°</span>
                                 </button>
                             </div>
                         </div>
@@ -240,7 +240,10 @@ export function LabelPrinterTab({
                                                         ? `SN:${testValue || '000001'}`
                                                         : `${sampleProductName} | ${testValue}`
                                                 }
-                                                size={Math.min(Math.max(36, Number(data.label_qr_size) || 72), previewH * 0.55)}
+                                                size={Math.min(
+                                                    Math.max(28, Math.round((Number(data.label_qr_size) || 16) * previewScale * 0.75)),
+                                                    previewH * 0.55
+                                                )}
                                                 bgColor="#ffffff"
                                                 fgColor="#000000"
                                             />
@@ -299,8 +302,8 @@ export function LabelPrinterTab({
                                 onClick={onNodeLabelPrint}
                                 disabled={printingNode}
                                 className={cn(
-                                    buttonVariants({ variant: 'default', size: 'lg' }),
-                                    'w-full gap-2 rounded-control font-black'
+                                    buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                    'w-full cursor-pointer gap-2'
                                 )}
                             >
                                 {printingNode ? (
@@ -309,7 +312,10 @@ export function LabelPrinterTab({
                                         جاري إرسال الملصق للطابعة...
                                     </>
                                 ) : (
-                                    <>🖨️ طباعة ملصق تجريبي الآن ({labelCopies} نسخة)</>
+                                    <>
+                                        <Printer className="w-4 h-4" />
+                                        <span>طباعة ملصق تجريبي الآن ({labelCopies} نسخة)</span>
+                                    </>
                                 )}
                             </button>
 
@@ -341,11 +347,12 @@ export function LabelPrinterTab({
                                 onClick={onFetchPrinters}
                                 disabled={loadingPrinters}
                                 className={cn(
-                                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                                    'gap-1.5 rounded-control text-xs font-bold'
+                                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-xs' }),
+                                    'cursor-pointer gap-1.5'
                                 )}
                             >
-                                {loadingPrinters ? 'جاري البحث...' : '🔄 تحديث الطابعات'}
+                                <RefreshCw className={cn('w-3.5 h-3.5', loadingPrinters && 'animate-spin')} />
+                                <span>{loadingPrinters ? 'جاري البحث...' : 'تحديث الطابعات'}</span>
                             </button>
                         </div>
 
@@ -543,13 +550,13 @@ export function LabelPrinterTab({
                                 <div>
                                     <div className="mb-1 flex justify-between text-xs font-bold">
                                         <span className="text-foreground">حجم رمز QR</span>
-                                        <span className="font-mono text-primary">{data.label_qr_size}px</span>
+                                        <span className="font-mono text-primary">{data.label_qr_size}mm</span>
                                     </div>
                                     <input
                                         type="range"
-                                        min="30"
-                                        max="150"
-                                        value={data.label_qr_size}
+                                        min="5"
+                                        max="60"
+                                        value={Math.min(60, Math.max(5, Number(data.label_qr_size) || 16))}
                                         onChange={(e) => onFieldChange('label_qr_size', e.target.value)}
                                         className="w-full accent-primary"
                                     />
@@ -557,13 +564,13 @@ export function LabelPrinterTab({
                                 <div>
                                     <div className="mb-1 flex justify-between text-xs font-bold">
                                         <span className="text-foreground">حجم خط اسم المنتج</span>
-                                        <span className="font-mono text-primary">{data.label_title_font_size}px</span>
+                                        <span className="font-mono text-primary">{data.label_title_font_size}pt</span>
                                     </div>
                                     <input
                                         type="range"
-                                        min="8"
-                                        max="24"
-                                        value={data.label_title_font_size}
+                                        min="4"
+                                        max="30"
+                                        value={Math.min(30, Math.max(4, Number(data.label_title_font_size) || 10))}
                                         onChange={(e) => onFieldChange('label_title_font_size', e.target.value)}
                                         className="w-full accent-primary"
                                     />
@@ -577,8 +584,8 @@ export function LabelPrinterTab({
                             type="submit"
                             disabled={processing}
                             className={cn(
-                                buttonVariants({ variant: 'default', size: 'lg' }),
-                                'gap-2 rounded-control px-8 font-black shadow-sm'
+                                buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                                'cursor-pointer gap-2 px-8'
                             )}
                         >
                             {processing ? (
@@ -588,9 +595,7 @@ export function LabelPrinterTab({
                                 </>
                             ) : (
                                 <>
-                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                    </svg>
+                                    <Check className="w-4 h-4" />
                                     حفظ إعدادات الملصقات الافتراضية
                                 </>
                             )}
