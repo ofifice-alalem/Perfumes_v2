@@ -67,7 +67,13 @@ fi
 
 # 4. تشغيل الحاويات
 echo "[3/3] تشغيل حاويات النظام..."
-$COMPOSE_CMD up -d --remove-orphans
+HOST_MACHINE_ID=$(cat /etc/machine-id 2>/dev/null || cat /var/lib/dbus/machine-id 2>/dev/null || hostname)
+export HOST_MACHINE_ID
+if [[ "$COMPOSE_CMD" == sudo* ]]; then
+    sudo HOST_MACHINE_ID="$HOST_MACHINE_ID" ${COMPOSE_CMD#sudo } up -d --remove-orphans
+else
+    $COMPOSE_CMD up -d --remove-orphans
+fi
 
 echo ""
 echo "===================================================="

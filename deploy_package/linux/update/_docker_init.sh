@@ -39,6 +39,13 @@ init_docker_env() {
         fi
     fi
 
+    HOST_MACHINE_ID=$(cat /etc/machine-id 2>/dev/null || cat /var/lib/dbus/machine-id 2>/dev/null || hostname)
+    export HOST_MACHINE_ID
+
+    if [[ "$COMPOSE_CMD" == sudo* ]]; then
+        COMPOSE_CMD="sudo HOST_MACHINE_ID=$HOST_MACHINE_ID ${COMPOSE_CMD#sudo }"
+    fi
+
     return 0
 }
 

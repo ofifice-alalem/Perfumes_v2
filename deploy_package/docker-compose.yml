@@ -29,6 +29,7 @@ services:
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       PRINTER_BRIDGE_URL: "http://host.docker.internal:9124"
+      HOST_MACHINE_ID: "${HOST_MACHINE_ID:-}"
     volumes:
       - storage_data:/var/www/html/storage/app
     depends_on:

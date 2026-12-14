@@ -39,6 +39,7 @@ if exist "perfumes_bundle_offline.tar" (
 
 :: 3. Start containers
 echo [3/4] Starting containers...
+for /f "tokens=3" %%a in ('reg query "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography" /v MachineGuid 2^>nul ^| findstr MachineGuid') do set HOST_MACHINE_ID=%%a
 docker compose up -d
 
 if errorlevel 1 (

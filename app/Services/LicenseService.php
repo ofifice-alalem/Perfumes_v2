@@ -16,10 +16,30 @@ class LicenseService
             return $cached;
         }
 
-        $cacheFile = storage_path('framework/hwid.key');
-        if (File::exists($cacheFile)) {
-            $cached = trim(File::get($cacheFile));
+        $appCacheFile = storage_path('app/hwid.key');
+        $legacyCacheFile = storage_path('framework/hwid.key');
+
+        // 1. الأولوية القصوى لمعرّف الجهاز الحقيقي الممرر من المضيف (في Docker)
+        $hostMachineId = trim((string) config('app.host_machine_id', ''));
+        if ($hostMachineId !== '') {
+            $cached = substr(strtoupper(hash('sha256', $hostMachineId . 'DEVICE_ID_GENERATOR')), 0, 16);
+            @File::put($appCacheFile, $cached);
+            return $cached;
+        }
+
+        // 2. قراءة المعرّف المحفوظ في المجلد الدائم (storage/app)
+        if (File::exists($appCacheFile)) {
+            $cached = trim(File::get($appCacheFile));
             if (!empty($cached)) {
+                return $cached;
+            }
+        }
+
+        // 3. الترحيل من المسار القديم (storage/framework) إن وُجد
+        if (File::exists($legacyCacheFile)) {
+            $cached = trim(File::get($legacyCacheFile));
+            if (!empty($cached)) {
+                @File::put($appCacheFile, $cached);
                 return $cached;
             }
         }
@@ -43,7 +63,7 @@ class LicenseService
         }
 
         $cached = substr(strtoupper(hash('sha256', $hwid . 'DEVICE_ID_GENERATOR')), 0, 16);
-        @File::put($cacheFile, $cached);
+        @File::put($appCacheFile, $cached);
 
         return $cached;
     }
