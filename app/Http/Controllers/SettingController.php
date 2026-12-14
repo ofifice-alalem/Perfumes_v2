@@ -55,10 +55,17 @@ class SettingController extends Controller
             'label_zoom' => 'nullable|string|max:10',
             'label_rotation' => 'nullable|string|in:0,90,180,270',
             'label_printer_name' => 'nullable|string|max:255',
+            'node_printer_name' => 'nullable|string|max:255',
             'label_default_tab' => 'nullable|string|in:ean13,serial,classic',
             'label_qr_size' => 'nullable|numeric|min:5|max:60',
             'label_title_font_size' => 'nullable|numeric|min:4|max:30',
             'visual_theme' => 'nullable|string|in:legacy,modern',
+        ], [
+            'store_logo_file.image' => 'يجب أن يكون الشعار صورة صالحة',
+            'store_logo_file.mimes' => 'صيغ الشعار المسموح بها: jpeg, png, jpg, webp, svg',
+            'store_logo_file.max'   => 'حجم صورة الشعار يجب ألا يتجاوز 4 ميجابايت',
+            'label_width_mm.numeric'  => 'عرض الملصق يجب أن يكون رقماً',
+            'label_height_mm.numeric' => 'ارتفاع الملصق يجب أن يكون رقماً',
         ]);
 
         if ($request->hasFile('store_logo_file')) {
