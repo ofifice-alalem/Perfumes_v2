@@ -64,6 +64,8 @@
   "wan_enabled": true,
   "expires_at": "2026-12-31 23:59:59",
   "check_interval_days": 7,
+  "server_time": "2026-12-15 15:00:00",
+  "signature": "<digital_signature>",
   "message": "الاشتراك سارٍ"
 }
 ```
@@ -72,6 +74,8 @@
 {
   "allowed": false,
   "wan_enabled": false,
+  "server_time": "2026-12-15 15:00:00",
+  "signature": "<digital_signature>",
   "message": "انتهى الاشتراك أو تم إيقافه، يرجى التواصل مع الشركة للتجديد"
 }
 ```
