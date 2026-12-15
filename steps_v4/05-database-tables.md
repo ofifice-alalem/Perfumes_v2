@@ -35,12 +35,12 @@
 | `id` | `bigint` | `PK` | المعرّف التلقائي |
 | `domain` | `string` | `UNIQUE` | الدومين المخصص للعميل (مثل `u1.agent.com.ly`) |
 | `activation_code` | `string` | — | كود تفعيل المنظومة |
-| `signature` | `text` | `NULLABLE` | التوقيع الرقمي من الاستضافة للتحقق منه بالمفتاح العام (`Public Key`) ومنع التعديل المحلي |
-| `lan_max_devices` | `integer` | — | الحد الأقصى لأجهزة الشبكة المحلية المسموحة |
+| `signature` | `text` | `NULLABLE` | التوقيع الرقمي من الاستضافة (يغطي الدومين، الحالة، تاريخ الانتهاء، حدود LAN/WAN، موعد الفحص القادم، وتوقيت الخادم) للتحقق منه بالمفتاح العام (`Public Key`) |
+| `lan_max_devices` | `integer` | — | الحد الأقصى لأجهزة الكاشير الإضافية على الشبكة المحلية (لا يشمل الجهاز الرئيسي `localhost`) |
 | `wan_enabled` | `boolean` | — | هل الوصول الخارجي عبر الإنترنت مفعّل أم لا |
 | `status` | `string` | — | حالة الاشتراك (`active` / `expired` / `suspended`) |
-| `expires_at` | `date` | — | تاريخ انتهاء الاشتراك |
-| `next_check_at` | `date` | — | تاريخ الفحص الدوري القادم مع الاستضافة |
+| `expires_at` | `timestamp` | — | تاريخ ووقت انتهاء الاشتراك |
+| `next_check_at` | `timestamp` | — | تاريخ ووقت الفحص الدوري القادم مع الاستضافة |
 | `last_checked_at` | `timestamp` | `NULLABLE` | تاريخ ووقت آخر تحقق ناجح مع الاستضافة |
 | `last_trusted_server_at` | `timestamp` | `NULLABLE` | آخر توقيت موثوق من الخادم لمنع التلاعب بساعة الجهاز |
 | `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
@@ -66,7 +66,7 @@
 | :--- | :--- | :--- | :--- |
 | `id` | `bigint` | `PK` | المعرّف التلقائي |
 | `name` | `string` | `UNIQUE` | اسم الباقة (مثل: باقة أساسية، باقة 2 كاشير + إنترنت) |
-| `lan_max_devices` | `integer` | — | الحد الأقصى لأجهزة الشبكة المحلية في هذه الباقة |
+| `lan_max_devices` | `integer` | — | الحد الأقصى لأجهزة الكاشير الإضافية في هذه الباقة (لا يشمل الجهاز الرئيسي `localhost`) |
 | `wan_enabled` | `boolean` | — | هل تشمل الباقة الوصول عبر الإنترنت |
 | `check_interval_days` | `integer` | — | مدة الفحص الدوري بالأيام (مثل `7`) |
 | `is_active` | `boolean` | — | هل الباقة متاحة للاشتراك |
@@ -83,7 +83,7 @@
 | `domain` | `string` | `UNIQUE` | الدومين المربوط (مثل `u1.agent.com.ly`) |
 | `activation_code` | `string` | `UNIQUE` | كود تفعيل المنظومة |
 | `status` | `string` | — | حالة الاشتراك (`active` / `expired` / `suspended`) |
-| `expires_at` | `date` | — | تاريخ انتهاء الاشتراك |
+| `expires_at` | `timestamp` | — | تاريخ ووقت انتهاء الاشتراك |
 | `last_checked_at` | `timestamp` | `NULLABLE` | آخر وقت تم فيه الفحص من المنظومة المحلية |
 | `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
 
@@ -95,9 +95,11 @@
 | `id` | `bigint` | `PK` | المعرّف التلقائي |
 | `subscription_id` | `bigint` | `FK -> subscriptions.id` | الاشتراك المستهدف بالأمر |
 | `command_type` | `string` | — | نوع الأمر (`kill_switch` إغلاق فوري / `sync_package` مزامنة) |
-| `delivery_status` | `string` | — | حالة الوصول (`pending` معلّق / `delivered` وصل للعميل / `failed` تعذر مؤقتاً) |
+| `payload` | `json` | `NULLABLE` | بيانات ومحتوى الأمر المرسل (مثل سبب الإيقاف أو تفاصيل التحديث) |
+| `status` | `string` | — | حالة الأمر (`pending` بانتظار التسليم / `delivered` تم الاستلام / `executed` تم التنفيذ / `failed` فشل نهائي؛ فشل الاتصال المؤقت يُبقيه `pending` مع زيادة `attempts`) |
 | `sent_at` | `timestamp` | — | تاريخ ووقت إرسال/إنشاء الطلب من الاستضافة |
-| `delivered_at` | `timestamp` | `NULLABLE` | تاريخ ووقت وصول الأمر وتأكيد تنفيذه عند العميل |
+| `delivered_at` | `timestamp` | `NULLABLE` | تاريخ ووقت وصول الأمر واستلامه من قبل المنظومة المحلية |
+| `executed_at` | `timestamp` | `NULLABLE` | تاريخ ووقت تأكيد تنفيذ الأمر بنجاح عند العميل |
 | `attempts` | `integer` | — | عدد محاولات الإرسال |
 | `response_details` | `json` | `NULLABLE` | رد المنظومة المحلية أو سبب عدم الوصول |
 | `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
