@@ -35,13 +35,14 @@
 | `id` | `bigint` | `PK` | المعرّف التلقائي |
 | `domain` | `string` | `UNIQUE` | الدومين المخصص للعميل (مثل `u1.agent.com.ly`) |
 | `activation_code` | `string` | — | كود تفعيل المنظومة |
-| `secret_key` | `string` | — | مفتاح الأمان المشترك لتأمين أوامر الفحص والإغلاق الفوري |
+| `signature` | `text` | `NULLABLE` | التوقيع الرقمي من الاستضافة للتحقق منه بالمفتاح العام (`Public Key`) ومنع التعديل المحلي |
 | `lan_max_devices` | `integer` | — | الحد الأقصى لأجهزة الشبكة المحلية المسموحة |
 | `wan_enabled` | `boolean` | — | هل الوصول الخارجي عبر الإنترنت مفعّل أم لا |
 | `status` | `string` | — | حالة الاشتراك (`active` / `expired` / `suspended`) |
 | `expires_at` | `date` | — | تاريخ انتهاء الاشتراك |
 | `next_check_at` | `date` | — | تاريخ الفحص الدوري القادم مع الاستضافة |
 | `last_checked_at` | `timestamp` | `NULLABLE` | تاريخ ووقت آخر تحقق ناجح مع الاستضافة |
+| `last_trusted_server_at` | `timestamp` | `NULLABLE` | آخر توقيت موثوق من الخادم لمنع التلاعب بساعة الجهاز |
 | `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
 
 ---
@@ -81,13 +82,27 @@
 | `package_id` | `bigint` | `FK -> packages.id` | الباقة المشترك بها (تحدد `lan_max_devices` و`wan_enabled` و`check_interval_days`) |
 | `domain` | `string` | `UNIQUE` | الدومين المربوط (مثل `u1.agent.com.ly`) |
 | `activation_code` | `string` | `UNIQUE` | كود تفعيل المنظومة |
-| `secret_key` | `string` | — | مفتاح الأمان الخاص بهذا الاشتراك |
 | `status` | `string` | — | حالة الاشتراك (`active` / `expired` / `suspended`) |
 | `expires_at` | `date` | — | تاريخ انتهاء الاشتراك |
 | `last_checked_at` | `timestamp` | `NULLABLE` | آخر وقت تم فيه الفحص من المنظومة المحلية |
 | `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
 
-### 4. جدول سجل الفحوصات والأحداث (`subscription_logs`)
+### 4. جدول الأوامر والطلبات المرسلة للعميل (`remote_commands`)
+يُستخدم لتتبع كل طلب أو أمر إغلاق/مزامنة ترسله الاستضافة إلى العميل، لمعرفة **هل وصل للعميل أم لا** و**تاريخ الوصول الفعلي**:
+
+| الحقل | النوع المقترح | المفتاح / القيد | الوصف |
+| :--- | :--- | :--- | :--- |
+| `id` | `bigint` | `PK` | المعرّف التلقائي |
+| `subscription_id` | `bigint` | `FK -> subscriptions.id` | الاشتراك المستهدف بالأمر |
+| `command_type` | `string` | — | نوع الأمر (`kill_switch` إغلاق فوري / `sync_package` مزامنة) |
+| `delivery_status` | `string` | — | حالة الوصول (`pending` معلّق / `delivered` وصل للعميل / `failed` تعذر مؤقتاً) |
+| `sent_at` | `timestamp` | — | تاريخ ووقت إرسال/إنشاء الطلب من الاستضافة |
+| `delivered_at` | `timestamp` | `NULLABLE` | تاريخ ووقت وصول الأمر وتأكيد تنفيذه عند العميل |
+| `attempts` | `integer` | — | عدد محاولات الإرسال |
+| `response_details` | `json` | `NULLABLE` | رد المنظومة المحلية أو سبب عدم الوصول |
+| `created_at` / `updated_at` | `timestamp` | — | تاريخ الإنشاء والتحديث |
+
+### 5. جدول سجل الفحوصات والأحداث (`subscription_logs`)
 | الحقل | النوع المقترح | المفتاح / القيد | الوصف |
 | :--- | :--- | :--- | :--- |
 | `id` | `bigint` | `PK` | المعرّف التلقائي |
