@@ -10,6 +10,7 @@ use App\Services\Subscription\SubscriptionStateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -180,5 +181,41 @@ class CloudSubscriptionController extends Controller
         }
 
         return back()->with('error', $res['message']);
+    }
+
+    /**
+     * Lightweight, untrusted wake-up endpoint called by Cloud-Subscription when a new remote command
+     * is enqueued. Never trusts the request payload — only triggers an immediate Ed25519-verified
+     * pull of pending commands from the configured SUBSCRIPTION_API_URL.
+     */
+    public function wake(Request $request): JsonResponse
+    {
+        $sub = $this->stateService->current();
+        if (!$sub || !$sub->hasCredentials()) {
+            return response()->json(['status' => 'ignored'], 202);
+        }
+
+        $requestHost = strtolower(trim($request->getHost()));
+        $boundDomain = strtolower(trim((string) $sub->domain));
+        if ($boundDomain === '' || $requestHost !== $boundDomain) {
+            return response()->json(['status' => 'ignored'], 202);
+        }
+
+        $lock = Cache::lock('cloud_subscription_wake_lock', 5);
+        if (!$lock->get()) {
+            return response()->json(['status' => 'busy'], 202);
+        }
+
+        try {
+            $res = $this->commandProcessor->recoverAndPoll();
+
+            return response()->json([
+                'status' => $res['ok'] ? 'ok' : 'deferred',
+                'processed' => $res['processed'],
+                'synced_acks' => $res['synced_acks'],
+            ], 200);
+        } finally {
+            $lock->release();
+        }
     }
 }

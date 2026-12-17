@@ -362,6 +362,74 @@ class CloudSubscriptionIntegrationTest extends TestCase
             ->assertSee('SUBSCRIPTION_SUSPENDED');
     }
 
+    public function test_denied_wan_check_with_pending_kill_switch_still_polls_and_acknowledges_command(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        $sub = RemoteSubscription::create([
+            'cloud_subscription_id' => 10,
+            'cloud_client_id' => 3,
+            'domain' => 'shop1.example.com',
+            'activation_code' => 'ACT-1234567890',
+            'binding_status' => 'bound',
+            'status' => 'active',
+            'lan_enabled' => true,
+            'lan_max_devices' => 2,
+            'wan_enabled' => true,
+            'check_interval_minutes' => 15,
+            'valid_until' => null,
+        ]);
+
+        $deniedWithPending = $this->signEndpoint('/api/local/wan-check', [
+            'allowed' => false,
+            'reason' => 'SUBSCRIPTION_SUSPENDED',
+            'validUntil' => null,
+            'subscription' => [
+                'id' => 10,
+                'status' => 'suspended',
+                'expiresAt' => $now->addDays(10)->format('Y-m-d\TH:i:s.v\Z'),
+                'wanEnabled' => true,
+                'checkIntervalMinutes' => 15,
+            ],
+            'pendingCommandsCount' => 1,
+        ], $now->format('Y-m-d\TH:i:s.v\Z'), $now->addMinutes(15)->format('Y-m-d\TH:i:s.v\Z'));
+
+        $killCmd = $this->signCommand(
+            305,
+            10,
+            'kill_switch',
+            ['subscriptionId' => 10, 'clientId' => 3, 'reason' => 'Manual kill switch', 'issuedAt' => $now->format('Y-m-d\TH:i:s.v\Z')],
+            $now->format('Y-m-d\TH:i:s.v\Z'),
+            $now->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        Http::fake([
+            'http://cloud.test/api/local/wan-check' => Http::response($deniedWithPending, 200),
+            'http://cloud.test/api/local/commands/pending' => Http::response([
+                'status' => 'ok',
+                'serverTime' => $now->format('Y-m-d\TH:i:s.v\Z'),
+                'nextCheckAt' => $now->addMinutes(15)->format('Y-m-d\TH:i:s.v\Z'),
+                'data' => ['commands' => [$killCmd]],
+            ], 200),
+            'http://cloud.test/api/local/commands/305/delivered' => Http::response(['status' => 'ok', 'data' => ['commandId' => 305, 'status' => 'delivered']], 200),
+            'http://cloud.test/api/local/commands/305/executed' => Http::response(['status' => 'ok', 'data' => ['commandId' => 305, 'status' => 'executed']], 200),
+        ]);
+
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->get('https://shop1.example.com/login')
+            ->assertStatus(403)
+            ->assertSee('SUBSCRIPTION_SUSPENDED');
+
+        $sub->refresh();
+        $this->assertSame('Manual kill switch', $sub->last_kill_switch_reason);
+
+        $cmd = ExecutedCommand::find(305);
+        $this->assertNotNull($cmd);
+        $this->assertSame('executed', $cmd->local_status);
+        $this->assertTrue($cmd->delivered_ack_sent);
+        $this->assertTrue($cmd->synced_to_cloud);
+    }
+
     public function test_lan_device_quota_enforced_by_controller(): void
     {
         $superAdminRole = Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
@@ -629,5 +697,83 @@ class CloudSubscriptionIntegrationTest extends TestCase
         $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
             ->get('https://shop1.example.com/login')
             ->assertStatus(200);
+    }
+
+    public function test_cloud_wake_endpoint_pulls_reactivation_command_even_when_wan_is_suspended(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        $sub = RemoteSubscription::create([
+            'cloud_subscription_id' => 10,
+            'cloud_client_id' => 3,
+            'domain' => 'shop1.example.com',
+            'activation_code' => 'ACT-1234567890',
+            'binding_status' => 'bound',
+            'status' => 'suspended',
+            'lan_enabled' => true,
+            'lan_max_devices' => 3,
+            'wan_enabled' => true,
+            'check_interval_minutes' => 15,
+            'valid_until' => null,
+            'last_kill_switch_reason' => 'Manual shutdown',
+        ]);
+
+        $reactivateCmd = $this->signCommand(
+            401,
+            10,
+            'sync_package',
+            [
+                'subscriptionId' => 10,
+                'clientId' => 3,
+                'status' => 'active',
+                'startsAt' => $now->subDays(1)->format('Y-m-d\TH:i:s.v\Z'),
+                'expiresAt' => $now->addDays(30)->format('Y-m-d\TH:i:s.v\Z'),
+                'lan' => ['enabled' => true, 'maxDevices' => 5],
+                'wan' => ['enabled' => true, 'checkIntervalMinutes' => 15],
+            ],
+            $now->format('Y-m-d\TH:i:s.v\Z'),
+            $now->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        Http::fake([
+            'http://cloud.test/api/local/commands/pending' => Http::response([
+                'status' => 'ok',
+                'serverTime' => $now->format('Y-m-d\TH:i:s.v\Z'),
+                'nextCheckAt' => $now->addMinutes(15)->format('Y-m-d\TH:i:s.v\Z'),
+                'data' => ['commands' => [$reactivateCmd]],
+            ], 200),
+            'http://cloud.test/api/local/commands/401/delivered' => Http::response(['status' => 'ok', 'data' => ['commandId' => 401, 'status' => 'delivered']], 200),
+            'http://cloud.test/api/local/commands/401/executed' => Http::response(['status' => 'ok', 'data' => ['commandId' => 401, 'status' => 'executed']], 200),
+        ]);
+
+        // Mismatched host MUST be ignored without calling Cloud
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->postJson('https://other-domain.example.com/cloud/wake', [])
+            ->assertStatus(202)
+            ->assertJson(['status' => 'ignored']);
+
+        Http::assertNothingSent();
+
+        // Matching domain wakes up even while suspended (bypasses WAN 403 block), pulls & executes signed command
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->postJson('https://shop1.example.com/cloud/wake', [])
+            ->assertStatus(200)
+            ->assertJson([
+                'status' => 'ok',
+                'processed' => 1,
+                'synced_acks' => 0,
+            ]);
+
+        $sub->refresh();
+        $this->assertSame('active', $sub->status);
+        $this->assertSame(5, $sub->lan_max_devices);
+        $this->assertNull($sub->last_kill_switch_reason);
+        $this->assertNotNull($sub->valid_until);
+
+        $executed = ExecutedCommand::find(401);
+        $this->assertNotNull($executed);
+        $this->assertSame('executed', $executed->local_status);
+        $this->assertTrue($executed->delivered_ack_sent);
+        $this->assertTrue($executed->synced_to_cloud);
     }
 }

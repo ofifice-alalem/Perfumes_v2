@@ -43,6 +43,11 @@ Route::middleware('ensure.setup.incomplete')->group(function () {
     Route::post('/setup/create-pos-shortcut', [SetupWizardController::class, 'createPosShortcutEndpoint'])->name('setup.create-pos-shortcut');
 });
 
+// ─── Cloud Subscription Wake-Up Trigger (rate-limited, untrusted ping) ───────
+Route::post('/cloud/wake', [CloudSubscriptionController::class, 'wake'])
+    ->middleware('throttle:12,1')
+    ->name('cloud.wake');
+
 // ─── License ─────────────────────────────────────────────────────────────────
 Route::get('/license', [LicenseController::class, 'index'])->name('license.index');
 Route::post('/license/activate', [LicenseController::class, 'activate'])->name('license.activate');

@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trusted proxies are configured explicitly in config/trustedproxy.php (TRUSTED_PROXIES).
         $middleware->validateCsrfTokens(except: [
             'login',
+            'cloud/wake',
         ]);
         $middleware->web(prepend: [
             \App\Http\Middleware\CheckExternalHost::class,

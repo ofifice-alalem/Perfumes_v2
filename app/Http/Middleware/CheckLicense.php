@@ -15,7 +15,7 @@ class CheckLicense
     public function handle(Request $request, Closure $next): Response
     {
         // استثناء مسارات التفعيل وتسجيل الدخول ومعالج الإعداد من التحقق حتى لا يحدث إعادة توجيه لا نهائية
-        if ($request->is('license*') || $request->is('login') || $request->is('logout') || $request->is('setup*')) {
+        if ($request->is('license*') || $request->is('login') || $request->is('logout') || $request->is('setup*') || $request->is('cloud/wake')) {
             return $next($request);
         }
 

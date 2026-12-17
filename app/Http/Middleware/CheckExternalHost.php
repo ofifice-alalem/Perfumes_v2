@@ -30,6 +30,12 @@ class CheckExternalHost
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Allow rate-limited wake-up ping to reach CloudSubscriptionController::wake
+        // even while WAN is suspended (e.g. to immediately pull a reactivation sync_package).
+        if ($request->isMethod('POST') && $request->is('cloud/wake')) {
+            return $next($request);
+        }
+
         $channel = $this->classifier->classify($request);
 
         if ($channel === NetworkAccessClassifier::CHANNEL_LOCALHOST) {
@@ -141,11 +147,11 @@ class CheckExternalHost
             );
         }
 
-        if ($decision['allowed'] && ($decision['pending_commands_count'] ?? 0) > 0) {
+        if (($decision['pending_commands_count'] ?? 0) > 0) {
             try {
                 $this->commandProcessor->recoverAndPoll();
                 $fresh = $this->subscriptionState->current();
-                if ($fresh && ($fresh->status !== 'active' || !$fresh->wan_enabled || $fresh->valid_until === null)) {
+                if ($decision['allowed'] && $fresh && ($fresh->status !== 'active' || !$fresh->wan_enabled || $fresh->valid_until === null)) {
                     $reason = $fresh->last_wan_denial_reason ?: 'SUBSCRIPTION_SUSPENDED';
 
                     return $this->denyWan(
