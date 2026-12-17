@@ -3,24 +3,23 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { AdminFlashAlert } from '@/components/admin';
+import { InitialActivationWizard } from './components/InitialActivationWizard';
 import {
     ArrowRight,
     CheckCircle2,
+    ChevronDown,
     Cloud,
     Globe,
     KeyRound,
     Network,
     RefreshCw,
-    Send,
-    ShieldAlert,
     ShieldCheck,
+    ShoppingCart,
     Terminal,
 } from 'lucide-react';
 
 interface SubscriptionData {
     id: number;
-    cloud_subscription_id: number | null;
-    cloud_client_id: number | null;
     domain: string | null;
     masked_activation_code: string | null;
     has_credentials: boolean;
@@ -35,7 +34,6 @@ interface SubscriptionData {
     valid_until: string | null;
     next_check_at: string | null;
     last_checked_at: string | null;
-    last_trusted_server_at: string | null;
     last_wan_denial_reason: string | null;
     last_kill_switch_reason: string | null;
     pending_activation_request_id: number | null;
@@ -54,18 +52,10 @@ interface ExecutedCommandItem {
     executed_at: string | null;
 }
 
-interface OnboardingStatusData {
-    id: number;
-    status: string;
-    domain: string | null;
-    expiresAt: string | null;
-}
-
 interface Props {
-    deviceId: string;
     deviceLast4: string;
-    apiUrl: string;
     hasPublicKey: boolean;
+    justActivated: boolean;
     subscription: SubscriptionData | null;
     recentCommands: ExecutedCommandItem[];
 }
@@ -83,48 +73,36 @@ function formatDateTime(value: string | null | undefined): string {
     });
 }
 
-function statusLabel(status: string): { label: string; cls: string } {
+function statusMeta(status: string): { label: string; cls: string } {
     switch (status) {
         case 'active':
             return { label: 'نشط', cls: 'bg-success/15 text-success border-success/30' };
         case 'expired':
-            return { label: 'منتهي', cls: 'bg-warning/15 text-warning border-warning/30' };
+            return { label: 'منتهي الصلاحية', cls: 'bg-warning/15 text-warning border-warning/30' };
         case 'suspended':
-            return { label: 'موقوف', cls: 'bg-destructive/15 text-destructive border-destructive/30' };
+            return { label: 'موقوف مؤقتاً', cls: 'bg-destructive/15 text-destructive border-destructive/30' };
         default:
-            return { label: status, cls: 'bg-muted text-muted-foreground border-border' };
+            return { label: 'غير مفعّل', cls: 'bg-muted text-muted-foreground border-border' };
     }
 }
 
 export default function SubscriptionSettings({
-    deviceId,
     deviceLast4,
-    apiUrl,
     hasPublicKey,
+    justActivated,
     subscription,
     recentCommands,
 }: Props) {
-    const { props } = usePage<{ flash?: { success?: string; error?: string } }>();
+    const { props } = usePage<{
+        flash?: { success?: string; error?: string };
+        storeBranding?: { name?: string };
+    }>();
     const [busyAction, setBusyAction] = useState<string | null>(null);
-    const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatusData | null>(null);
-    const [onboardingCheckError, setOnboardingCheckError] = useState<string | null>(null);
-
-    const onboardingForm = useForm({
-        phone: subscription?.pending_activation_phone || '',
-        client_name: subscription?.pending_activation_client_name || '',
-    });
-
-    const confirmForm = useForm({
-        pairing_code: '',
-    });
 
     const credentialsForm = useForm({
         domain: subscription?.domain || '',
         activation_code: '',
     });
-
-    const getCsrfToken = () =>
-        document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     const runAction = (actionKey: string, url: string) => {
         setBusyAction(actionKey);
@@ -138,48 +116,6 @@ export default function SubscriptionSettings({
         );
     };
 
-    const handleSubmitOnboarding = (e: FormEvent) => {
-        e.preventDefault();
-        onboardingForm.post('/settings/subscription/onboarding/submit', {
-            preserveScroll: true,
-        });
-    };
-
-    const handleCheckOnboardingStatus = async () => {
-        setBusyAction('check_onboarding');
-        setOnboardingCheckError(null);
-        try {
-            const res = await fetch('/settings/subscription/onboarding/status', {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-            });
-            const json = await res.json();
-            if (res.ok && json.ok && json.data) {
-                setOnboardingStatus(json.data as OnboardingStatusData);
-            } else {
-                setOnboardingCheckError(json.message || 'تعذر التحقق من حالة الطلب.');
-            }
-        } catch {
-            setOnboardingCheckError('تعذر الاتصال بالخادم المحلي.');
-        } finally {
-            setBusyAction(null);
-        }
-    };
-
-    const handleConfirmOnboarding = (e: FormEvent) => {
-        e.preventDefault();
-        confirmForm.post('/settings/subscription/onboarding/confirm', {
-            preserveScroll: true,
-            onSuccess: () => {
-                confirmForm.reset();
-                setOnboardingStatus(null);
-            },
-        });
-    };
-
     const handleSaveCredentials = (e: FormEvent) => {
         e.preventDefault();
         credentialsForm.post('/settings/subscription/credentials', {
@@ -188,15 +124,17 @@ export default function SubscriptionSettings({
         });
     };
 
-    const subStatus = statusLabel(subscription?.status || 'suspended');
+    const isActivated = Boolean(subscription?.has_credentials);
+    const badge = statusMeta(subscription?.status || 'inactive');
 
     return (
-        <AppShell pageTitle="الاشتراك السحابي والوصول الخارجي">
-            <Head title="الاشتراك السحابي والوصول الخارجي" />
+        <AppShell pageTitle="الاشتراك السحابي">
+            <Head title={isActivated ? 'الاشتراك السحابي' : 'تفعيل الاشتراك السحابي'} />
 
             <div className="flex flex-col gap-5 pb-16 lg:pb-6" dir="rtl">
                 <AdminFlashAlert flash={props.flash} />
 
+                {/* Clean Page Header */}
                 <SpatialCard hideHeader>
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div className="flex items-center gap-3.5">
@@ -206,28 +144,32 @@ export default function SubscriptionSettings({
                             <div>
                                 <div className="flex items-center gap-2.5 flex-wrap">
                                     <h1 className="text-xl font-black text-foreground">
-                                        الاشتراك السحابي والوصول الخارجي (WAN)
+                                        {isActivated ? 'الاشتراك السحابي والوصول الخارجي' : 'تفعيل الاشتراك السحابي'}
                                     </h1>
-                                    {subscription?.has_credentials && (
-                                        <span className={`px-2.5 py-0.5 rounded-badge border text-xs font-bold ${subStatus.cls}`}>
-                                            {subStatus.label}
+                                    {isActivated && (
+                                        <span className={`px-2.5 py-0.5 rounded-badge border text-xs font-bold ${badge.cls}`}>
+                                            {badge.label}
                                         </span>
                                     )}
                                 </div>
                                 <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                                    ربط المنظومة بنظام الاشتراكات، مزامنة الباقة الموقّعة رقمياً (Ed25519)، ومراقبة الأوامر عن بُعد
+                                    {isActivated
+                                        ? 'متابعة حالة باقتك، الوصول عبر الإنترنت، وأجهزة الشبكة المحلية'
+                                        : 'ربط منظومة متجرك بنظام الاشتراكات السحابي بخطوات بسيطة'}
                                 </p>
                             </div>
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
-                            <Link
-                                href="/settings/lan-devices"
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50"
-                            >
-                                <Network className="w-4 h-4" />
-                                <span>أجهزة الشبكة المحلية</span>
-                            </Link>
+                            {isActivated && (
+                                <Link
+                                    href="/settings/lan-devices"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50"
+                                >
+                                    <Network className="w-4 h-4" />
+                                    <span>أجهزة الشبكة المحلية</span>
+                                </Link>
+                            )}
                             <Link
                                 href="/settings"
                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50"
@@ -239,254 +181,150 @@ export default function SubscriptionSettings({
                     </div>
                 </SpatialCard>
 
-                {!hasPublicKey && (
-                    <div className="rounded-control border border-warning/40 bg-warning/10 p-4 flex items-start gap-3">
-                        <ShieldAlert className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-                        <div className="text-sm">
-                            <p className="font-bold text-foreground">المفتاح العام للسحابة (Ed25519) غير مهيأ</p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                يرجى ضبط <code dir="ltr">SUBSCRIPTION_PUBLIC_KEY</code> أو <code dir="ltr">SUBSCRIPTION_PUBLIC_KEYS</code> في ملف البيئة حتى يتمكن النظام من التحقق من توقيعات السحابة.
-                            </p>
-                        </div>
-                    </div>
-                )}
+                {/* Primary View: Either Initial Activation Wizard OR Activated Subscription Overview */}
+                {!isActivated ? (
+                    <InitialActivationWizard
+                        deviceLast4={deviceLast4}
+                        defaultStoreName={props.storeBranding?.name || ''}
+                        pendingRequestId={subscription?.pending_activation_request_id ?? null}
+                        pendingPhone={subscription?.pending_activation_phone ?? null}
+                        pendingClientName={subscription?.pending_activation_client_name ?? null}
+                        hasPublicKey={hasPublicKey}
+                    />
+                ) : (
+                    <>
+                        {justActivated && (
+                            <SpatialCard hideHeader>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-control border border-success/40 bg-success/10 p-4">
+                                    <div className="flex items-start gap-3">
+                                        <CheckCircle2 className="w-6 h-6 text-success shrink-0 mt-0.5" />
+                                        <div>
+                                            <h2 className="text-base font-black text-foreground">
+                                                تم تفعيل اشتراكك السحابي بنجاح!
+                                            </h2>
+                                            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                                                منظومتك مربوطة ومفعّلة الآن. يمكنك متابعة العمل في نقطة البيع أو إضافة أجهزة الكاشير على الشبكة المحلية.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Link
+                                            href="/invoices/create"
+                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-primary text-primary-foreground text-xs font-black"
+                                        >
+                                            <ShoppingCart className="w-3.5 h-3.5" />
+                                            <span>الانتقال لنقطة البيع</span>
+                                        </Link>
+                                        <Link
+                                            href="/settings/lan-devices"
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle bg-background text-xs font-bold"
+                                        >
+                                            <Network className="w-3.5 h-3.5" />
+                                            <span>أجهزة LAN</span>
+                                        </Link>
+                                    </div>
+                                </div>
+                            </SpatialCard>
+                        )}
 
-                {/* Identity & Status Summary */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <SpatialCard hideHeader>
-                        <p className="text-xs text-muted-foreground">معرّف الجهاز المحلي (HWID)</p>
-                        <p dir="ltr" className="font-mono text-sm font-black mt-1 text-end">
-                            {deviceId}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            آخر 4 محارف للتحقق: <span dir="ltr" className="font-mono font-bold text-foreground">{deviceLast4}</span>
-                        </p>
-                    </SpatialCard>
-
-                    <SpatialCard hideHeader>
-                        <p className="text-xs text-muted-foreground">خادم الاشتراكات السحابي</p>
-                        <p dir="ltr" className="font-mono text-xs font-bold mt-1 text-end break-all">
-                            {apiUrl}
-                        </p>
-                        <p className="text-xs mt-1 flex items-center gap-1">
-                            {hasPublicKey ? (
-                                <>
-                                    <ShieldCheck className="w-3.5 h-3.5 text-success" />
-                                    <span className="text-success font-bold">المفتاح العام مهيأ</span>
-                                </>
-                            ) : (
-                                <>
-                                    <ShieldAlert className="w-3.5 h-3.5 text-warning" />
-                                    <span className="text-warning font-bold">المفتاح العام مفقود</span>
-                                </>
-                            )}
-                        </p>
-                    </SpatialCard>
-
-                    <SpatialCard hideHeader>
-                        <p className="text-xs text-muted-foreground">الوصول الخارجي (WAN)</p>
-                        <p className="text-sm font-black mt-1">
-                            {subscription?.wan_enabled && subscription?.status === 'active'
-                                ? 'مفعّل'
-                                : subscription?.status === 'suspended'
-                                    ? 'موقوف'
-                                    : subscription?.status === 'expired'
-                                        ? 'منتهي الصلاحية'
-                                        : 'معطّل'}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            الدومين: <span dir="ltr" className="font-mono">{subscription?.domain || '—'}</span>
-                        </p>
-                    </SpatialCard>
-
-                    <SpatialCard hideHeader>
-                        <p className="text-xs text-muted-foreground">الشبكة المحلية (LAN)</p>
-                        <p className="text-sm font-black mt-1">
-                            {subscription ? (subscription.lan_enabled ? `مفعّلة (حد ${subscription.lan_max_devices} جهاز)` : 'معطّلة') : 'تعمل محلياً (localhost)'}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            تنتهي الباقة: {formatDateTime(subscription?.expires_at)}
-                        </p>
-                    </SpatialCard>
-                </div>
-
-                {/* Live Subscription Status & Quick Sync Actions */}
-                {subscription?.has_credentials && (
-                    <SpatialCard hideHeader>
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div className="space-y-1 text-xs sm:text-sm">
-                                <p className="font-bold text-foreground">
-                                    الاعتماد المحفوظ:{' '}
-                                    <span dir="ltr" className="font-mono">{subscription.masked_activation_code}</span>
-                                    {' · '}
-                                    الربط: <span className="font-bold">{subscription.binding_status}</span>
+                        {/* Customer-Friendly Subscription Overview */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <SpatialCard hideHeader>
+                                <p className="text-xs text-muted-foreground">الوصول عبر الإنترنت (WAN)</p>
+                                <p className="text-base font-black mt-1 text-foreground">
+                                    {subscription?.wan_enabled && subscription?.status === 'active'
+                                        ? 'مفعّل ويعمل'
+                                        : subscription?.status === 'suspended'
+                                            ? 'موقوف مؤقتاً'
+                                            : subscription?.status === 'expired'
+                                                ? 'منتهي الصلاحية'
+                                                : 'غير مفعّل في الباقة'}
                                 </p>
-                                <p className="text-xs text-muted-foreground">
-                                    آخر فحص: {formatDateTime(subscription.last_checked_at)}
-                                    {' · '}
-                                    صالح حتى: {formatDateTime(subscription.valid_until)}
-                                    {' · '}
-                                    الفحص القادم: {formatDateTime(subscription.next_check_at)}
-                                </p>
-                                {subscription.last_kill_switch_reason && (
-                                    <p className="text-xs font-bold text-destructive">
-                                        سبب الإيقاف الفوري (Kill Switch): {subscription.last_kill_switch_reason}
-                                    </p>
-                                )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                    type="button"
-                                    disabled={busyAction !== null}
-                                    onClick={() => runAction('sync', '/settings/subscription/sync')}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
-                                >
-                                    <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'sync' ? 'animate-spin' : ''}`} />
-                                    <span>مزامنة الباقة</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={busyAction !== null}
-                                    onClick={() => runAction('wan', '/settings/subscription/wan-check')}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50 disabled:opacity-50"
-                                >
-                                    <Globe className="w-3.5 h-3.5" />
-                                    <span>فحص WAN الآن</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={busyAction !== null}
-                                    onClick={() => runAction('poll', '/settings/subscription/poll-commands')}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50 disabled:opacity-50"
-                                >
-                                    <Terminal className="w-3.5 h-3.5" />
-                                    <span>جلب الأوامر المعلقة</span>
-                                </button>
-                            </div>
-                        </div>
-                    </SpatialCard>
-                )}
-
-                {/* Onboarding & Manual Credentials */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    <SpatialCard hideHeader>
-                        <div className="flex items-center gap-2 mb-3">
-                            <Send className="w-4 h-4 text-primary" />
-                            <h2 className="text-base font-black text-foreground">1. طلب الربط والتفعيل الأولي</h2>
-                        </div>
-                        <p className="text-xs text-muted-foreground mb-4">
-                            للمحلات الجديدة: أرسل طلب ربط إلى منظومة الاشتراكات، ثم استلم رمز الاقتران المؤقت (PAIR) من الإدارة لتأكيد الربط.
-                        </p>
-
-                        <form onSubmit={handleSubmitOnboarding} className="space-y-3">
-                            <div>
-                                <label className="block text-xs font-bold mb-1">رقم هاتف العميل *</label>
-                                <input
-                                    type="text"
-                                    dir="ltr"
-                                    required
-                                    placeholder="0915555532"
-                                    value={onboardingForm.data.phone}
-                                    onChange={(e) => onboardingForm.setData('phone', e.target.value)}
-                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-sm text-end"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold mb-1">اسم المحل / العميل (اختياري)</label>
-                                <input
-                                    type="text"
-                                    placeholder="متجر العطور"
-                                    value={onboardingForm.data.client_name}
-                                    onChange={(e) => onboardingForm.setData('client_name', e.target.value)}
-                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-sm"
-                                />
-                            </div>
-                            <button
-                                type="submit"
-                                disabled={onboardingForm.processing}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
-                            >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>إرسال طلب الربط</span>
-                            </button>
-                        </form>
-
-                        {subscription?.pending_activation_request_id && (
-                            <div className="mt-5 pt-4 border-t border-borderSubtle space-y-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-bold">
-                                        طلب ربط قيد المتابعة #{subscription.pending_activation_request_id}
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    رابط المتجر:{' '}
+                                    <span dir="ltr" className="font-mono font-bold text-foreground">
+                                        {subscription?.domain || '—'}
                                     </span>
+                                </p>
+                            </SpatialCard>
+
+                            <SpatialCard hideHeader>
+                                <p className="text-xs text-muted-foreground">الشبكة المحلية (LAN)</p>
+                                <p className="text-base font-black mt-1 text-foreground">
+                                    {subscription?.lan_enabled
+                                        ? `مفعّلة — حتى ${subscription.lan_max_devices} جهاز إضافي`
+                                        : 'الجهاز الرئيسي فقط'}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    تعمل المبيعات المحلية دائماً دون الحاجة للإنترنت
+                                </p>
+                            </SpatialCard>
+
+                            <SpatialCard hideHeader>
+                                <p className="text-xs text-muted-foreground">تاريخ انتهاء الاشتراك</p>
+                                <p className="text-base font-black mt-1 text-foreground">
+                                    {subscription?.expires_at ? formatDateTime(subscription.expires_at) : 'غير محدد (محلي)'}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    آخر تحديث للباقة: {formatDateTime(subscription?.last_checked_at)}
+                                </p>
+                            </SpatialCard>
+                        </div>
+
+                        {subscription?.last_kill_switch_reason && (
+                            <div className="rounded-control border border-destructive/40 bg-destructive/10 p-4 text-xs sm:text-sm font-bold text-destructive">
+                                تم إيقاف الوصول الخارجي مؤقتاً من قِبل الإدارة ({subscription.last_kill_switch_reason}). يستمر البيع المحلي داخل المحل بلا توقف.
+                            </div>
+                        )}
+
+                        <SpatialCard hideHeader>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="text-xs sm:text-sm">
+                                    <p className="font-bold text-foreground">تحديث ومزامنة بيانات الباقة</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        اضغط بعد تجديد الاشتراك أو ترقية الباقة لجلب أحدث الإعدادات فوراً.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
                                         disabled={busyAction !== null}
-                                        onClick={() => void handleCheckOnboardingStatus()}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50"
+                                        onClick={() => runAction('sync', '/settings/subscription/sync')}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-primary text-primary-foreground text-xs font-black disabled:opacity-50"
                                     >
-                                        <RefreshCw className={`w-3 h-3 ${busyAction === 'check_onboarding' ? 'animate-spin' : ''}`} />
-                                        <span>تحديث الحالة</span>
+                                        <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'sync' ? 'animate-spin' : ''}`} />
+                                        <span>تحديث بيانات الباقة الآن</span>
                                     </button>
+                                    <Link
+                                        href="/invoices/create"
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50"
+                                    >
+                                        <ShoppingCart className="w-3.5 h-3.5" />
+                                        <span>نقطة البيع</span>
+                                    </Link>
                                 </div>
-
-                                {onboardingCheckError && (
-                                    <p className="text-xs text-destructive font-bold">{onboardingCheckError}</p>
-                                )}
-
-                                {onboardingStatus && (
-                                    <div className="rounded-control bg-muted/40 border border-borderSubtle p-3 text-xs space-y-1">
-                                        <p>
-                                            الحالة: <span className="font-bold">{onboardingStatus.status}</span>
-                                        </p>
-                                        {onboardingStatus.domain && (
-                                            <p>
-                                                الدومين المخصص: <span dir="ltr" className="font-mono font-bold">{onboardingStatus.domain}</span>
-                                            </p>
-                                        )}
-                                        {onboardingStatus.expiresAt && (
-                                            <p>ينتهي الرمز في: {formatDateTime(onboardingStatus.expiresAt)}</p>
-                                        )}
-                                    </div>
-                                )}
-
-                                <form onSubmit={handleConfirmOnboarding} className="space-y-2.5">
-                                    <label className="block text-xs font-bold">رمز الاقتران المؤقت (Pairing Code)</label>
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            dir="ltr"
-                                            required
-                                            placeholder="PAIR-XXXX-XXXX"
-                                            value={confirmForm.data.pairing_code}
-                                            onChange={(e) => confirmForm.setData('pairing_code', e.target.value)}
-                                            className="flex-1 rounded-control border border-borderSubtle bg-background px-3 py-2 text-sm font-mono text-end"
-                                        />
-                                        <button
-                                            type="submit"
-                                            disabled={confirmForm.processing}
-                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-success text-white text-xs font-bold disabled:opacity-50"
-                                        >
-                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                            <span>تأكيد الربط</span>
-                                        </button>
-                                    </div>
-                                </form>
                             </div>
-                        )}
-                    </SpatialCard>
+                        </SpatialCard>
+                    </>
+                )}
 
-                    <SpatialCard hideHeader>
-                        <div className="flex items-center gap-2 mb-3">
-                            <KeyRound className="w-4 h-4 text-primary" />
-                            <h2 className="text-base font-black text-foreground">2. الربط المباشر / تدوير الاعتمادات</h2>
-                        </div>
-                        <p className="text-xs text-muted-foreground mb-4">
-                            إذا أنشأ المسؤول الاشتراك مسبقاً أو قام بتدوير الدومين أو كود التفعيل، أدخل البيانات هنا لحفظها مشفّرة ومزامنة الباقة فوراً.
-                        </p>
+                {/* Collapsible Advanced Section for Technical Support Only */}
+                <details className="rounded-control border border-borderSubtle bg-card p-4">
+                    <summary className="cursor-pointer list-none flex items-center justify-between text-xs font-bold text-muted-foreground hover:text-foreground">
+                        <span className="inline-flex items-center gap-2">
+                            <KeyRound className="w-4 h-4" />
+                            <span>خيارات متقدمة (للدعم الفني فقط)</span>
+                        </span>
+                        <ChevronDown className="w-4 h-4" />
+                    </summary>
 
-                        <form onSubmit={handleSaveCredentials} className="space-y-3">
+                    <div className="mt-4 pt-4 border-t border-borderSubtle space-y-5">
+                        <form onSubmit={handleSaveCredentials} className="space-y-3 max-w-lg">
+                            <p className="text-xs font-bold text-foreground">
+                                الربط اليدوي أو تحديث بيانات الاشتراك الجاهزة
+                            </p>
                             <div>
-                                <label className="block text-xs font-bold mb-1">الدومين المخصص (X-Domain) *</label>
+                                <label className="block text-xs font-bold mb-1">النطاق المخصص (Domain)</label>
                                 <input
                                     type="text"
                                     dir="ltr"
@@ -494,11 +332,11 @@ export default function SubscriptionSettings({
                                     placeholder="u1.agent.com.ly"
                                     value={credentialsForm.data.domain}
                                     onChange={(e) => credentialsForm.setData('domain', e.target.value)}
-                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-sm font-mono text-end"
+                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-xs font-mono text-end"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold mb-1">كود التفعيل (X-Activation-Code) *</label>
+                                <label className="block text-xs font-bold mb-1">رمز التفعيل الدائم</label>
                                 <input
                                     type="password"
                                     dir="ltr"
@@ -506,7 +344,7 @@ export default function SubscriptionSettings({
                                     placeholder="ACT-..."
                                     value={credentialsForm.data.activation_code}
                                     onChange={(e) => credentialsForm.setData('activation_code', e.target.value)}
-                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-sm font-mono text-end"
+                                    className="w-full rounded-control border border-borderSubtle bg-background px-3 py-2 text-xs font-mono text-end"
                                 />
                             </div>
                             <button
@@ -515,65 +353,67 @@ export default function SubscriptionSettings({
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
                             >
                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>حفظ الاعتماد ومزامنة الباقة</span>
+                                <span>حفظ ومزامنة</span>
                             </button>
                         </form>
-                    </SpatialCard>
-                </div>
 
-                {/* Recent Executed Remote Commands */}
-                <SpatialCard hideHeader>
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                            <Terminal className="w-4 h-4 text-primary" />
-                            <h2 className="text-base font-black text-foreground">سجل الأوامر عن بُعد المنفّذة محلياً</h2>
-                        </div>
-                        <span className="text-xs text-muted-foreground">آخر {recentCommands.length} أمر</span>
+                        {isActivated && (
+                            <div className="space-y-3 pt-4 border-t border-borderSubtle">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={busyAction !== null}
+                                        onClick={() => runAction('wan', '/settings/subscription/wan-check')}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50 disabled:opacity-50"
+                                    >
+                                        <Globe className="w-3.5 h-3.5" />
+                                        <span>فحص الوصول الخارجي</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={busyAction !== null}
+                                        onClick={() => runAction('poll', '/settings/subscription/poll-commands')}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-borderSubtle text-xs font-bold hover:bg-muted/50 disabled:opacity-50"
+                                    >
+                                        <Terminal className="w-3.5 h-3.5" />
+                                        <span>فحص الأوامر المعلقة</span>
+                                    </button>
+                                </div>
+
+                                {recentCommands.length > 0 && (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-xs text-right border-collapse">
+                                            <thead>
+                                                <tr className="border-b border-borderSubtle text-muted-foreground">
+                                                    <th className="py-1.5 px-2">#</th>
+                                                    <th className="py-1.5 px-2">النوع</th>
+                                                    <th className="py-1.5 px-2">الحالة</th>
+                                                    <th className="py-1.5 px-2">المزامنة</th>
+                                                    <th className="py-1.5 px-2">الوقت</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-borderSubtle">
+                                                {recentCommands.map((cmd) => (
+                                                    <tr key={cmd.command_id}>
+                                                        <td className="py-1.5 px-2 font-mono">#{cmd.command_id}</td>
+                                                        <td className="py-1.5 px-2 font-mono">{cmd.type}</td>
+                                                        <td className="py-1.5 px-2 font-bold">{cmd.local_status}</td>
+                                                        <td className="py-1.5 px-2">
+                                                            {cmd.synced_to_cloud ? 'مؤكد' : 'معلق'}
+                                                        </td>
+                                                        <td className="py-1.5 px-2 whitespace-nowrap">
+                                                            {formatDateTime(cmd.executed_at || cmd.received_at)}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
-
-                    {recentCommands.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-6 text-center">
-                            لم يتم استلام أو تنفيذ أي أوامر عن بُعد حتى الآن.
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-xs text-right border-collapse">
-                                <thead>
-                                    <tr className="border-b border-borderSubtle text-muted-foreground">
-                                        <th className="py-2 px-2">المعرّف</th>
-                                        <th className="py-2 px-2">النوع</th>
-                                        <th className="py-2 px-2">الحالة المحلية</th>
-                                        <th className="py-2 px-2">تأكيد للسحابة</th>
-                                        <th className="py-2 px-2">التفاصيل</th>
-                                        <th className="py-2 px-2">وقت التنفيذ</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-borderSubtle">
-                                    {recentCommands.map((cmd) => (
-                                        <tr key={cmd.command_id}>
-                                            <td className="py-2 px-2 font-mono font-bold">#{cmd.command_id}</td>
-                                            <td className="py-2 px-2 font-mono">{cmd.type}</td>
-                                            <td className="py-2 px-2 font-bold">{cmd.local_status}</td>
-                                            <td className="py-2 px-2">
-                                                {cmd.synced_to_cloud ? (
-                                                    <span className="text-success font-bold">تم التأكيد</span>
-                                                ) : (
-                                                    <span className="text-warning font-bold">بانتظار الإرسال</span>
-                                                )}
-                                            </td>
-                                            <td className="py-2 px-2 text-muted-foreground">
-                                                {cmd.result?.message || '—'}
-                                            </td>
-                                            <td className="py-2 px-2 whitespace-nowrap">
-                                                {formatDateTime(cmd.executed_at || cmd.received_at)}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </SpatialCard>
+                </details>
             </div>
         </AppShell>
     );

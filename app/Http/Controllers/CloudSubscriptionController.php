@@ -44,14 +44,11 @@ class CloudSubscriptionController extends Controller
             ->values();
 
         return Inertia::render('Settings/Subscription', [
-            'deviceId' => $deviceId,
             'deviceLast4' => substr($deviceId, -4),
-            'apiUrl' => $this->client->baseUrl(),
             'hasPublicKey' => count($this->verifier->getConfiguredPublicKeys()) > 0,
+            'justActivated' => (bool) session('subscription_just_activated', false),
             'subscription' => $sub ? [
                 'id' => $sub->id,
-                'cloud_subscription_id' => $sub->cloud_subscription_id,
-                'cloud_client_id' => $sub->cloud_client_id,
                 'domain' => $sub->domain,
                 'masked_activation_code' => $sub->maskedActivationCode(),
                 'has_credentials' => $sub->hasCredentials(),
@@ -66,7 +63,6 @@ class CloudSubscriptionController extends Controller
                 'valid_until' => $sub->valid_until?->toIso8601String(),
                 'next_check_at' => $sub->next_check_at?->toIso8601String(),
                 'last_checked_at' => $sub->last_checked_at?->toIso8601String(),
-                'last_trusted_server_at' => $sub->last_trusted_server_at?->toIso8601String(),
                 'last_wan_denial_reason' => $sub->last_wan_denial_reason,
                 'last_kill_switch_reason' => $sub->last_kill_switch_reason,
                 'pending_activation_request_id' => $sub->pending_activation_request_id,
@@ -111,7 +107,20 @@ class CloudSubscriptionController extends Controller
             $this->commandProcessor->recoverAndPoll();
         }
 
-        return back()->with($res['ok'] ? 'success' : 'error', $res['message']);
+        if ($res['ok']) {
+            return back()
+                ->with('success', $res['message'])
+                ->with('subscription_just_activated', true);
+        }
+
+        return back()->with('error', $res['message']);
+    }
+
+    public function resetOnboarding(): RedirectResponse
+    {
+        $res = $this->stateService->resetPendingOnboarding();
+
+        return back()->with('success', $res['message']);
     }
 
     public function saveCredentials(Request $request): RedirectResponse

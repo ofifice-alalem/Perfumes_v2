@@ -103,7 +103,7 @@ class SubscriptionStateService
         }
 
         $status = (string) ($res['data']['status'] ?? '');
-        if (in_array($status, ['expired', 'rejected'], true)) {
+        if (in_array($status, ['expired', 'rejected'], true) || ($status === 'completed' && $record->hasCredentials())) {
             $record->pending_activation_request_id = null;
             $record->save();
         }
@@ -112,6 +112,26 @@ class SubscriptionStateService
             'ok' => true,
             'message' => 'تم تحديث حالة طلب التفعيل.',
             'data' => $res['data'],
+        ];
+    }
+
+    /**
+     * Clears a local pending activation request so the customer can safely retry or start over
+     * without affecting any existing credentials or local POS state.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function resetPendingOnboarding(): array
+    {
+        $record = $this->current();
+        if ($record && $record->pending_activation_request_id !== null) {
+            $record->pending_activation_request_id = null;
+            $record->save();
+        }
+
+        return [
+            'ok' => true,
+            'message' => 'يمكنك الآن إرسال طلب تفعيل جديد.',
         ];
     }
 
@@ -138,15 +158,19 @@ class SubscriptionStateService
         );
 
         if (!$res['ok'] || !is_array($res['data'])) {
-            if (in_array($res['error_code'], ['ACTIVATION_CODE_EXPIRED', 'NOT_FOUND'], true)) {
+            if (in_array($res['error_code'], ['ACTIVATION_CODE_EXPIRED', 'NOT_FOUND', 'INVALID_STATE'], true)) {
                 $record->pending_activation_request_id = null;
                 $record->save();
             }
 
+            $message = $res['error_code'] === 'INVALID_CREDENTIALS'
+                ? 'رمز التحقق غير صحيح، يرجى التأكد من الرمز والمحاولة مرة أخرى.'
+                : $this->translateErrorCode($res['error_code'], $res['message']);
+
             return [
                 'ok' => false,
                 'error_code' => $res['error_code'],
-                'message' => $this->translateErrorCode($res['error_code'], $res['message']),
+                'message' => $message,
             ];
         }
 

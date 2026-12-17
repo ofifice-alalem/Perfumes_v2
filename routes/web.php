@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () {
         Route::post('subscription/onboarding/submit', [CloudSubscriptionController::class, 'submitOnboarding'])->name('subscription.onboarding.submit');
         Route::post('subscription/onboarding/status', [CloudSubscriptionController::class, 'checkOnboardingStatus'])->name('subscription.onboarding.status');
         Route::post('subscription/onboarding/confirm', [CloudSubscriptionController::class, 'confirmOnboarding'])->name('subscription.onboarding.confirm');
+        Route::post('subscription/onboarding/reset', [CloudSubscriptionController::class, 'resetOnboarding'])->name('subscription.onboarding.reset');
         Route::post('subscription/credentials', [CloudSubscriptionController::class, 'saveCredentials'])->name('subscription.credentials.save');
         Route::post('subscription/sync', [CloudSubscriptionController::class, 'sync'])->name('subscription.sync');
         Route::post('subscription/wan-check', [CloudSubscriptionController::class, 'wanCheck'])->name('subscription.wan-check');
