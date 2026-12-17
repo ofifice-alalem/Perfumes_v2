@@ -310,16 +310,17 @@ class SubscriptionStateService
             $record->cloud_client_id = isset($sub->clientId) ? (int) $sub->clientId : $record->cloud_client_id;
             $record->status = $status;
             $record->binding_status = (string) ($sub->bindingStatus ?? 'bound');
-            $record->starts_at = is_string($sub->startsAt ?? null) ? CarbonImmutable::parse($sub->startsAt)->utc() : null;
-            $record->expires_at = is_string($sub->expiresAt ?? null) ? CarbonImmutable::parse($sub->expiresAt)->utc() : null;
+            $record->starts_at = is_string($sub->startsAt ?? null) ? $this->toStorageTime(CarbonImmutable::parse($sub->startsAt)) : null;
+            $record->expires_at = is_string($sub->expiresAt ?? null) ? $this->toStorageTime(CarbonImmutable::parse($sub->expiresAt)) : null;
             $record->lan_enabled = (bool) ($sub->lan->enabled ?? true);
             $record->lan_max_devices = max(0, (int) ($sub->lan->maxDevices ?? 0));
             $record->wan_enabled = $wanEnabled;
             $record->check_interval_minutes = max(1, (int) ($sub->wan->checkIntervalMinutes ?? 60));
-            $record->next_check_at = $nextCheckAt;
-            $record->last_checked_at = $serverTime;
-            $record->last_trusted_server_at = ($lastTrusted === null || $serverTime->gt($lastTrusted)) ? $serverTime : $lastTrusted;
-            $record->last_applied_config_at = $serverTime;
+            $record->next_check_at = $nextCheckAt ? $this->toStorageTime($nextCheckAt) : null;
+            $record->last_checked_at = $this->toStorageTime($serverTime);
+            $trustedTime = ($lastTrusted === null || $serverTime->gt($lastTrusted)) ? $serverTime : $lastTrusted;
+            $record->last_trusted_server_at = $this->toStorageTime($trustedTime);
+            $record->last_applied_config_at = $this->toStorageTime($serverTime);
             $record->key_id = is_string($envelope->keyId ?? null) ? $envelope->keyId : null;
             $record->signature = is_string($envelope->signature ?? null) ? $envelope->signature : null;
             $record->signed_envelope_json = json_decode(json_encode($envelope, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
@@ -540,17 +541,18 @@ class SubscriptionStateService
                 $record->cloud_subscription_id = isset($sub->id) ? (int) $sub->id : $record->cloud_subscription_id;
                 $record->status = (string) ($sub->status ?? $record->status);
                 $record->expires_at = is_string($sub->expiresAt ?? null)
-                    ? CarbonImmutable::parse($sub->expiresAt)->utc()
+                    ? $this->toStorageTime(CarbonImmutable::parse($sub->expiresAt))
                     : null;
                 $record->wan_enabled = (bool) ($sub->wanEnabled ?? $record->wan_enabled);
                 $record->check_interval_minutes = max(1, (int) ($sub->checkIntervalMinutes ?? $record->check_interval_minutes));
             }
 
             // Preserve LAN configuration untouched on WAN check
-            $record->valid_until = $allowed ? $validUntil : null;
-            $record->next_check_at = $nextCheckAt;
-            $record->last_checked_at = $serverTime;
-            $record->last_trusted_server_at = ($lastTrusted === null || $serverTime->gt($lastTrusted)) ? $serverTime : $lastTrusted;
+            $record->valid_until = ($allowed && $validUntil) ? $this->toStorageTime($validUntil) : null;
+            $record->next_check_at = $nextCheckAt ? $this->toStorageTime($nextCheckAt) : null;
+            $record->last_checked_at = $this->toStorageTime($serverTime);
+            $trustedTime = ($lastTrusted === null || $serverTime->gt($lastTrusted)) ? $serverTime : $lastTrusted;
+            $record->last_trusted_server_at = $this->toStorageTime($trustedTime);
             $record->last_wan_denial_reason = $reason;
             $record->key_id = is_string($envelope->keyId ?? null) ? $envelope->keyId : $record->key_id;
             $record->signature = is_string($envelope->signature ?? null) ? $envelope->signature : $record->signature;
@@ -595,6 +597,11 @@ class SubscriptionStateService
             'NETWORK_UNAVAILABLE' => 'تعذر الاتصال بخادم الاشتراكات السحابي. تأكد من الاتصال بالإنترنت وعنوان الخادم.',
             default => $fallbackMessage ?: 'حدث خطأ أثناء التواصل مع خادم الاشتراكات.',
         };
+    }
+
+    private function toStorageTime(CarbonImmutable $time): CarbonImmutable
+    {
+        return $time->setTimezone((string) config('app.timezone', 'UTC'));
     }
 
     private function firstOrNewRecord(): RemoteSubscription

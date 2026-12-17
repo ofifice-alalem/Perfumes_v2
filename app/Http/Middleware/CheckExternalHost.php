@@ -25,8 +25,8 @@ class CheckExternalHost
     /**
      * Enforces network access policies across three channels:
      * - localhost: always allowed (offline-first POS core).
-     * - LAN: offline enforcement using local lan_devices + lan_device_role tables.
-     * - WAN: cloud-authorized enforcement using signed wan-check + cached valid_until.
+     * - LAN: fail-closed offline enforcement using local lan_devices + lan_device_role tables.
+     * - WAN: fail-closed cloud-authorized enforcement using signed wan-check + cached valid_until.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -45,28 +45,59 @@ class CheckExternalHost
 
     private function handleLanRequest(Request $request, Closure $next): Response
     {
-        try {
-            if (!Schema::hasTable('lan_devices')) {
-                return $next($request);
-            }
-        } catch (Throwable) {
-            return $next($request);
-        }
+        $clientIp = $this->classifier->resolveLanClientIp($request);
 
-        $subscription = RemoteSubscription::current();
-        if ($subscription && !$subscription->lan_enabled) {
+        if ($clientIp === '') {
             return $this->denyLan(
                 $request,
-                $this->classifier->resolveLanClientIp($request),
-                'خدمة الشبكة المحلية (LAN) غير مفعّلة في باقتك الحالية.'
+                'غير معروف',
+                'تعذر التحقق من عنوان IP الحقيقي لجهاز الشبكة المحلية.',
+                403,
+                'LAN_CLIENT_IP_UNRESOLVED'
             );
         }
 
-        $clientIp = $this->classifier->resolveLanClientIp($request);
-        $device = LanDevice::with('roles')
-            ->where('ip_address', $clientIp)
-            ->where('is_active', true)
-            ->first();
+        // Fail-closed: if lan_devices table is missing or DB is unreachable, deny LAN (localhost remains unaffected).
+        try {
+            if (!Schema::hasTable('lan_devices')) {
+                Log::error('LAN access blocked (fail-closed): lan_devices table does not exist.');
+
+                return $this->denyLan(
+                    $request,
+                    $clientIp,
+                    'تعذر التحقق من صلاحية جهاز الشبكة المحلية حالياً (جدول الأجهزة غير مهيأ). يستمر العمل على الجهاز الرئيسي localhost.',
+                    503,
+                    'LAN_POLICY_UNAVAILABLE'
+                );
+            }
+
+            $subscription = Schema::hasTable('remote_subscriptions')
+                ? RemoteSubscription::current()
+                : null;
+
+            if ($subscription && (!$subscription->lan_enabled || $subscription->lan_max_devices <= 0)) {
+                return $this->denyLan(
+                    $request,
+                    $clientIp,
+                    'خدمة أجهزة الشبكة المحلية (LAN) غير مفعّلة في باقتك الحالية.'
+                );
+            }
+
+            $device = LanDevice::with('roles')
+                ->where('ip_address', $clientIp)
+                ->where('is_active', true)
+                ->first();
+        } catch (Throwable $e) {
+            Log::error("LAN access blocked (fail-closed) due to database error: {$e->getMessage()}");
+
+            return $this->denyLan(
+                $request,
+                $clientIp,
+                'تعذر التحقق من صلاحية جهاز الشبكة المحلية حالياً بسبب خطأ في قاعدة البيانات. يستمر العمل على الجهاز الرئيسي localhost.',
+                503,
+                'LAN_POLICY_UNAVAILABLE'
+            );
+        }
 
         if (!$device) {
             return $this->denyLan(
@@ -94,7 +125,21 @@ class CheckExternalHost
 
     private function handleWanRequest(Request $request, Closure $next): Response
     {
-        $decision = $this->subscriptionState->evaluateWanAccess($request->getHost());
+        $host = $this->classifier->resolveHost($request);
+
+        try {
+            $decision = $this->subscriptionState->evaluateWanAccess($host);
+        } catch (Throwable $e) {
+            Log::error("WAN access blocked (fail-closed) due to error: {$e->getMessage()}");
+
+            return $this->denyWan(
+                $request,
+                $host,
+                'WAN_POLICY_UNAVAILABLE',
+                'تعذر التحقق من حالة الاشتراك الخارجي حالياً. يستمر العمل محلياً داخل المحل بشكل طبيعي.',
+                503
+            );
+        }
 
         if ($decision['allowed'] && ($decision['pending_commands_count'] ?? 0) > 0) {
             try {
@@ -105,6 +150,7 @@ class CheckExternalHost
 
                     return $this->denyWan(
                         $request,
+                        $host,
                         $reason,
                         $this->subscriptionState->translateWanReason($reason)
                     );
@@ -115,45 +161,55 @@ class CheckExternalHost
         }
 
         if (!$decision['allowed']) {
-            return $this->denyWan($request, $decision['reason'], $decision['message']);
+            return $this->denyWan($request, $host, $decision['reason'], $decision['message']);
         }
 
         return $next($request);
     }
 
-    private function denyWan(Request $request, string $reason, string $message): Response
-    {
-        $statusCode = $reason === 'CLOUD_UNAVAILABLE' ? 503 : 403;
+    private function denyWan(
+        Request $request,
+        string $host,
+        string $reason,
+        string $message,
+        ?int $statusCode = null,
+    ): Response {
+        $httpStatus = $statusCode ?? ($reason === 'CLOUD_UNAVAILABLE' ? 503 : 403);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'error',
                 'reason' => $reason,
                 'message' => $message,
-            ], $statusCode);
+            ], $httpStatus);
         }
 
         return response()->view('wan-blocked', [
-            'host' => $request->getHost(),
+            'host' => $host,
             'reason' => $reason,
             'message' => $message,
-        ], $statusCode);
+        ], $httpStatus);
     }
 
-    private function denyLan(Request $request, string $clientIp, string $message): Response
-    {
+    private function denyLan(
+        Request $request,
+        string $clientIp,
+        string $message,
+        int $statusCode = 403,
+        string $reason = 'LAN_ACCESS_DENIED',
+    ): Response {
         if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'error',
-                'reason' => 'LAN_ACCESS_DENIED',
+                'reason' => $reason,
                 'ip' => $clientIp,
                 'message' => $message,
-            ], 403);
+            ], $statusCode);
         }
 
         return response()->view('lan-blocked', [
             'clientIp' => $clientIp,
             'message' => $message,
-        ], 403);
+        ], $statusCode);
     }
 }

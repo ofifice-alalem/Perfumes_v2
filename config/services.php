@@ -46,6 +46,8 @@ return [
         'public_key_id' => env('SUBSCRIPTION_PUBLIC_KEY_ID', 'k1'),
         'timeout' => (int) env('SUBSCRIPTION_HTTP_TIMEOUT', 10),
         'clock_skew_seconds' => (int) env('SUBSCRIPTION_CLOCK_SKEW_SECONDS', 60),
+        'allow_docker_host_gateway' => filter_var(env('LOCALHOST_ALLOW_DOCKER_HOST_GATEWAY', false), FILTER_VALIDATE_BOOLEAN),
+        'docker_host_gateway_ips' => env('LOCALHOST_GATEWAY_IPS', ''),
     ],
 
 ];

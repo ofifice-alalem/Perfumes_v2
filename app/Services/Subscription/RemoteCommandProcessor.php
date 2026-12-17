@@ -186,7 +186,7 @@ class RemoteCommandProcessor
         }
 
         // Step 3: Persist durably BEFORE execution (idempotent insertOrIgnore)
-        $nowUtc = CarbonImmutable::now('UTC');
+        $nowApp = $this->toStorageTime(CarbonImmutable::now('UTC'));
         $payloadArray = json_decode(json_encode($cmd->payload ?? new stdClass(), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
         $subscriptionId = isset($cmd->subscriptionId)
             ? (int) $cmd->subscriptionId
@@ -198,19 +198,19 @@ class RemoteCommandProcessor
             'type' => (string) ($cmd->type ?? ''),
             'payload' => json_encode($payloadArray, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'command_created_at' => is_string($cmd->createdAt ?? null)
-                ? CarbonImmutable::parse($cmd->createdAt)->utc()->format('Y-m-d H:i:s.v')
+                ? $this->toStorageTime(CarbonImmutable::parse($cmd->createdAt))->format('Y-m-d H:i:s.v')
                 : null,
-            'command_server_time' => $serverTime->format('Y-m-d H:i:s.v'),
+            'command_server_time' => $this->toStorageTime($serverTime)->format('Y-m-d H:i:s.v'),
             'key_id' => (string) ($cmd->keyId ?? ''),
             'signature' => (string) ($cmd->signature ?? ''),
             'local_status' => 'queued',
             'result' => null,
             'delivered_ack_sent' => false,
             'synced_to_cloud' => false,
-            'received_at' => $nowUtc->format('Y-m-d H:i:s.v'),
+            'received_at' => $nowApp->format('Y-m-d H:i:s.v'),
             'executed_at' => null,
-            'created_at' => $nowUtc->format('Y-m-d H:i:s'),
-            'updated_at' => $nowUtc->format('Y-m-d H:i:s'),
+            'created_at' => $nowApp->format('Y-m-d H:i:s'),
+            'updated_at' => $nowApp->format('Y-m-d H:i:s'),
         ]);
 
         $persisted = ExecutedCommand::findOrFail($commandId);
@@ -286,13 +286,14 @@ class RemoteCommandProcessor
                     throw new \RuntimeException("Unsupported remote command type: {$lockedCmd->type}");
                 }
 
-                $lockedSub->last_trusted_server_at = ($lastTrusted === null || $serverTime->gt($lastTrusted))
+                $trustedTime = ($lastTrusted === null || $serverTime->gt($lastTrusted))
                     ? $serverTime
                     : $lastTrusted;
+                $lockedSub->last_trusted_server_at = $this->toStorageTime($trustedTime);
                 $lockedSub->save();
 
                 $lockedCmd->local_status = 'executed';
-                $lockedCmd->executed_at = $executedAt;
+                $lockedCmd->executed_at = $this->toStorageTime($executedAt);
                 $lockedCmd->result = [
                     'success' => true,
                     'message' => $message,
@@ -311,7 +312,7 @@ class RemoteCommandProcessor
                 }
 
                 $lockedCmd->local_status = 'failed';
-                $lockedCmd->executed_at = CarbonImmutable::now('UTC');
+                $lockedCmd->executed_at = $this->toStorageTime(CarbonImmutable::now('UTC'));
                 $lockedCmd->result = [
                     'success' => false,
                     'errorCode' => 'LOCAL_EXECUTION_FAILED',
@@ -368,17 +369,17 @@ class RemoteCommandProcessor
 
         $sub->status = $status;
         $sub->starts_at = is_string($payload['startsAt'] ?? null)
-            ? CarbonImmutable::parse($payload['startsAt'])->utc()
+            ? $this->toStorageTime(CarbonImmutable::parse($payload['startsAt']))
             : $sub->starts_at;
         $sub->expires_at = array_key_exists('expiresAt', $payload)
-            ? (is_string($payload['expiresAt']) ? CarbonImmutable::parse($payload['expiresAt'])->utc() : null)
+            ? (is_string($payload['expiresAt']) ? $this->toStorageTime(CarbonImmutable::parse($payload['expiresAt'])) : null)
             : $sub->expires_at;
         $sub->lan_enabled = $lanEnabled;
         $sub->lan_max_devices = $maxLanDevices;
         $sub->wan_enabled = $wanEnabled;
         $sub->check_interval_minutes = $checkIntervalMinutes;
         $sub->last_applied_config_command_id = $commandId;
-        $sub->last_applied_config_at = $serverTime;
+        $sub->last_applied_config_at = $this->toStorageTime($serverTime);
 
         if ($status !== 'active' || !$wanEnabled) {
             $sub->valid_until = null;
@@ -392,8 +393,8 @@ class RemoteCommandProcessor
             // Reactivated or updated active package: allow next WAN request to refresh valid_until cleanly
             $sub->last_wan_denial_reason = 'ACTIVE';
             $sub->last_kill_switch_reason = null;
-            $sub->valid_until = $serverTime->addMinutes($checkIntervalMinutes);
-            $sub->next_check_at = $serverTime->addMinutes($checkIntervalMinutes);
+            $sub->valid_until = $this->toStorageTime($serverTime->addMinutes($checkIntervalMinutes));
+            $sub->next_check_at = $this->toStorageTime($serverTime->addMinutes($checkIntervalMinutes));
         }
 
         return "Applied sync_package #{$commandId} locally (status={$status}, wan=" . ($wanEnabled ? 'enabled' : 'disabled') . ", lan_max={$maxLanDevices})";
@@ -417,10 +418,15 @@ class RemoteCommandProcessor
         $sub->valid_until = null;
         $sub->last_wan_denial_reason = 'SUBSCRIPTION_SUSPENDED';
         $sub->last_kill_switch_reason = $reason;
-        $sub->last_applied_config_at = $serverTime;
+        $sub->last_applied_config_at = $this->toStorageTime($serverTime);
         // Explicitly preserve lan_enabled, lan_max_devices, and all lan_devices records
 
         return "WAN access suspended via kill_switch ({$reason}); localhost and LAN operation preserved";
+    }
+
+    private function toStorageTime(CarbonImmutable $time): CarbonImmutable
+    {
+        return $time->setTimezone((string) config('app.timezone', 'UTC'));
     }
 
     private function sendExecutionAck(RemoteSubscription $record, ExecutedCommand $cmd): bool

@@ -410,4 +410,224 @@ class CloudSubscriptionIntegrationTest extends TestCase
         $this->artisan('subscription:poll-commands')
             ->assertSuccessful();
     }
+
+    public function test_wan_denied_when_expired_or_wan_disabled_while_localhost_and_lan_work_offline(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        $sub = RemoteSubscription::create([
+            'cloud_subscription_id' => 10,
+            'cloud_client_id' => 3,
+            'domain' => 'shop1.example.com',
+            'activation_code' => 'ACT-1234567890',
+            'binding_status' => 'bound',
+            'status' => 'active',
+            'lan_enabled' => true,
+            'lan_max_devices' => 2,
+            'wan_enabled' => true,
+            'check_interval_minutes' => 15,
+            'valid_until' => null,
+        ]);
+
+        LanDevice::create([
+            'device_name' => 'كاشير 1',
+            'ip_address' => '192.168.1.11',
+            'is_active' => true,
+        ]);
+
+        $expiredResp = $this->signEndpoint('/api/local/wan-check', [
+            'allowed' => false,
+            'reason' => 'SUBSCRIPTION_EXPIRED',
+            'validUntil' => null,
+            'subscription' => [
+                'id' => 10,
+                'status' => 'expired',
+                'expiresAt' => $now->subHour()->format('Y-m-d\TH:i:s.v\Z'),
+                'wanEnabled' => true,
+                'checkIntervalMinutes' => 15,
+            ],
+            'pendingCommandsCount' => 0,
+        ], $now->format('Y-m-d\TH:i:s.v\Z'), $now->addMinutes(15)->format('Y-m-d\TH:i:s.v\Z'));
+
+        $wanDisabledResp = $this->signEndpoint('/api/local/wan-check', [
+            'allowed' => false,
+            'reason' => 'WAN_DISABLED',
+            'validUntil' => null,
+            'subscription' => [
+                'id' => 10,
+                'status' => 'active',
+                'expiresAt' => $now->addDays(30)->format('Y-m-d\TH:i:s.v\Z'),
+                'wanEnabled' => false,
+                'checkIntervalMinutes' => 15,
+            ],
+            'pendingCommandsCount' => 0,
+        ], $now->addSeconds(5)->format('Y-m-d\TH:i:s.v\Z'), $now->addMinutes(15)->format('Y-m-d\TH:i:s.v\Z'));
+
+        Http::fake([
+            'http://cloud.test/api/local/wan-check' => Http::sequence()
+                ->push($expiredResp, 200)
+                ->push($wanDisabledResp, 200),
+        ]);
+
+        // 1. Expired subscription -> WAN blocked (403)
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->get('https://shop1.example.com/login')
+            ->assertStatus(403)
+            ->assertSee('SUBSCRIPTION_EXPIRED');
+
+        $sub->refresh();
+        $this->assertSame('expired', $sub->status);
+        $this->assertTrue($sub->lan_enabled);
+        $this->assertSame(2, $sub->lan_max_devices);
+
+        // 2. WAN disabled -> WAN blocked (403)
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->get('https://shop1.example.com/login')
+            ->assertStatus(403)
+            ->assertSee('WAN_DISABLED');
+
+        // 3. Localhost & LAN continue working offline
+        $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->get('http://localhost/login')
+            ->assertStatus(200);
+
+        $this->flushHeaders()
+            ->withServerVariables(['REMOTE_ADDR' => '192.168.1.11'])
+            ->get('http://192.168.1.10/login')
+            ->assertStatus(200);
+    }
+
+    public function test_recovery_after_temporary_cloud_outage_and_app_restart(): void
+    {
+        $nowApp = CarbonImmutable::now((string) config('app.timezone', 'UTC'));
+        $now = $nowApp->utc();
+
+        $sub = RemoteSubscription::create([
+            'cloud_subscription_id' => 10,
+            'cloud_client_id' => 3,
+            'domain' => 'shop1.example.com',
+            'activation_code' => 'ACT-1234567890',
+            'binding_status' => 'bound',
+            'status' => 'active',
+            'lan_enabled' => true,
+            'lan_max_devices' => 2,
+            'wan_enabled' => true,
+            'check_interval_minutes' => 15,
+            'valid_until' => $nowApp->subMinute(), // Expired cache window
+            'last_trusted_server_at' => $nowApp->subMinutes(10),
+        ]);
+
+        // Simulate crash/restart artifacts:
+        // (a) Command #201 executed locally before crash, but POST /executed never reached Cloud (synced_to_cloud=false)
+        ExecutedCommand::create([
+            'command_id' => 201,
+            'subscription_id' => 10,
+            'type' => 'kill_switch',
+            'payload' => ['subscriptionId' => 10, 'clientId' => 3, 'reason' => 'Prior crash test'],
+            'command_created_at' => $nowApp->subMinutes(5),
+            'command_server_time' => $nowApp->subMinutes(5),
+            'key_id' => 'k1',
+            'signature' => 'stored-sig',
+            'local_status' => 'executed',
+            'result' => ['success' => true, 'message' => 'Executed before restart'],
+            'delivered_ack_sent' => true,
+            'synced_to_cloud' => false,
+            'received_at' => $nowApp->subMinutes(5),
+            'executed_at' => $nowApp->subMinutes(5),
+        ]);
+
+        // (b) Command #202 persisted as queued before crash, never executed yet
+        ExecutedCommand::create([
+            'command_id' => 202,
+            'subscription_id' => 10,
+            'type' => 'sync_package',
+            'payload' => [
+                'subscriptionId' => 10,
+                'clientId' => 3,
+                'status' => 'active',
+                'startsAt' => $now->subDay()->format('Y-m-d\TH:i:s.v\Z'),
+                'expiresAt' => $now->addDays(60)->format('Y-m-d\TH:i:s.v\Z'),
+                'lan' => ['enabled' => true, 'maxDevices' => 5],
+                'wan' => ['enabled' => true, 'checkIntervalMinutes' => 20],
+            ],
+            'command_created_at' => $nowApp->subMinutes(2),
+            'command_server_time' => $nowApp->subMinutes(2),
+            'key_id' => 'k1',
+            'signature' => 'stored-sig-2',
+            'local_status' => 'queued',
+            'result' => null,
+            'delivered_ack_sent' => false,
+            'synced_to_cloud' => false,
+            'received_at' => $nowApp->subMinutes(2),
+            'executed_at' => null,
+        ]);
+
+        $executedCalls = [];
+        $cloudOnline = false;
+
+        Http::fake(function ($request) use (&$cloudOnline, &$executedCalls, $now) {
+            if (!$cloudOnline) {
+                return Http::response(['status' => 'error', 'message' => 'Service unavailable'], 503);
+            }
+
+            $url = $request->url();
+            if (str_ends_with($url, '/commands/201/executed')) {
+                $executedCalls[] = 201;
+
+                return Http::response(['status' => 'ok', 'data' => ['commandId' => 201, 'status' => 'executed']], 200);
+            }
+            if (str_ends_with($url, '/commands/202/delivered')) {
+                return Http::response(['status' => 'ok', 'data' => ['commandId' => 202, 'status' => 'delivered']], 200);
+            }
+            if (str_ends_with($url, '/commands/202/executed')) {
+                $executedCalls[] = 202;
+
+                return Http::response(['status' => 'ok', 'data' => ['commandId' => 202, 'status' => 'executed']], 200);
+            }
+            if (str_ends_with($url, '/commands/pending')) {
+                return Http::response([
+                    'status' => 'ok',
+                    'serverTime' => $now->format('Y-m-d\TH:i:s.v\Z'),
+                    'nextCheckAt' => $now->addMinutes(20)->format('Y-m-d\TH:i:s.v\Z'),
+                    'data' => ['commands' => []],
+                ], 200);
+            }
+
+            return Http::response(['status' => 'error'], 404);
+        });
+
+        // Phase 1: Cloud temporarily unavailable -> WAN fails closed (503), queued #202 still executes locally cleanly
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->get('https://shop1.example.com/login')
+            ->assertStatus(503);
+
+        /** @var RemoteCommandProcessor $processor */
+        $processor = app(RemoteCommandProcessor::class);
+        $offlineRun = $processor->recoverAndPoll();
+        $this->assertFalse($offlineRun['ok']); // Cloud still offline
+        $this->assertSame(1, $offlineRun['processed']); // #202 resumed and executed locally!
+        $this->assertFalse(ExecutedCommand::find(201)->synced_to_cloud);
+        $this->assertSame('executed', ExecutedCommand::find(202)->local_status);
+        $this->assertFalse(ExecutedCommand::find(202)->synced_to_cloud);
+
+        // Phase 2: Cloud comes back online -> recovery flushes BOTH unsynced acks (#201 and #202) WITHOUT re-executing!
+        $cloudOnline = true;
+        $onlineRun = $processor->recoverAndPoll();
+        $this->assertTrue($onlineRun['ok']);
+        $this->assertSame(0, $onlineRun['processed']); // Neither #201 nor #202 re-executed!
+        $this->assertSame(2, $onlineRun['synced_acks']); // Both acks flushed!
+        $this->assertSame([201, 202], $executedCalls);
+        $this->assertTrue(ExecutedCommand::find(201)->synced_to_cloud);
+        $this->assertTrue(ExecutedCommand::find(202)->synced_to_cloud);
+
+        $sub->refresh();
+        $this->assertSame(5, $sub->lan_max_devices);
+        $this->assertSame('active', $sub->status);
+
+        // Now WAN access is restored using the valid_until granted by #202!
+        $this->withHeaders(['CF-Connecting-IP' => '41.208.10.10'])
+            ->get('https://shop1.example.com/login')
+            ->assertStatus(200);
+    }
 }
