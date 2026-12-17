@@ -41,31 +41,14 @@ class LicenseController extends Controller
         return back()->with('error', 'مفتاح التفعيل غير صحيح، يرجى التأكد والمحاولة مرة أخرى.');
     }
 
-    public function developer(Request $request)
-    {
-        if (!$request->session()->get('developer_backdoor')) {
-            return redirect('/');
-        }
-
-        $deviceId = $this->licenseService->getHardwareId();
-        $expectedKey = $this->licenseService->generateLicenseKey($deviceId);
-
-        return Inertia::render('License/Developer', [
-            'deviceId' => $deviceId,
-            'expectedKey' => $expectedKey,
-            'isLicensed' => $this->licenseService->isLicensed(),
-        ]);
-    }
-
     public function deactivate(Request $request)
     {
-        if (!$request->session()->get('developer_backdoor')) {
-            return redirect('/');
+        if (!$request->user() || !$request->user()->hasRole('super-admin')) {
+            abort(403);
         }
 
         $this->licenseService->deactivate();
         Cache::forget('is_system_licensed');
-        $request->session()->forget('developer_backdoor');
 
         return redirect()->route('license.index')->with('success', 'تم إلغاء التفعيل بنجاح! النظام الآن عاد لحالة القفل.');
     }

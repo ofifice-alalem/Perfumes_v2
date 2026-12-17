@@ -39,4 +39,13 @@ return [
         'url' => env('PRINTER_BRIDGE_URL', 'http://127.0.0.1:9124'),
     ],
 
+    'subscription' => [
+        'url' => rtrim((string) env('SUBSCRIPTION_API_URL', 'http://localhost:5173'), '/'),
+        'public_keys' => env('SUBSCRIPTION_PUBLIC_KEYS', ''),
+        'public_key' => env('SUBSCRIPTION_PUBLIC_KEY', ''),
+        'public_key_id' => env('SUBSCRIPTION_PUBLIC_KEY_ID', 'k1'),
+        'timeout' => (int) env('SUBSCRIPTION_HTTP_TIMEOUT', 10),
+        'clock_skew_seconds' => (int) env('SUBSCRIPTION_CLOCK_SKEW_SECONDS', 60),
+    ],
+
 ];

@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ExecutedCommand;
+use App\Services\Subscription\CloudSubscriptionClient;
+use App\Services\Subscription\RemoteCommandProcessor;
+use App\Services\Subscription\SubscriptionSignatureVerifier;
+use App\Services\Subscription\SubscriptionStateService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CloudSubscriptionController extends Controller
+{
+    public function __construct(
+        private SubscriptionStateService $stateService,
+        private RemoteCommandProcessor $commandProcessor,
+        private CloudSubscriptionClient $client,
+        private SubscriptionSignatureVerifier $verifier,
+    ) {}
+
+    public function index(): Response
+    {
+        $sub = $this->stateService->current();
+        $deviceId = $this->stateService->getDeviceId();
+
+        $recentCommands = ExecutedCommand::query()
+            ->orderByDesc('command_id')
+            ->limit(15)
+            ->get()
+            ->map(fn (ExecutedCommand $cmd) => [
+                'command_id' => $cmd->command_id,
+                'type' => $cmd->type,
+                'local_status' => $cmd->local_status,
+                'delivered_ack_sent' => $cmd->delivered_ack_sent,
+                'synced_to_cloud' => $cmd->synced_to_cloud,
+                'result' => $cmd->result,
+                'received_at' => $cmd->received_at?->toIso8601String(),
+                'executed_at' => $cmd->executed_at?->toIso8601String(),
+            ])
+            ->values();
+
+        return Inertia::render('Settings/Subscription', [
+            'deviceId' => $deviceId,
+            'deviceLast4' => substr($deviceId, -4),
+            'apiUrl' => $this->client->baseUrl(),
+            'hasPublicKey' => count($this->verifier->getConfiguredPublicKeys()) > 0,
+            'subscription' => $sub ? [
+                'id' => $sub->id,
+                'cloud_subscription_id' => $sub->cloud_subscription_id,
+                'cloud_client_id' => $sub->cloud_client_id,
+                'domain' => $sub->domain,
+                'masked_activation_code' => $sub->maskedActivationCode(),
+                'has_credentials' => $sub->hasCredentials(),
+                'binding_status' => $sub->binding_status,
+                'status' => $sub->status,
+                'lan_enabled' => $sub->lan_enabled,
+                'lan_max_devices' => $sub->lan_max_devices,
+                'wan_enabled' => $sub->wan_enabled,
+                'check_interval_minutes' => $sub->check_interval_minutes,
+                'starts_at' => $sub->starts_at?->toIso8601String(),
+                'expires_at' => $sub->expires_at?->toIso8601String(),
+                'valid_until' => $sub->valid_until?->toIso8601String(),
+                'next_check_at' => $sub->next_check_at?->toIso8601String(),
+                'last_checked_at' => $sub->last_checked_at?->toIso8601String(),
+                'last_trusted_server_at' => $sub->last_trusted_server_at?->toIso8601String(),
+                'last_wan_denial_reason' => $sub->last_wan_denial_reason,
+                'last_kill_switch_reason' => $sub->last_kill_switch_reason,
+                'pending_activation_request_id' => $sub->pending_activation_request_id,
+                'pending_activation_phone' => $sub->pending_activation_phone,
+                'pending_activation_client_name' => $sub->pending_activation_client_name,
+            ] : null,
+            'recentCommands' => $recentCommands,
+        ]);
+    }
+
+    public function submitOnboarding(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:50'],
+            'client_name' => ['nullable', 'string', 'max:191'],
+        ]);
+
+        $res = $this->stateService->submitOnboardingRequest(
+            $validated['phone'],
+            $validated['client_name'] ?? null
+        );
+
+        return back()->with($res['ok'] ? 'success' : 'error', $res['message']);
+    }
+
+    public function checkOnboardingStatus(): JsonResponse
+    {
+        $res = $this->stateService->checkOnboardingStatus();
+
+        return response()->json($res, $res['ok'] ? 200 : 422);
+    }
+
+    public function confirmOnboarding(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'pairing_code' => ['required', 'string', 'max:64'],
+        ]);
+
+        $res = $this->stateService->confirmOnboarding($validated['pairing_code']);
+
+        if ($res['ok'] && ($res['pending_commands_count'] ?? 0) > 0) {
+            $this->commandProcessor->recoverAndPoll();
+        }
+
+        return back()->with($res['ok'] ? 'success' : 'error', $res['message']);
+    }
+
+    public function saveCredentials(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'domain' => ['required', 'string', 'max:255'],
+            'activation_code' => ['required', 'string', 'max:128'],
+        ]);
+
+        $res = $this->stateService->saveCredentialsAndSync(
+            $validated['domain'],
+            $validated['activation_code']
+        );
+
+        if ($res['ok'] && ($res['pending_commands_count'] ?? 0) > 0) {
+            $this->commandProcessor->recoverAndPoll();
+        }
+
+        return back()->with($res['ok'] ? 'success' : 'error', $res['message']);
+    }
+
+    public function sync(): RedirectResponse
+    {
+        $res = $this->stateService->syncSubscription();
+
+        if ($res['ok'] && ($res['pending_commands_count'] ?? 0) > 0) {
+            $this->commandProcessor->recoverAndPoll();
+        }
+
+        return back()->with($res['ok'] ? 'success' : 'error', $res['message']);
+    }
+
+    public function wanCheck(): RedirectResponse
+    {
+        $res = $this->stateService->performRemoteWanCheck();
+
+        if (($res['pending_commands_count'] ?? 0) > 0) {
+            $this->commandProcessor->recoverAndPoll();
+        }
+
+        return back()->with($res['allowed'] ? 'success' : 'error', $res['message']);
+    }
+
+    public function pollCommands(): RedirectResponse
+    {
+        $res = $this->commandProcessor->recoverAndPoll();
+
+        if ($res['ok']) {
+            $summary = sprintf(
+                'تم فحص الأوامر بنجاح (مُنفّذة: %d، تأكيدات متزامنة: %d، مرفوضة التوقيع: %d).',
+                $res['processed'],
+                $res['synced_acks'],
+                $res['rejected_signatures']
+            );
+
+            return back()->with('success', $summary);
+        }
+
+        return back()->with('error', $res['message']);
+    }
+}

@@ -79,7 +79,7 @@ class SetupWizardController extends Controller
         $request->validate([
             'db_host'     => 'required|string',
             'db_port'     => 'required|numeric',
-            'db_database' => 'required|string',
+            'db_database' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_]+$/'],
             'db_username' => 'required|string',
             'db_password' => 'nullable|string',
         ]);
@@ -98,8 +98,9 @@ class SetupWizardController extends Controller
                 PDO::ATTR_TIMEOUT => 4,
             ]);
 
-            // التحقق من وجود قاعدة البيانات أو إنشاؤها إن لم تكن موجودة
-            $stmt = $pdo->query("SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '{$database}'");
+            // التحقق من وجود قاعدة البيانات أو إنشاؤها إن لم تكن موجودة (باسم مُتحقّق منه واستعلام مُجهّز)
+            $stmt = $pdo->prepare('SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?');
+            $stmt->execute([$database]);
             $exists = (bool)$stmt->fetchColumn();
 
             if (!$exists) {

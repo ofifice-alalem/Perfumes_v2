@@ -29,6 +29,8 @@ use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ThermalReceiptController;
 use App\Http\Controllers\NodeThermalPrinterController;
+use App\Http\Controllers\CloudSubscriptionController;
+use App\Http\Controllers\LanDeviceController;
 use App\Http\Controllers\SetupWizardController;
 
 // ─── Setup Wizard (First-Run Configuration) ──────────────────────────────────
@@ -83,6 +85,23 @@ Route::middleware('auth')->group(function () {
         Route::post('/start-first',  [PeriodController::class, 'startFirst'])->name('start-first');
         Route::get('/{id}/snapshot', [PeriodController::class, 'snapshot'])->whereNumber('id')->name('snapshot');
         Route::delete('/{id}/purge', [PeriodController::class, 'purge'])   ->whereNumber('id')->name('purge');
+    });
+
+    // ── الاشتراك السحابي وأجهزة الشبكة المحلية — super-admin فقط ─────────────
+    Route::middleware('role:super-admin')->prefix('settings')->group(function () {
+        Route::get('subscription', [CloudSubscriptionController::class, 'index'])->name('subscription.index');
+        Route::post('subscription/onboarding/submit', [CloudSubscriptionController::class, 'submitOnboarding'])->name('subscription.onboarding.submit');
+        Route::post('subscription/onboarding/status', [CloudSubscriptionController::class, 'checkOnboardingStatus'])->name('subscription.onboarding.status');
+        Route::post('subscription/onboarding/confirm', [CloudSubscriptionController::class, 'confirmOnboarding'])->name('subscription.onboarding.confirm');
+        Route::post('subscription/credentials', [CloudSubscriptionController::class, 'saveCredentials'])->name('subscription.credentials.save');
+        Route::post('subscription/sync', [CloudSubscriptionController::class, 'sync'])->name('subscription.sync');
+        Route::post('subscription/wan-check', [CloudSubscriptionController::class, 'wanCheck'])->name('subscription.wan-check');
+        Route::post('subscription/poll-commands', [CloudSubscriptionController::class, 'pollCommands'])->name('subscription.poll-commands');
+
+        Route::get('lan-devices', [LanDeviceController::class, 'index'])->name('lan-devices.index');
+        Route::post('lan-devices', [LanDeviceController::class, 'store'])->name('lan-devices.store');
+        Route::put('lan-devices/{lanDevice}', [LanDeviceController::class, 'update'])->whereNumber('lanDevice')->name('lan-devices.update');
+        Route::delete('lan-devices/{lanDevice}', [LanDeviceController::class, 'destroy'])->whereNumber('lanDevice')->name('lan-devices.destroy');
     });
 
     // ── إدارة النظام — super-admin + admin ──────────────────────────────────

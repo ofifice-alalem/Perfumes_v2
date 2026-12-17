@@ -28,6 +28,7 @@ RUN apk add --no-cache \
     unzip \
     icu-dev \
     oniguruma-dev \
+    libsodium-dev \
     zlib
 
 # تثبيت إضافات PHP الضرورية (تم استخدام PHP 8.3 لضمان توافقية كاملة مع مكتبات الإكسل OpenSpout)
@@ -38,7 +39,8 @@ RUN docker-php-ext-install -j$(nproc) \
     zip \
     gd \
     intl \
-    opcache
+    opcache \
+    sodium
 
 # إعدادات تحسين الأداء OPcache
 RUN { \
@@ -78,4 +80,4 @@ RUN php artisan package:discover --ansi
 EXPOSE 80
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["sh", "-c", "php-fpm -D && nginx -g 'daemon off;'"]
+CMD ["sh", "-c", "php-fpm -D && (php artisan schedule:work --no-interaction >/var/www/html/storage/logs/scheduler.log 2>&1 &) && nginx -g 'daemon off;'"]
