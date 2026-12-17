@@ -13,7 +13,8 @@ class NetworkAccessClassifier
 
     public const CHANNEL_WAN = 'wan';
 
-    private ?string $cachedDockerGatewayIp = null;
+    /** @var list<string> */
+    private array $cachedDockerGatewayIps = [];
 
     private bool $dockerGatewayResolved = false;
 
@@ -260,29 +261,94 @@ class NetworkAccessClassifier
             return true;
         }
 
-        // 2. Single host-gateway IP resolved from host.docker.internal (enabled only in Docker)
+        // 2. Host-gateway IPs resolved from host.docker.internal and (inside Docker) the container's bridge default gateway
         if (!config('services.subscription.allow_docker_host_gateway', false)) {
             return false;
         }
 
-        $gatewayIp = $this->resolveDockerHostGatewayIp();
-
-        return $gatewayIp !== null && $gatewayIp === $ip;
+        return in_array($ip, $this->resolveDockerHostGatewayIps(), true);
     }
 
-    private function resolveDockerHostGatewayIp(): ?string
+    /**
+     * Resolves the exact Docker host-gateway IP(s) for the current container:
+     * - host.docker.internal (covers Docker Desktop Windows/Mac and default docker0 bridge)
+     * - Container's own Linux bridge default route gateway from /proc/net/route (covers custom
+     *   Docker Compose bridge networks such as 172.18.0.1 where host.docker.internal is 172.17.0.1).
+     *
+     * Only reads /proc/net/route when running inside a Docker container (/.dockerenv present)
+     * so bare-metal LAN routers are NEVER treated as localhost gateways.
+     *
+     * @return list<string>
+     */
+    private function resolveDockerHostGatewayIps(): array
     {
         if ($this->dockerGatewayResolved) {
-            return $this->cachedDockerGatewayIp;
+            return $this->cachedDockerGatewayIps;
         }
 
         $this->dockerGatewayResolved = true;
+        $gateways = [];
+
         $resolved = @gethostbyname('host.docker.internal');
         if (is_string($resolved) && $resolved !== 'host.docker.internal' && filter_var($resolved, FILTER_VALIDATE_IP) !== false) {
-            $this->cachedDockerGatewayIp = $resolved;
+            $gateways[] = $resolved;
         }
 
-        return $this->cachedDockerGatewayIp;
+        if (@file_exists('/.dockerenv')) {
+            $routeGateway = $this->parseLinuxDefaultRouteGateway('/proc/net/route');
+            if ($routeGateway !== null && $this->isPrivateLanIp($routeGateway)) {
+                $gateways[] = $routeGateway;
+            }
+        }
+
+        $this->cachedDockerGatewayIps = array_values(array_unique($gateways));
+
+        return $this->cachedDockerGatewayIps;
+    }
+
+    /**
+     * Parses the IPv4 default route gateway (destination 00000000) from Linux /proc/net/route.
+     */
+    public function parseLinuxDefaultRouteGateway(string $routeFilePath): ?string
+    {
+        if (!@is_readable($routeFilePath)) {
+            return null;
+        }
+
+        $lines = @file($routeFilePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($lines)) {
+            return null;
+        }
+
+        foreach ($lines as $index => $line) {
+            if ($index === 0) {
+                continue; // Header row
+            }
+            $fields = preg_split('/\s+/', trim($line));
+            if (!is_array($fields) || count($fields) < 3) {
+                continue;
+            }
+            if ($fields[1] !== '00000000') {
+                continue;
+            }
+            $hex = strtoupper($fields[2]);
+            if (strlen($hex) !== 8 || !ctype_xdigit($hex)) {
+                continue;
+            }
+            // /proc/net/route stores IPv4 addresses in host byte order (little-endian on x86_64/arm64)
+            $bytes = [
+                hexdec(substr($hex, 6, 2)),
+                hexdec(substr($hex, 4, 2)),
+                hexdec(substr($hex, 2, 2)),
+                hexdec(substr($hex, 0, 2)),
+            ];
+            $ip = implode('.', $bytes);
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && $ip !== '0.0.0.0') {
+                return $ip;
+            }
+        }
+
+        return null;
     }
 
     private function normalizeHost(string $host): string

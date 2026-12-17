@@ -153,6 +153,18 @@ class NetworkAccessSecurityTest extends TestCase
             ->withServerVariables(['REMOTE_ADDR' => '172.18.0.1'])
             ->get('http://192.168.1.10/login')
             ->assertStatus(403);
+
+        // 4. Verify Linux /proc/net/route parser decodes custom Docker Compose bridge gateway (010012AC -> 172.18.0.1)
+        $tmpRoute = tempnam(sys_get_temp_dir(), 'route_');
+        file_put_contents($tmpRoute, "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+            . "eth0\t00000000\t010012AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+            . "eth0\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n");
+        try {
+            $classifier = app(\App\Services\Subscription\NetworkAccessClassifier::class);
+            $this->assertSame('172.18.0.1', $classifier->parseLinuxDefaultRouteGateway($tmpRoute));
+        } finally {
+            @unlink($tmpRoute);
+        }
     }
 
     public function test_lan_fails_closed_when_lan_devices_table_is_missing_while_localhost_still_works(): void

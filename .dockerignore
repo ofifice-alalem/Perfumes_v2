@@ -1,5 +1,9 @@
 .git
 .github
+.agents
+.env
+.env.*
+!.env.example
 vendor
 node_modules
 deploy_package/perfumes_bundle_offline.tar
