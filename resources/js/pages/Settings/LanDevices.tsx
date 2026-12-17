@@ -3,7 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { AdminFlashAlert } from '@/components/admin';
-import { ArrowRight, Cloud, Network, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Cloud, Network, Plus, Power, Trash2 } from 'lucide-react';
 
 interface RoleOption {
     id: number;
@@ -85,6 +85,19 @@ export default function LanDevicesSettings({
                 onSuccess: () => resetForm(),
             });
         }
+    };
+
+    const handleToggleActive = (device: LanDeviceItem) => {
+        router.put(
+            `/settings/lan-devices/${device.id}`,
+            {
+                device_name: device.device_name,
+                ip_address: device.ip_address,
+                is_active: !device.is_active,
+                role_ids: device.roles.map((r) => r.id),
+            },
+            { preserveScroll: true }
+        );
     };
 
     const handleDelete = (device: LanDeviceItem) => {
@@ -243,13 +256,16 @@ export default function LanDevicesSettings({
                                 </p>
                             ) : (
                                 <div className="divide-y divide-borderSubtle">
-                                    {devices.map((device) => (
+                                    {devices.map((device, index) => (
                                         <div
                                             key={device.id}
                                             className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                                         >
                                             <div>
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded border border-borderSubtle text-muted-foreground">
+                                                        #{index + 1}
+                                                    </span>
                                                     <span className="font-bold text-sm">{device.device_name}</span>
                                                     <span dir="ltr" className="font-mono text-xs px-2 py-0.5 rounded bg-muted">
                                                         {device.ip_address}
@@ -273,6 +289,26 @@ export default function LanDevicesSettings({
                                             </div>
 
                                             <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleActive(device)}
+                                                    disabled={!device.is_active && (!lanEnabled || activeDevicesCount >= lanMaxDevices)}
+                                                    title={
+                                                        !device.is_active && activeDevicesCount >= lanMaxDevices
+                                                            ? 'أطفئ جهازاً آخر أولاً لتفعيل هذا الجهاز ضمن حد الباقة'
+                                                            : device.is_active
+                                                              ? 'تعطيل الجهاز مؤقتاً'
+                                                              : 'تفعيل الجهاز'
+                                                    }
+                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-control border text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed ${
+                                                        device.is_active
+                                                            ? 'border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10'
+                                                            : 'border-success/40 text-success hover:bg-success/10'
+                                                    }`}
+                                                >
+                                                    <Power className="w-3.5 h-3.5" />
+                                                    <span>{device.is_active ? 'تعطيل' : 'تفعيل'}</span>
+                                                </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => startEdit(device)}

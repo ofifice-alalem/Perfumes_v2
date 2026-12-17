@@ -16,6 +16,10 @@ class LanDeviceController extends Controller
     public function index(): Response
     {
         $sub = RemoteSubscription::current();
+        if ($sub && $sub->lan_enabled) {
+            LanDevice::enforceQuota($sub->lan_max_devices);
+        }
+
         $devices = LanDevice::with('roles:id,name')
             ->orderBy('id')
             ->get()
@@ -100,6 +104,11 @@ class LanDeviceController extends Controller
         ]);
 
         $willBeActive = (bool) ($validated['is_active'] ?? false);
+        $lanEnabled = $sub ? $sub->lan_enabled : true;
+
+        if ($willBeActive && !$lanEnabled) {
+            return back()->with('error', 'خدمة الشبكة المحلية (LAN) معطّلة في باقتك الحالية.');
+        }
 
         if ($willBeActive && !$lanDevice->is_active) {
             $activeCount = LanDevice::where('is_active', true)->count();

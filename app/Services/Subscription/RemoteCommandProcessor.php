@@ -3,6 +3,7 @@
 namespace App\Services\Subscription;
 
 use App\Models\ExecutedCommand;
+use App\Models\LanDevice;
 use App\Models\RemoteSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -397,7 +398,14 @@ class RemoteCommandProcessor
             $sub->next_check_at = $this->toStorageTime($serverTime->addMinutes($checkIntervalMinutes));
         }
 
-        return "Applied sync_package #{$commandId} locally (status={$status}, wan=" . ($wanEnabled ? 'enabled' : 'disabled') . ", lan_max={$maxLanDevices})";
+        $deactivatedExcess = $lanEnabled ? LanDevice::enforceQuota($maxLanDevices) : 0;
+
+        $summary = "Applied sync_package #{$commandId} locally (status={$status}, wan=" . ($wanEnabled ? 'enabled' : 'disabled') . ", lan_max={$maxLanDevices})";
+        if ($deactivatedExcess > 0) {
+            $summary .= " [deactivated {$deactivatedExcess} excess LAN device(s)]";
+        }
+
+        return $summary;
     }
 
     /**

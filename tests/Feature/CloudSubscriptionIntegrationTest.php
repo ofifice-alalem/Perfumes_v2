@@ -776,4 +776,144 @@ class CloudSubscriptionIntegrationTest extends TestCase
         $this->assertTrue($executed->delivered_ack_sent);
         $this->assertTrue($executed->synced_to_cloud);
     }
+
+    public function test_lan_quota_downgrade_swap_and_upgrade_preserves_user_selection_without_reordering(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        $sub = RemoteSubscription::create([
+            'cloud_subscription_id' => 10,
+            'cloud_client_id' => 3,
+            'domain' => 'shop1.example.com',
+            'activation_code' => 'ACT-1234567890',
+            'binding_status' => 'bound',
+            'status' => 'active',
+            'lan_enabled' => true,
+            'lan_max_devices' => 6,
+            'wan_enabled' => true,
+            'check_interval_minutes' => 15,
+            'valid_until' => $now->addMinutes(15),
+        ]);
+
+        $devices = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $devices[$i] = LanDevice::create([
+                'device_name' => "كاشير {$i}",
+                'ip_address' => "192.168.1." . (10 + $i),
+                'is_active' => true,
+            ]);
+        }
+
+        // 1. Downgrade 6 -> 3 via sync_package: only first 3 active stay active, #4..#6 auto-deactivated (not deleted)
+        $downgradeTo3 = $this->signCommand(
+            501,
+            10,
+            'sync_package',
+            [
+                'subscriptionId' => 10,
+                'clientId' => 3,
+                'status' => 'active',
+                'startsAt' => $now->subDay()->format('Y-m-d\TH:i:s.v\Z'),
+                'expiresAt' => $now->addDays(30)->format('Y-m-d\TH:i:s.v\Z'),
+                'lan' => ['enabled' => true, 'maxDevices' => 3],
+                'wan' => ['enabled' => true, 'checkIntervalMinutes' => 15],
+            ],
+            $now->format('Y-m-d\TH:i:s.v\Z'),
+            $now->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        // 2. Upgrade 3 -> 5 via sync_package (after user swapped #3 off and #6 on)
+        $later1 = $now->addSeconds(5);
+        $upgradeTo5 = $this->signCommand(
+            502,
+            10,
+            'sync_package',
+            [
+                'subscriptionId' => 10,
+                'clientId' => 3,
+                'status' => 'active',
+                'startsAt' => $now->subDay()->format('Y-m-d\TH:i:s.v\Z'),
+                'expiresAt' => $now->addDays(30)->format('Y-m-d\TH:i:s.v\Z'),
+                'lan' => ['enabled' => true, 'maxDevices' => 5],
+                'wan' => ['enabled' => true, 'checkIntervalMinutes' => 15],
+            ],
+            $later1->format('Y-m-d\TH:i:s.v\Z'),
+            $later1->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        // 3. Downgrade 5 -> 2 via sync_package: from active [#1, #2, #6], only #1 and #2 stay active; #6 deactivated
+        $later2 = $now->addSeconds(10);
+        $downgradeTo2 = $this->signCommand(
+            503,
+            10,
+            'sync_package',
+            [
+                'subscriptionId' => 10,
+                'clientId' => 3,
+                'status' => 'active',
+                'startsAt' => $now->subDay()->format('Y-m-d\TH:i:s.v\Z'),
+                'expiresAt' => $now->addDays(30)->format('Y-m-d\TH:i:s.v\Z'),
+                'lan' => ['enabled' => true, 'maxDevices' => 2],
+                'wan' => ['enabled' => true, 'checkIntervalMinutes' => 15],
+            ],
+            $later2->format('Y-m-d\TH:i:s.v\Z'),
+            $later2->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        Http::fake([
+            'http://cloud.test/api/local/commands/pending' => Http::sequence()
+                ->push(['status' => 'ok', 'serverTime' => $now->format('Y-m-d\TH:i:s.v\Z'), 'data' => ['commands' => [$downgradeTo3]]], 200)
+                ->push(['status' => 'ok', 'serverTime' => $later1->format('Y-m-d\TH:i:s.v\Z'), 'data' => ['commands' => [$upgradeTo5]]], 200)
+                ->push(['status' => 'ok', 'serverTime' => $later2->format('Y-m-d\TH:i:s.v\Z'), 'data' => ['commands' => [$downgradeTo2]]], 200),
+            'http://cloud.test/api/local/commands/*/delivered' => Http::response(['status' => 'ok'], 200),
+            'http://cloud.test/api/local/commands/*/executed' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        /** @var RemoteCommandProcessor $processor */
+        $processor = app(RemoteCommandProcessor::class);
+
+        // Step 1: Downgrade 6 -> 3
+        $processor->recoverAndPoll();
+        $this->assertSame(6, LanDevice::count()); // Nothing deleted
+        $this->assertSame(
+            [$devices[1]->id, $devices[2]->id, $devices[3]->id],
+            LanDevice::where('is_active', true)->orderBy('id')->pluck('id')->all()
+        );
+
+        // Device #3 allowed, device #6 blocked
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.13'])->get('http://192.168.1.10/login')->assertStatus(200);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.16'])->get('http://192.168.1.10/login')->assertStatus(403);
+
+        // Step 2: Owner disables #3 and enables #6 -> active are now [#1, #2, #6]
+        $devices[3]->refresh()->update(['is_active' => false]);
+        $devices[6]->refresh()->update(['is_active' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.16'])->get('http://192.168.1.10/login')->assertStatus(200);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.13'])->get('http://192.168.1.10/login')->assertStatus(403);
+
+        // Step 3: Upgrade 3 -> 5 -> MUST NOT re-order or deactivate #6, and MUST NOT auto-enable #3/#4/#5!
+        $processor->recoverAndPoll();
+        $sub->refresh();
+        $this->assertSame(5, $sub->lan_max_devices);
+        $this->assertSame(
+            [$devices[1]->id, $devices[2]->id, $devices[6]->id],
+            LanDevice::where('is_active', true)->orderBy('id')->pluck('id')->all()
+        );
+        // Device #6 STILL works immediately with zero interruption!
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.16'])->get('http://192.168.1.10/login')->assertStatus(200);
+
+        // Step 4: Downgrade 5 -> 2 -> keeps first 2 active (#1, #2) and deactivates #6
+        $processor->recoverAndPoll();
+        $this->assertSame(
+            [$devices[1]->id, $devices[2]->id],
+            LanDevice::where('is_active', true)->orderBy('id')->pluck('id')->all()
+        );
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.16'])->get('http://192.168.1.10/login')->assertStatus(403);
+
+        // Step 5: Defense-in-depth — even if DB is manually forced to have 3 active rows while max=2,
+        // CheckExternalHost STILL blocks the 3rd active device at runtime!
+        $devices[6]->refresh()->update(['is_active' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.11'])->get('http://192.168.1.10/login')->assertStatus(200);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.12'])->get('http://192.168.1.10/login')->assertStatus(200);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.16'])->get('http://192.168.1.10/login')->assertStatus(403);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Subscription;
 
+use App\Models\LanDevice;
 use App\Models\RemoteSubscription;
 use App\Services\LicenseService;
 use Carbon\CarbonImmutable;
@@ -363,6 +364,10 @@ class SubscriptionStateService
             }
 
             $record->save();
+
+            if ($record->lan_enabled) {
+                LanDevice::enforceQuota($record->lan_max_devices);
+            }
         });
 
         $this->forgetWanCache();
@@ -581,6 +586,10 @@ class SubscriptionStateService
             $record->key_id = is_string($envelope->keyId ?? null) ? $envelope->keyId : $record->key_id;
             $record->signature = is_string($envelope->signature ?? null) ? $envelope->signature : $record->signature;
             $record->save();
+
+            if ($record->lan_enabled) {
+                LanDevice::enforceQuota($record->lan_max_devices);
+            }
         });
 
         $this->forgetWanCache();

@@ -93,6 +93,10 @@ class CheckExternalHost
                 ->where('ip_address', $clientIp)
                 ->where('is_active', true)
                 ->first();
+
+            $allowedIds = ($device && $subscription)
+                ? LanDevice::allowedActiveIds($subscription->lan_max_devices)
+                : null;
         } catch (Throwable $e) {
             Log::error("LAN access blocked (fail-closed) due to database error: {$e->getMessage()}");
 
@@ -110,6 +114,14 @@ class CheckExternalHost
                 $request,
                 $clientIp,
                 'هذا الجهاز غير مسجّل أو غير مفعّل ضمن أجهزة الشبكة المحلية المصرح بها.'
+            );
+        }
+
+        if ($allowedIds !== null && !in_array((int) $device->id, $allowedIds, true)) {
+            return $this->denyLan(
+                $request,
+                $clientIp,
+                "تم تجاوز الحد الأقصى لأجهزة الشبكة المحلية المسموح بها في باقتك الحالية ({$subscription->lan_max_devices} جهاز/أجهزة)."
             );
         }
 
