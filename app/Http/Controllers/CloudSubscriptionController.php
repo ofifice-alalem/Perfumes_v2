@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ExecutedCommand;
+use App\Models\LanDevice;
 use App\Services\Subscription\CloudSubscriptionClient;
 use App\Services\Subscription\RemoteCommandProcessor;
 use App\Services\Subscription\SubscriptionSignatureVerifier;
@@ -44,12 +45,34 @@ class CloudSubscriptionController extends Controller
             ])
             ->values();
 
+        $envelopeData = is_array($sub?->signed_envelope_json) ? ($sub->signed_envelope_json['data'] ?? []) : [];
+        $envelopeClient = is_array($envelopeData['client'] ?? null) ? $envelopeData['client'] : [];
+        $envelopeSub = is_array($envelopeData['subscription'] ?? null) ? $envelopeData['subscription'] : [];
+
+        $clientProfile = [
+            'id' => $envelopeClient['id'] ?? $sub?->cloud_client_id,
+            'name' => $envelopeClient['name'] ?? $sub?->pending_activation_client_name,
+            'phone' => $envelopeClient['phone'] ?? $sub?->pending_activation_phone,
+            'email' => $envelopeClient['email'] ?? null,
+            'status' => $envelopeClient['status'] ?? null,
+        ];
+
+        $activeLanDevicesCount = LanDevice::where('is_active', true)->count();
+        $totalLanDevicesCount = LanDevice::count();
+
         return Inertia::render('Settings/Subscription', [
             'deviceLast4' => substr($deviceId, -4),
             'hasPublicKey' => count($this->verifier->getConfiguredPublicKeys()) > 0,
             'justActivated' => (bool) session('subscription_just_activated', false),
+            'clientProfile' => $clientProfile,
+            'lanStats' => [
+                'active' => $activeLanDevicesCount,
+                'total' => $totalLanDevicesCount,
+            ],
             'subscription' => $sub ? [
                 'id' => $sub->id,
+                'cloud_subscription_id' => $sub->cloud_subscription_id,
+                'package_name' => is_string($envelopeSub['packageName'] ?? null) ? $envelopeSub['packageName'] : null,
                 'domain' => $sub->domain,
                 'masked_activation_code' => $sub->maskedActivationCode(),
                 'has_credentials' => $sub->hasCredentials(),

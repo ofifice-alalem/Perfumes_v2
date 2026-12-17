@@ -34,6 +34,10 @@ class LanDeviceController extends Controller
 
         $roles = Role::query()->orderBy('id')->get(['id', 'name']);
 
+        $envelopeData = is_array($sub?->signed_envelope_json) ? ($sub->signed_envelope_json['data'] ?? []) : [];
+        $envelopeClient = is_array($envelopeData['client'] ?? null) ? $envelopeData['client'] : [];
+        $envelopeSub = is_array($envelopeData['subscription'] ?? null) ? $envelopeData['subscription'] : [];
+
         return Inertia::render('Settings/LanDevices', [
             'devices' => $devices,
             'roles' => $roles,
@@ -41,6 +45,12 @@ class LanDeviceController extends Controller
             'lanMaxDevices' => $sub ? $sub->lan_max_devices : 0,
             'activeDevicesCount' => LanDevice::where('is_active', true)->count(),
             'hasSubscription' => $sub !== null && $sub->hasCredentials(),
+            'subscriptionSummary' => $sub ? [
+                'domain' => $sub->domain,
+                'status' => $sub->status,
+                'package_name' => is_string($envelopeSub['packageName'] ?? null) ? $envelopeSub['packageName'] : null,
+                'client_name' => $envelopeClient['name'] ?? $sub->pending_activation_client_name,
+            ] : null,
         ]);
     }
 
