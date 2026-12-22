@@ -630,7 +630,25 @@ class AiReportRepository
             }
 
             if ($hasDates) {
-                $r = $this->periodDebtRows('customer', $dateFrom, $dateTo, (int) $customer->id)->first();
+                if ((int) $customer->id === 1) {
+                    $agg = DB::table('invoices')
+                        ->where('customer_id', 1)
+                        ->whereNull('deleted_at')
+                        ->when($dateFrom, fn ($q) => $q->where('created_at', '>=', $dateFrom . ' 00:00:00'))
+                        ->when($dateTo, fn ($q) => $q->where('created_at', '<=', $dateTo . ' 23:59:59'))
+                        ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid')
+                        ->first();
+                    $r = [
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => 0.0,
+                        'unpaid_count' => 0,
+                    ];
+                } else {
+                    $r = $this->periodDebtRows('customer', $dateFrom, $dateTo, (int) $customer->id)->first();
+                }
 
                 return [
                     'mode' => 'single',
@@ -647,6 +665,31 @@ class AiReportRepository
                         'total_settlements' => $r['total_settlements'] ?? 0.0,
                         'total_debt' => $r['total_debt'] ?? 0.0,
                         'unpaid_invoices_count' => $r['unpaid_count'] ?? 0,
+                    ],
+                ];
+            }
+
+            // Walk-in/cash customer (id=1) is excluded from observer balance caching, so aggregate live from invoices.
+            if ((int) $customer->id === 1) {
+                $agg = DB::table('invoices')
+                    ->where('customer_id', 1)
+                    ->whereNull('deleted_at')
+                    ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid')
+                    ->first();
+
+                return [
+                    'mode' => 'single',
+                    'found' => true,
+                    'customer' => [
+                        'id' => 1,
+                        'name' => $customer->name,
+                        'phone' => $customer->phone,
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => 0.0,
+                        'unpaid_invoices_count' => 0,
                     ],
                 ];
             }
@@ -739,7 +782,25 @@ class AiReportRepository
             }
 
             if ($hasDates) {
-                $r = $this->periodDebtRows('supplier', $dateFrom, $dateTo, (int) $supplier->id)->first();
+                if ((int) $supplier->id === 1) {
+                    $agg = DB::table('purchases')
+                        ->where('supplier_id', 1)
+                        ->whereNull('deleted_at')
+                        ->when($dateFrom, fn ($q) => $q->where('created_at', '>=', $dateFrom . ' 00:00:00'))
+                        ->when($dateTo, fn ($q) => $q->where('created_at', '<=', $dateTo . ' 23:59:59'))
+                        ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid')
+                        ->first();
+                    $r = [
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => 0.0,
+                        'unpaid_count' => 0,
+                    ];
+                } else {
+                    $r = $this->periodDebtRows('supplier', $dateFrom, $dateTo, (int) $supplier->id)->first();
+                }
 
                 return [
                     'mode' => 'single',
@@ -756,6 +817,31 @@ class AiReportRepository
                         'total_settlements' => $r['total_settlements'] ?? 0.0,
                         'total_debt' => $r['total_debt'] ?? 0.0,
                         'unpaid_purchases_count' => $r['unpaid_count'] ?? 0,
+                    ],
+                ];
+            }
+
+            // Cash supplier (id=1) is excluded from observer balance caching, so aggregate live from purchases.
+            if ((int) $supplier->id === 1) {
+                $agg = DB::table('purchases')
+                    ->where('supplier_id', 1)
+                    ->whereNull('deleted_at')
+                    ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid')
+                    ->first();
+
+                return [
+                    'mode' => 'single',
+                    'found' => true,
+                    'supplier' => [
+                        'id' => 1,
+                        'name' => $supplier->name,
+                        'phone' => $supplier->phone,
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => 0.0,
+                        'unpaid_purchases_count' => 0,
                     ],
                 ];
             }
@@ -865,10 +951,10 @@ class AiReportRepository
         $paid  = round((float) ($row->total_paid ?? 0), 2);
         $due   = round((float) ($row->total_due ?? 0), 2);
 
-        // مورد محدد: المدفوع والمتبقي الفعليان (يشملان الدفعات غير المربوطة بفاتورة والمرتجعات والتسويات)
+        // مورد محدد (باستثناء المورد النقدي id=1 لأنه مسدَّد فوراً ولا تُحدَّث حقوله المخزنة):
         if ($supplierName) {
             $supplier = DB::table('suppliers')->where('name', $supplierName)->first();
-            if ($supplier) {
+            if ($supplier && (int) $supplier->id !== 1) {
                 if (!$dateFrom && !$dateTo) {
                     $paid = round((float) $supplier->total_paid, 2);
                     $due  = round((float) $supplier->total_debt, 2);

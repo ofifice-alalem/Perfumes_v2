@@ -14,7 +14,7 @@ from app.core.arabic import (
     normalize_name,
 )
 from app.core.base import ClarificationNeeded, DomainDefinition, ToolDefinition
-from app.core.registry import discover_domains, get_tool
+from app.core.registry import discover_domains, discover_tools, get_tool
 from app.llm import call_tool_llm
 
 

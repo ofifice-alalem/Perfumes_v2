@@ -268,6 +268,7 @@ test('ai debts api returns customer and supplier debts summary and single accoun
     ]);
 
     DB::table('suppliers')->insert([
+        'id' => 2,
         'name' => 'شركة النور للعطور',
         'phone' => '0911111111',
         'total_debt' => 1200,
