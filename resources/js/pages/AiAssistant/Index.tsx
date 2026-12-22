@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type FormEvent, type KeyboardEvent } from 'react';
 import { Head } from '@inertiajs/react';
+import { Menu, Volume2, VolumeX, Trash2, Moon, Sun } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import './mirage.css';
 
@@ -683,29 +684,50 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
         <header className="topbar">
           <div className="topbar-inner">
             <div className="brand-group">
-              <span className="brand" dir="ltr">PERFUMES // AI</span>
-              <span className="divider-v" aria-hidden="true" />
-              <span className="brand-sub">مساعد المبيعات المحلي · Perfumes_v2</span>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('app:open-sidebar'))}
+                className="outline-btn mobile-menu-btn"
+                aria-label="فتح القائمة الجانبية"
+                title="القائمة الجانبية"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <span className="brand desktop-only" dir="ltr">PERFUMES // AI</span>
+              <span className="divider-v desktop-only" aria-hidden="true" />
+              <span className="brand-sub desktop-only">مساعد المبيعات المحلي · Perfumes_v2</span>
             </div>
 
             <div className="header-actions">
               <button
                 type="button"
                 onClick={() => setSoundEnabled((v) => !v)}
-                className={`outline-btn ${soundEnabled ? 'active' : ''}`}
+                className={`outline-btn icon-responsive-btn ${soundEnabled ? 'active' : ''}`}
+                aria-label={soundEnabled ? 'إيقاف الصوت' : 'تشغيل الصوت'}
+                title={soundEnabled ? 'الصوت: تشغيل' : 'الصوت: إيقاف'}
               >
-                {soundEnabled ? 'الصوت: تشغيل' : 'الصوت: إيقاف'}
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                <span className="btn-label">{soundEnabled ? 'الصوت: تشغيل' : 'الصوت: إيقاف'}</span>
               </button>
-              <button type="button" onClick={clearChat} className="outline-btn">
-                مسح
+              <button
+                type="button"
+                onClick={clearChat}
+                className="outline-btn icon-responsive-btn"
+                aria-label="مسح المحادثة"
+                title="مسح"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span className="btn-label">مسح</span>
               </button>
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="outline-btn"
+                className="outline-btn icon-responsive-btn"
                 aria-label="تبديل المظهر"
+                title={isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}
               >
-                {isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <span className="btn-label">{isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}</span>
               </button>
             </div>
           </div>

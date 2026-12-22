@@ -933,3 +933,115 @@ html[data-visual-theme="legacy"][data-color-mode="dark"] .mirage-ai-root {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.mirage-ai-root .mobile-menu-btn {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .mirage-ai-root .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  .mirage-ai-root .desktop-only {
+    display: none;
+  }
+
+  .mirage-ai-root .icon-responsive-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .mirage-ai-root .icon-responsive-btn .btn-label {
+    display: none;
+  }
+
+  .mirage-ai-root .topbar-inner {
+    padding: 0 12px;
+  }
+
+  .mirage-ai-root .chat-shell {
+    padding: 14px 12px 12px;
+  }
+
+  .mirage-ai-root .composer-wrap {
+    padding: 10px 12px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mirage-ai-root .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    border-inline: 1px solid var(--divider);
+  }
+
+  .mirage-ai-root .kpi-box {
+    padding: 12px 12px !important;
+    gap: 5px;
+  }
+
+  .mirage-ai-root .kpi-box + .kpi-box {
+    border-inline-start: none;
+  }
+
+  .mirage-ai-root .kpi-box:nth-child(even) {
+    border-inline-start: 1px solid var(--divider);
+  }
+
+  .mirage-ai-root .kpi-box:nth-child(n + 3) {
+    border-top: 1px solid var(--divider);
+  }
+
+  .mirage-ai-root .kpi-value {
+    font-size: 19px;
+    gap: 4px;
+  }
+
+  .mirage-ai-root .kpi-unit {
+    font-size: 11px;
+  }
+
+  .mirage-ai-root .sellers-sections {
+    gap: 20px;
+  }
+
+  .mirage-ai-root .seller-section-head {
+    padding: 9px 10px;
+  }
+
+  .mirage-ai-root .seller-section-name {
+    font-size: 14.5px;
+  }
+
+  .mirage-ai-root .seller-section-total {
+    font-size: 16.5px;
+  }
+
+  .mirage-ai-root .sellers-grand-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+
+  .mirage-ai-root .sellers-grand-strip .num {
+    font-size: 20px;
+  }
+
+  .mirage-ai-root .bar-amount .kpi-num {
+    font-size: 18px;
+  }
+
+  .mirage-ai-root .send-btn {
+    min-width: 74px;
+    padding: 0 14px;
+  }
+}
