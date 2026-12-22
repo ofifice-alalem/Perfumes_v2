@@ -22,6 +22,8 @@ class AiAssistantController extends Controller
         'ack_stock.mp3',
         'ack_stock_details.mp3',
         'ack_debts.mp3',
+        'ack_supplier.mp3',
+        'ack_customer_debt.mp3',
         'ack_payment.mp3',
         'ack_today.mp3',
         'ack_yesterday.mp3',
@@ -52,10 +54,21 @@ class AiAssistantController extends Controller
             $request->session()->forget(self::SESSION_PENDING_KEY);
         }
 
+        $pendingEntity = null;
+        if (!empty($result['pending']['tool'])) {
+            $pendingEntity = match ($result['pending']['tool']) {
+                'get_supplier_debts' => 'supplier',
+                'get_customer_debts' => 'customer',
+                'get_product_stock' => 'stock',
+                default => 'product',
+            };
+        }
+
         return response()->json([
             'answer' => $result['answer'],
             'data' => $result['data'] ?? null,
             'needs_confirmation' => !empty($result['pending']),
+            'confirmation_entity' => $pendingEntity,
             'suggestions' => $result['suggestions'] ?? [],
         ]);
     }

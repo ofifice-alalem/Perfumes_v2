@@ -17,6 +17,7 @@ interface ChatMessage {
   content: string;
   data?: ReportPayload | null;
   needsConfirmation?: boolean;
+  confirmationEntity?: 'supplier' | 'customer' | 'product' | 'stock' | null;
   suggestions?: Array<{ label: string; query: string }>;
   timestamp: string;
   elapsedSec?: string;
@@ -35,6 +36,8 @@ const ACK_CLIPS: Record<string, string> = {
   'ack_stock.mp3': 'حسناً، سأقوم بجلب حالة المخزون.',
   'ack_stock_details.mp3': 'حسناً، سأقوم بجلب التفاصيل الكاملة لمخزون المنتج.',
   'ack_debts.mp3': 'حسناً، سأقوم بجلب تفاصيل الديون والحسابات.',
+  'ack_supplier.mp3': 'حسناً، سأقوم بجلب حساب المورد.',
+  'ack_customer_debt.mp3': 'حسناً، سأقوم بجلب حساب العميل.',
   'ack_payment.mp3': 'حسناً، سأقوم بجلب تفصيل وسائل الدفع.',
   'ack_today.mp3': 'حسناً، سأقوم بجلب مبيعات اليوم.',
   'ack_yesterday.mp3': 'حسناً، سأقوم بجلب مبيعات أمس.',
@@ -73,8 +76,18 @@ function formatTimeNow(): string {
   });
 }
 
-function pickAckClip(message: string): string {
-  const text = message.toLowerCase();
+function pickAckClip(
+  message: string,
+  pendingEntity?: 'supplier' | 'customer' | 'product' | 'stock' | null
+): string {
+  const text = message.toLowerCase().trim();
+  const isYes = ['نعم', 'اي', 'ايوة', 'ايوه', 'ايه', 'صح', 'تمام', 'موافق', 'yes', 'ok'].includes(text);
+  if (isYes && pendingEntity) {
+    if (pendingEntity === 'supplier') return 'ack_supplier.mp3';
+    if (pendingEntity === 'customer') return 'ack_customer_debt.mp3';
+    if (pendingEntity === 'stock') return 'ack_stock.mp3';
+    return 'ack_product.mp3';
+  }
   const isStockQuery =
     text.includes('مخزون') ||
     text.includes('رصيد') ||
@@ -100,15 +113,22 @@ function pickAckClip(message: string): string {
   if (isStockQuery) {
     return 'ack_stock.mp3';
   }
+  if (text.includes('المورد ') || text.includes('مورد ') || text.includes('للمورد ')) {
+    return 'ack_supplier.mp3';
+  }
+  if (
+    text.includes('حساب العميل') ||
+    text.includes('دين العميل') ||
+    text.includes('دين الزبون')
+  ) {
+    return 'ack_customer_debt.mp3';
+  }
   if (
     text.includes('ديون العملاء') ||
-    text.includes('دين العميل') ||
     text.includes('مديونية') ||
     text.includes('مديونيه') ||
     text.includes('ديون الموردين') ||
     text.includes('مستحقات') ||
-    text.includes('دين المورد') ||
-    text.includes('حساب العميل') ||
     text.includes('حساب المورد') ||
     text.includes('ذمم')
   ) {
@@ -865,8 +885,11 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
     }, stepMs);
   };
 
-  const playAck = (query: string) => {
-    const clip = pickAckClip(query);
+  const playAck = (
+    query: string,
+    pendingEntity?: 'supplier' | 'customer' | 'product' | 'stock' | null
+  ) => {
+    const clip = pickAckClip(query, pendingEntity);
     const audio = audioCacheRef.current[clip] ?? new Audio(`/audio/ai-assistant/${clip}`);
     audioCacheRef.current[clip] = audio;
 
@@ -886,11 +909,18 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
     }
   };
 
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (
+    text: string,
+    overrideEntity?: 'supplier' | 'customer' | 'product' | 'stock' | null
+  ) => {
     const clean = text.trim();
     if (!clean || loading) return;
 
-    playAck(clean);
+    const lastMsg = messages[messages.length - 1];
+    const activePendingEntity =
+      overrideEntity ?? (lastMsg?.needsConfirmation ? lastMsg.confirmationEntity : null);
+
+    playAck(clean, activePendingEntity);
     if (!userStoppedMicRef.current) stopVoiceCapture(true);
 
     const startedAt = performance.now();
@@ -933,6 +963,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
           content: answer,
           data: json.data ?? null,
           needsConfirmation: Boolean(json.needs_confirmation),
+          confirmationEntity: json.confirmation_entity ?? null,
           suggestions: Array.isArray(json.suggestions) ? json.suggestions : [],
           timestamp: formatTimeNow(),
           elapsedSec,
@@ -1094,9 +1125,13 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                         <button
                           type="button"
                           className="outline-btn active"
-                          onClick={() => void sendMessage('نعم')}
+                          onClick={() => void sendMessage('نعم', msg.confirmationEntity)}
                         >
-                          نعم، تأكيد
+                          {msg.confirmationEntity === 'supplier'
+                            ? 'نعم، هذا هو المورد'
+                            : msg.confirmationEntity === 'customer'
+                              ? 'نعم، هذا هو العميل'
+                              : 'نعم، هذا هو المنتج'}
                         </button>
                         <button
                           type="button"
