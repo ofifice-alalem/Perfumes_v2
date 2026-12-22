@@ -13,11 +13,13 @@ TOOL_ENDPOINTS: dict[str, str] = {
     "get_sales_by_payment_method": "/api/ai/reports/sales-by-payment",
     "get_product_sales_report": "/api/ai/reports/product-sales",
     "get_sellers_payment_breakdown": "/api/ai/reports/sellers-payment-breakdown",
+    "get_customers_sales_breakdown": "/api/ai/reports/customers-sales-breakdown",
     "get_product_stock": "/api/ai/reports/product-stock",
     "get_low_stock_products": "/api/ai/reports/low-stock",
     "get_customer_debts": "/api/ai/reports/customer-debts",
     "get_supplier_debts": "/api/ai/reports/supplier-debts",
     "get_purchases_report": "/api/ai/reports/purchases-summary",
+    "get_suppliers_purchases_breakdown": "/api/ai/reports/suppliers-purchases-breakdown",
     "get_product_purchases_report": "/api/ai/reports/product-purchases",
     "get_profit_summary": "/api/ai/reports/profit-summary",
 }

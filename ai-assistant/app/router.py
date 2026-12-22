@@ -56,7 +56,23 @@ TOOL_ALIASES: dict[str, str] = {
     "payment_breakdown": "get_sales_by_payment_method",
     "sellers_payment_breakdown": "get_sellers_payment_breakdown",
     "get_sellers_sales": "get_sellers_payment_breakdown",
+    "get_customer_sales_report": "get_sales_report",
+    "get_customer_sales": "get_sales_report",
+    "customers_sales_breakdown": "get_customers_sales_breakdown",
 }
+
+MULTI_CUSTOMER_SALES_PHRASES = (
+    "العملاء",
+    "للعملاء",
+    "الزبائن",
+    "للزبائن",
+    "الزباين",
+    "للزباين",
+    "كل عميل",
+    "لكل عميل",
+    "كل زبون",
+    "لكل زبون",
+)
 
 MULTI_SELLER_PHRASES = (
     "للبائعين",
@@ -570,8 +586,8 @@ def _extract_product_fragment(user_message: str) -> str | None:
 
 def _extract_supplier_fragment(user_message: str) -> str | None:
     match = re.search(
-        r"(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد)\s+(.+?)"
-        r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس|المنتج|منتج|للمنتج)\b"
+        r"(?<!كل\s)(?<!لكل\s)(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد)\s+(.+?)"
+        r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d+)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس|المنتج|منتج|للمنتج)\b"
         r"|[،,؟?!]|$)",
         user_message,
         re.IGNORECASE,
@@ -629,6 +645,34 @@ def _extract_purchases_intent(user_message: str) -> dict:
             "direct_reply": None,
         }
 
+    # 2b) All suppliers purchases breakdown ("كل مورد قداش اخذت منه", "الموردين الذين قمت بشراء منهم", "تفصيل مشتريات الموردين")
+    multi_supplier_phrases = (
+        "كل مورد",
+        "لكل مورد",
+        "من كل مورد",
+        "حسب المورد",
+        "حسب الموردين",
+        "تفصيل الموردين",
+        "تفاصيل الموردين",
+        "مشتريات الموردين",
+        "تفصيل مشتريات",
+        "توزيع المشتريات",
+        "الموردين",
+        "موردين",
+        "التجار",
+        "كل واحد",
+        "لكل واحد",
+    )
+    if not supplier_name and any(normalize_name(p).replace("ة", "ه") in norm_msg for p in multi_supplier_phrases):
+        args.pop("supplier_name", None)
+        return {
+            "tool": "get_suppliers_purchases_breakdown",
+            "domain": "purchases",
+            "args": args,
+            "needs_latest_year": needs_latest_year,
+            "direct_reply": None,
+        }
+
     # 3) General or supplier purchases summary
     if supplier_name:
         args["supplier_name"] = supplier_name
@@ -663,6 +707,32 @@ def extract_intent(user_message: str) -> dict:
         return _extract_debts_intent(user_message)
     if domain.name == "purchases":
         return _extract_purchases_intent(user_message)
+
+    # Fast deterministic route for plural customer sales breakdown (e.g. "تفاصيل مبيعات العملاء لشهر 7")
+    norm_msg = normalize_name(user_message).replace("ة", "ه")
+    if (
+        any(normalize_name(p).replace("ة", "ه") in norm_msg for p in MULTI_CUSTOMER_SALES_PHRASES)
+        and any(w in norm_msg for w in ("مبيعات", "المبيعات", "باع", "اشترى", "شرى", "فواتير", "تفصيل", "تفاصيل"))
+        and not any(w in norm_msg for w in ("ديون", "دين", "مديونيه", "مديونية", "مستحق"))
+    ):
+        current_year = date.today().year
+        explicit_year = extract_explicit_year(user_message)
+        dates = extract_date_range(user_message, latest_year_fn=lambda: current_year)
+        needs_latest_year = (
+            explicit_year is None
+            and bool(dates.get("date_from") or dates.get("date_to"))
+            and not any(w in norm_msg for w in RELATIVE_DATE_WORDS)
+        )
+        args = dict(dates)
+        if needs_latest_year:
+            args["needs_latest_year"] = True
+        return {
+            "tool": "get_customers_sales_breakdown",
+            "domain": "sales",
+            "args": args,
+            "needs_latest_year": needs_latest_year,
+            "direct_reply": None,
+        }
 
     allowed_tools = {t.name: t for t in domain.tools}
     tool_calls, metrics = call_tool_llm(user_message, list(domain.tools))

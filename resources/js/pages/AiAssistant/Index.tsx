@@ -128,6 +128,13 @@ function pickAckClip(
     text.includes('مشتريات') ||
     text.includes('فواتير الشراء') ||
     text.includes('اشترينا') ||
+    text.includes('اشتريت') ||
+    text.includes('شريت') ||
+    text.includes('شرينا') ||
+    text.includes('اخذت') ||
+    text.includes('أخذت') ||
+    text.includes('خذيت') ||
+    text.includes('خذينا') ||
     text.includes('شراء')
   ) {
     return 'ack_purchases.mp3';
@@ -742,6 +749,152 @@ function MirageReportCard({
     );
   }
 
+  if (tool === 'get_customers_sales_breakdown' && !Array.isArray(result)) {
+    const customers = (result.customers || []) as Array<{
+      customer_id: number;
+      customer_name: string;
+      phone?: string | null;
+      invoices_count: number;
+      total_sales: number;
+      total_paid: number;
+      total_due: number;
+    }>;
+    if (customers.length === 0) return null;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">
+            تفصيل مبيعات العملاء ({fmtInt(result.customers_count)} عميل)
+          </span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {filters?.date_from && filters?.date_to ? period : 'كل الفترات'}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="إجمالي المبيعات" value={fmtMoney(result.grand_total)} unit="دينار" accentClass="accent-magenta" />
+          <KpiBox label="عدد الفواتير" value={fmtInt(result.total_invoices)} unit="فاتورة" />
+          <KpiBox label="إجمالي المدفوع" value={fmtMoney(result.grand_paid)} unit="دينار" accentClass="accent-cyan" />
+          <KpiBox
+            label="المتبقي الآجل"
+            value={fmtMoney(result.grand_due)}
+            unit="دينار"
+            accentClass={Number(result.grand_due) > 0 ? 'accent-warning' : ''}
+          />
+        </div>
+
+        <div className="low-stock-list">
+          {customers.map((c) => (
+            <div key={c.customer_id} className="low-stock-row">
+              <div className="low-stock-info">
+                <span className="low-stock-name">{c.customer_name}</span>
+                <span className="low-stock-cat">
+                  {fmtInt(c.invoices_count)} فاتورة · المدفوع: {fmtMoney(c.total_paid)} دينار
+                  {Number(c.total_due) > 0 ? ` · المتبقي: ${fmtMoney(c.total_due)} دينار` : ''}
+                </span>
+              </div>
+              <div className="low-stock-meta">
+                <span className="low-stock-qty">
+                  <span className="kpi-num">{fmtMoney(c.total_sales)}</span>
+                  <span className="kpi-unit">دينار</span>
+                </span>
+                {onQuickQuery && (
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    onClick={() => {
+                      const dateSuffix =
+                        filters?.date_from && filters?.date_to
+                          ? ` من ${filters.date_from} إلى ${filters.date_to}`
+                          : '';
+                      onQuickQuery(`حساب العميل ${c.customer_name}${dateSuffix}`);
+                    }}
+                  >
+                    تفاصيل
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (tool === 'get_suppliers_purchases_breakdown' && !Array.isArray(result)) {
+    const suppliers = (result.suppliers || []) as Array<{
+      supplier_id: number;
+      supplier_name: string;
+      phone?: string | null;
+      purchases_count: number;
+      total_purchases: number;
+      total_paid: number;
+      total_due: number;
+    }>;
+    if (suppliers.length === 0) return null;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">
+            تفصيل مشتريات الموردين ({fmtInt(result.suppliers_count)} مورد)
+          </span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {filters?.date_from && filters?.date_to ? period : 'كل الفترات'}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="إجمالي المشتريات" value={fmtMoney(result.grand_total)} unit="دينار" accentClass="accent-magenta" />
+          <KpiBox label="فواتير الشراء" value={fmtInt(result.total_invoices)} unit="فاتورة" />
+          <KpiBox label="إجمالي المدفوع" value={fmtMoney(result.grand_paid)} unit="دينار" accentClass="accent-cyan" />
+          <KpiBox
+            label="المتبقي الآجل"
+            value={fmtMoney(result.grand_due)}
+            unit="دينار"
+            accentClass={Number(result.grand_due) > 0 ? 'accent-warning' : ''}
+          />
+        </div>
+
+        <div className="low-stock-list">
+          {suppliers.map((s) => (
+            <div key={s.supplier_id} className="low-stock-row">
+              <div className="low-stock-info">
+                <span className="low-stock-name">{s.supplier_name}</span>
+                <span className="low-stock-cat">
+                  {fmtInt(s.purchases_count)} فاتورة · المدفوع: {fmtMoney(s.total_paid)} دينار
+                  {Number(s.total_due) > 0 ? ` · المتبقي: ${fmtMoney(s.total_due)} دينار` : ''}
+                </span>
+              </div>
+              <div className="low-stock-meta">
+                <span className="low-stock-qty">
+                  <span className="kpi-num">{fmtMoney(s.total_purchases)}</span>
+                  <span className="kpi-unit">دينار</span>
+                </span>
+                {onQuickQuery && (
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    onClick={() => {
+                      const dateSuffix =
+                        filters?.date_from && filters?.date_to
+                          ? ` من ${filters.date_from} إلى ${filters.date_to}`
+                          : '';
+                      onQuickQuery(`مشتريات المورد ${s.supplier_name}${dateSuffix}`);
+                    }}
+                  >
+                    تفاصيل
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   if (tool === 'get_product_purchases_report' && !Array.isArray(result)) {
     if (!result.purchases_count) return null;
     const unit = result.unit || '';
@@ -881,6 +1034,12 @@ function hasRichCard(msg: ChatMessage): boolean {
     return Array.isArray(result.items) && result.items.length > 0;
   }
   if (tool === 'get_purchases_report' && !Array.isArray(result)) return Number(result.purchases_count) > 0;
+  if (tool === 'get_suppliers_purchases_breakdown' && !Array.isArray(result)) {
+    return Array.isArray(result.suppliers) && result.suppliers.length > 0;
+  }
+  if (tool === 'get_customers_sales_breakdown' && !Array.isArray(result)) {
+    return Array.isArray(result.customers) && result.customers.length > 0;
+  }
   if (tool === 'get_product_purchases_report' && !Array.isArray(result)) return Number(result.purchases_count) > 0;
   if (tool === 'get_profit_summary' && !Array.isArray(result)) return true;
   return false;

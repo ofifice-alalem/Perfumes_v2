@@ -185,7 +185,10 @@ def extract_date_range(
     # 0c) Relative Arabic dates
     if re.search(r"\b(?:اليوم|لليوم)\b", norm_text):
         return {"date_from": today.isoformat(), "date_to": today.isoformat()}
-    if re.search(r"\b(?:امس|البارحه|البارح)\b", norm_text):
+    if re.search(r"\b(?:اول\s+(?:الامس|امس)|قبل\s+(?:الامس|امس))\b", norm_text):
+        two_days = today - timedelta(days=2)
+        return {"date_from": two_days.isoformat(), "date_to": two_days.isoformat()}
+    if re.search(r"\b(?:الامس|لامس|امس|البارحه|البارح|بالامس)\b", norm_text):
         yday = today - timedelta(days=1)
         return {"date_from": yday.isoformat(), "date_to": yday.isoformat()}
     if re.search(r"(?:هذا\s+الاسبوع|الاسبوع\s+الحالي|الاسبوع\s+هذا)", norm_text):

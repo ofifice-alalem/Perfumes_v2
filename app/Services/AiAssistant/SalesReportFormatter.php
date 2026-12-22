@@ -346,6 +346,58 @@ class SalesReportFormatter
         return implode("\n", $lines);
     }
 
+    public function formatSuppliersPurchasesBreakdown(array $report, array $filters): string
+    {
+        $suppliers = $report['suppliers'] ?? [];
+        if (empty($suppliers)) {
+            return 'لم يتم العثور على فواتير مشتريات خلال الفترة المحددة.';
+        }
+
+        $period = $this->getReportPeriod($filters);
+        $lines = [
+            "تفصيل مشتريات الموردين{$period}:",
+            '',
+        ];
+
+        foreach ($suppliers as $s) {
+            $lines[] = "• {$s['supplier_name']} ({$s['purchases_count']} فاتورة) — الإجمالي: "
+                . $this->formatAmount($s['total_purchases'])
+                . ' | المدفوع: ' . $this->formatAmount($s['total_paid'])
+                . ' | المتبقي: ' . $this->formatAmount($s['total_due']);
+        }
+
+        $lines[] = '';
+        $lines[] = 'الإجمالي الكلي لكل الموردين: ' . $this->formatAmount($report['grand_total'] ?? 0);
+
+        return implode("\n", $lines);
+    }
+
+    public function formatCustomersSalesBreakdown(array $report, array $filters): string
+    {
+        $customers = $report['customers'] ?? [];
+        if (empty($customers)) {
+            return 'لم يتم العثور على فواتير مبيعات خلال الفترة المحددة.';
+        }
+
+        $period = $this->getReportPeriod($filters);
+        $lines = [
+            "تفصيل مبيعات العملاء{$period}:",
+            '',
+        ];
+
+        foreach ($customers as $c) {
+            $lines[] = "• {$c['customer_name']} ({$c['invoices_count']} فاتورة) — الإجمالي: "
+                . $this->formatAmount($c['total_sales'])
+                . ' | المدفوع: ' . $this->formatAmount($c['total_paid'])
+                . ' | المتبقي: ' . $this->formatAmount($c['total_due']);
+        }
+
+        $lines[] = '';
+        $lines[] = 'الإجمالي الكلي لكل العملاء: ' . $this->formatAmount($report['grand_total'] ?? 0);
+
+        return implode("\n", $lines);
+    }
+
     public function formatProductPurchases(array $report, array $filters): string
     {
         $count = (int) ($report['purchases_count'] ?? 0);

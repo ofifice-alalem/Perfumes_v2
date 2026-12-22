@@ -906,6 +906,187 @@ class AiReportRepository
     }
 
     /**
+     * Breakdown of purchases per supplier (invoice count, total purchases, paid, remaining due).
+     * Uses the unified ledger formula: opening_balance + purchases + settlements - payments - returns.
+     */
+    public function suppliersPurchasesBreakdown(?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $purchasesQuery = DB::table('purchases as p')
+            ->join('suppliers as s', 's.id', '=', 'p.supplier_id')
+            ->whereNull('p.deleted_at');
+
+        if ($dateFrom) {
+            $purchasesQuery->where('p.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $purchasesQuery->where('p.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+
+        $grouped = $purchasesQuery
+            ->groupBy('s.id', 's.name', 's.phone')
+            ->selectRaw('s.id, s.name, s.phone, COUNT(*) AS purchases_count, COALESCE(SUM(p.total), 0) AS total_purchases, COALESCE(SUM(p.paid_amount), 0) AS inv_paid')
+            ->orderByDesc('total_purchases')
+            ->get();
+
+        $applyOpening = $this->openingBalanceApplies($dateFrom);
+        $hasDates = !empty($dateFrom) || !empty($dateTo);
+
+        $periodById = [];
+        if ($hasDates) {
+            foreach ($this->periodDebtRows('supplier', $dateFrom, $dateTo) as $row) {
+                $periodById[(int) $row['id']] = $row;
+            }
+        }
+
+        $suppliersById = DB::table('suppliers')
+            ->get(['id', 'name', 'phone', 'total_paid', 'total_debt', 'opening_balance'])
+            ->keyBy('id');
+
+        $items = [];
+        $grandTotal = 0.0;
+        $grandPaid = 0.0;
+        $grandDue = 0.0;
+        $totalInvoices = 0;
+
+        foreach ($grouped as $g) {
+            $sid = (int) $g->id;
+            $count = (int) $g->purchases_count;
+            $total = round((float) $g->total_purchases, 2);
+
+            if ($sid === 1) {
+                // Cash supplier settles immediately on invoice
+                $paid = round((float) $g->inv_paid, 2);
+                $due = 0.0;
+            } elseif ($hasDates && isset($periodById[$sid])) {
+                $paid = round((float) $periodById[$sid]['total_paid'], 2);
+                $due = round((float) $periodById[$sid]['total_debt'], 2);
+            } elseif (!$hasDates && isset($suppliersById[$sid])) {
+                $paid = round((float) $suppliersById[$sid]->total_paid, 2);
+                $due = round((float) $suppliersById[$sid]->total_debt, 2);
+            } else {
+                $paid = round((float) $g->inv_paid, 2);
+                $due = round($total - $paid + ($applyOpening && isset($suppliersById[$sid]) ? (float) $suppliersById[$sid]->opening_balance : 0.0), 2);
+            }
+
+            $grandTotal += $total;
+            $grandPaid += $paid;
+            $grandDue += $due;
+            $totalInvoices += $count;
+
+            $items[] = [
+                'supplier_id' => $sid,
+                'supplier_name' => $g->name,
+                'phone' => $g->phone,
+                'purchases_count' => $count,
+                'total_purchases' => $total,
+                'total_paid' => $paid,
+                'total_due' => $due,
+            ];
+        }
+
+        return [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'suppliers_count' => count($items),
+            'total_invoices' => $totalInvoices,
+            'grand_total' => round($grandTotal, 2),
+            'grand_paid' => round($grandPaid, 2),
+            'grand_due' => round($grandDue, 2),
+            'suppliers' => $items,
+        ];
+    }
+
+    /**
+     * Breakdown of sales per customer (invoice count, total sales, paid, remaining due).
+     * Uses the unified ledger formula for non-walk-in customers; walk-in customer (id=1) settles on invoice.
+     */
+    public function customersSalesBreakdown(?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $invoicesQuery = DB::table('invoices as i')
+            ->join('customers as c', 'c.id', '=', 'i.customer_id')
+            ->whereNull('i.deleted_at');
+
+        if ($dateFrom) {
+            $invoicesQuery->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $invoicesQuery->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+
+        $grouped = $invoicesQuery
+            ->groupBy('c.id', 'c.name', 'c.phone')
+            ->selectRaw('c.id, c.name, c.phone, COUNT(*) AS invoices_count, COALESCE(SUM(i.total), 0) AS total_sales, COALESCE(SUM(i.paid_amount), 0) AS inv_paid')
+            ->orderByDesc('total_sales')
+            ->get();
+
+        $applyOpening = $this->openingBalanceApplies($dateFrom);
+        $hasDates = !empty($dateFrom) || !empty($dateTo);
+
+        $periodById = [];
+        if ($hasDates) {
+            foreach ($this->periodDebtRows('customer', $dateFrom, $dateTo) as $row) {
+                $periodById[(int) $row['id']] = $row;
+            }
+        }
+
+        $customersById = DB::table('customers')
+            ->get(['id', 'name', 'phone', 'total_paid', 'total_debt', 'opening_balance'])
+            ->keyBy('id');
+
+        $items = [];
+        $grandTotal = 0.0;
+        $grandPaid = 0.0;
+        $grandDue = 0.0;
+        $totalInvoices = 0;
+
+        foreach ($grouped as $g) {
+            $cid = (int) $g->id;
+            $count = (int) $g->invoices_count;
+            $total = round((float) $g->total_sales, 2);
+
+            if ($cid === 1) {
+                $paid = round((float) $g->inv_paid, 2);
+                $due = 0.0;
+            } elseif ($hasDates && isset($periodById[$cid])) {
+                $paid = round((float) $periodById[$cid]['total_paid'], 2);
+                $due = round((float) $periodById[$cid]['total_debt'], 2);
+            } elseif (!$hasDates && isset($customersById[$cid])) {
+                $paid = round((float) $customersById[$cid]->total_paid, 2);
+                $due = round((float) $customersById[$cid]->total_debt, 2);
+            } else {
+                $paid = round((float) $g->inv_paid, 2);
+                $due = round($total - $paid + ($applyOpening && isset($customersById[$cid]) ? (float) $customersById[$cid]->opening_balance : 0.0), 2);
+            }
+
+            $grandTotal += $total;
+            $grandPaid += $paid;
+            $grandDue += $due;
+            $totalInvoices += $count;
+
+            $items[] = [
+                'customer_id' => $cid,
+                'customer_name' => $g->name,
+                'phone' => $g->phone,
+                'invoices_count' => $count,
+                'total_sales' => $total,
+                'total_paid' => $paid,
+                'total_due' => $due,
+            ];
+        }
+
+        return [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'customers_count' => count($items),
+            'total_invoices' => $totalInvoices,
+            'grand_total' => round($grandTotal, 2),
+            'grand_paid' => round($grandPaid, 2),
+            'grand_due' => round($grandDue, 2),
+            'customers' => $items,
+        ];
+    }
+
+    /**
      * Product purchases report with per-supplier quantity & total cost breakdown.
      */
     public function productPurchases(int $productId, ?string $dateFrom = null, ?string $dateTo = null, ?string $supplierName = null): array

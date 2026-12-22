@@ -551,6 +551,19 @@ test('ai purchases and profit apis return summary, per-supplier product purchase
         ->assertJsonPath('result.purchases_count', 2)
         ->assertJsonPath('result.total_due', 200);
 
+    // All suppliers purchases breakdown
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/suppliers-purchases-breakdown', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('tool', 'get_suppliers_purchases_breakdown')
+        ->assertJsonPath('result.suppliers_count', 2)
+        ->assertJsonPath('result.grand_total', 950)
+        ->assertJsonPath('result.grand_paid', 750)
+        ->assertJsonPath('result.grand_due', 200);
+
     // Product purchases across ALL suppliers (per-supplier breakdown)
     $this->withToken('test-secret-token')
         ->postJson('/api/ai/reports/product-purchases', [

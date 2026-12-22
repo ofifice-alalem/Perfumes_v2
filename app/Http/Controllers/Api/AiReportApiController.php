@@ -318,6 +318,48 @@ class AiReportApiController extends Controller
         ]);
     }
 
+    public function suppliersPurchasesBreakdown(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $report = $this->reports->suppliersPurchasesBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_suppliers_purchases_breakdown',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatSuppliersPurchasesBreakdown($report, $filters),
+        ]);
+    }
+
+    public function customersSalesBreakdown(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $report = $this->reports->customersSalesBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_customers_sales_breakdown',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatCustomersSalesBreakdown($report, $filters),
+        ]);
+    }
+
     public function productPurchases(Request $request): JsonResponse
     {
         $filters = $request->validate([

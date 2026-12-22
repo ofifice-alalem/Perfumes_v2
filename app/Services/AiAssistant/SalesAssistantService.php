@@ -151,11 +151,13 @@ class SalesAssistantService
             'get_sales_by_payment_method' => $this->runSalesByPayment($filters),
             'get_product_sales_report' => $this->runProductSales($filters),
             'get_sellers_payment_breakdown' => $this->runSellersPaymentBreakdown($filters),
+            'get_customers_sales_breakdown' => $this->runCustomersSalesBreakdown($filters),
             'get_product_stock' => $this->runProductStock($filters),
             'get_low_stock_products' => $this->runLowStock($filters),
             'get_customer_debts' => $this->runCustomerDebts($filters),
             'get_supplier_debts' => $this->runSupplierDebts($filters),
             'get_purchases_report' => $this->runPurchasesSummary($filters),
+            'get_suppliers_purchases_breakdown' => $this->runSuppliersPurchasesBreakdown($filters),
             'get_product_purchases_report' => $this->runProductPurchases($filters),
             'get_profit_summary' => $this->runProfitSummary($filters),
             default => [
@@ -569,6 +571,42 @@ class SalesAssistantService
             'data' => [
                 'tool' => 'get_profit_summary',
                 'domain' => 'purchases',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runSuppliersPurchasesBreakdown(array $filters): array
+    {
+        $report = $this->reports->suppliersPurchasesBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
+
+        return [
+            'answer' => $this->formatter->formatSuppliersPurchasesBreakdown($report, $filters),
+            'data' => [
+                'tool' => 'get_suppliers_purchases_breakdown',
+                'domain' => 'purchases',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runCustomersSalesBreakdown(array $filters): array
+    {
+        $report = $this->reports->customersSalesBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
+
+        return [
+            'answer' => $this->formatter->formatCustomersSalesBreakdown($report, $filters),
+            'data' => [
+                'tool' => 'get_customers_sales_breakdown',
+                'domain' => 'sales',
                 'filters' => $filters,
                 'result' => $report,
             ],
