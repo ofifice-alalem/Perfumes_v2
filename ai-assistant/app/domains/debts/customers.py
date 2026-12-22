@@ -16,18 +16,21 @@ TOOL = ToolDefinition(
         "type": "function",
         "function": {
             "name": "get_customer_debts",
-            "description": "Customer receivables/debts: either total & top debtors, or debt details for a specific customer.",
+            "description": "Customer receivables/debts: either total & top debtors, or debt details for a specific customer, optionally for a period.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "customer": {"type": "string", "description": "Optional specific customer name"},
+                    "m1": {"type": "integer", "description": "Optional start month 1-12"},
+                    "m2": {"type": "integer", "description": "Optional end month 1-12"},
+                    "y": {"type": "integer", "description": "Optional year e.g. 2026"},
                 },
                 "required": [],
                 "additionalProperties": False,
             },
         },
     },
-    allowed_params=frozenset({"customer", "customer_name"}),
+    allowed_params=frozenset({"customer", "customer_name", "date_from", "date_to", "m1", "m2", "y"}),
     handler=_api_only_handler,
     formatter=_api_only_formatter,
     keywords=("ديون العملاء", "دين العميل", "مديونية", "العملاء"),
