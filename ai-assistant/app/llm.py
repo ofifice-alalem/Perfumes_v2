@@ -37,7 +37,8 @@ def _parse_json_tool_call(content: str) -> list[dict]:
 
 
 def _uses_direct_json_mode(model: str) -> bool:
-    return "sales" in model.lower()
+    name = model.lower()
+    return "sales" in name or "assistant" in name
 
 
 def call_tool_llm(
@@ -62,7 +63,7 @@ def call_tool_llm(
         "keep_alive": -1,
         "options": {
             "num_ctx": 768,
-            "num_predict": 64,
+            "num_predict": 96,
             "temperature": 0,
         },
     }

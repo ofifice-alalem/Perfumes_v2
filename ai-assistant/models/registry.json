@@ -12,7 +12,14 @@
       "gguf": "models/gguf/Qwen3-1.7B-Sales-Q4_K_M.gguf",
       "modelfile": "models/modelfiles/qwen3-1.7b-sales.Modelfile",
       "context_length": 768,
-      "description": "Fine-tuned Qwen3 1.7B (LoRA on sales_lora.jsonl) for Perfumes_v2 sales assistant"
+      "description": "Legacy fine-tuned Qwen3 1.7B (LoRA on sales_lora.jsonl, 347 examples)"
+    },
+    {
+      "name": "qwen3-1.7b-assistant:latest",
+      "gguf": "models/gguf/Qwen3-1.7B-Assistant-Q4_K_M.gguf",
+      "modelfile": "models/modelfiles/qwen3-1.7b-assistant.Modelfile",
+      "context_length": 768,
+      "description": "Unified fine-tuned Qwen3 1.7B (LoRA on assistant_lora.jsonl, 5,031 examples across all 4 domains / 11 tools)"
     }
   ]
 }
