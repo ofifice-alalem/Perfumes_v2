@@ -2001,6 +2001,20 @@ class ReportRepository implements ReportRepositoryInterface
 
         $supplierBalance = $supplierId ? $this->supplierActualBalance($supplierId) : null;
 
+        // تسوية المدفوع/المتبقي بالدفعات غير المربوطة بفاتورة والمرتجعات والتسويات (عند عدم وجود فلاتر تخص الفواتير/الأصناف)
+        $hasInvoiceLevelFilters = $paymentMethodId || $categoryId || $userId || !empty($filterProductIds) || !empty($searchName);
+        if (!$hasInvoiceLevelFilters) {
+            $adj = $this->supplierAdjustments($dateFrom, $dateTo, $supplierId);
+            // المتبقي = (فواتير الشراء + التسويات) − (الدفعات + المرتجعات)
+            // المورد النقدي (id=1) يُسدَّد فوراً ولا يُتتبع دينه: نستثنيه من معادلة الدين ونضيف مدفوعه كما هو
+            $cash = $supplierId ? null : (clone $base)->where('purchases.supplier_id', 1)
+                ->selectRaw('COALESCE(SUM(purchases.total), 0) as t, COALESCE(SUM(purchases.paid_amount), 0) as p')->first();
+            $cashTotal = (float) ($cash->t ?? 0);
+            $cashPaid  = (float) ($cash->p ?? 0);
+            $totalPaid = $adj['payments'] + $cashPaid;
+            $totalDue  = ($totalPurchases - $cashTotal) + $adj['settlements'] - $adj['payments'] - $adj['returns'] + $adj['opening_balance'];
+        }
+
         $dailyRows = (clone $base)
             ->select(DB::raw('DATE(purchases.created_at) as date'), DB::raw('SUM(purchases.total) as total'), DB::raw('COUNT(*) as count'))
             ->groupBy(DB::raw('DATE(purchases.created_at)'))
@@ -2059,6 +2073,50 @@ class ReportRepository implements ReportRepositoryInterface
         $paymentMethodsBreakdown = $this->getPurchasesPaymentMethodsBreakdown($dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, $totalPaid);
 
         return compact('totalPurchases', 'purchasesCount', 'avgPurchase', 'totalPaid', 'totalDue', 'monthly', 'comparison', 'includedProducts', 'paymentMethodsBreakdown', 'supplierBalance');
+    }
+
+    /**
+     * الرصيد الافتتاحي يدخل في المعادلة فقط إذا كانت الفترة المطلوبة تبدأ عند/قبل بداية الفترة المحاسبية الحالية
+     * (أو بدون تاريخ بداية)، لأنه رصيد بداية الفترة وليس حركة داخلها.
+     */
+    private function openingBalanceApplies(?string $dateFrom): bool
+    {
+        if (!$dateFrom) {
+            return true;
+        }
+        $started = DB::table('accounting_periods')->where('status', 'open')->value('started_at');
+
+        return !$started || $dateFrom <= substr((string) $started, 0, 10);
+    }
+
+
+    /**
+     * مكونات الرصيد غير المرتبطة بالفواتير ضمن الفترة (المورد النقدي id=1 مستثنى):
+     * دفعات غير مربوطة بفاتورة، مرتجعات، تسويات، ورصيد افتتاحي (فقط عند عدم تحديد فترة).
+     */
+    public function supplierAdjustments(?string $dateFrom, ?string $dateTo, ?int $supplierId = null): array
+    {
+        $df = $dateFrom ? $dateFrom . ' 00:00:00' : null;
+        $dt = $dateTo ? $dateTo . ' 23:59:59' : null;
+        $scope = fn ($q, string $t) => $q->whereNull("$t.deleted_at")
+            ->where("$t.supplier_id", '!=', 1)
+            ->when($supplierId, fn ($qq) => $qq->where("$t.supplier_id", $supplierId))
+            ->when($df, fn ($qq) => $qq->where("$t.created_at", '>=', $df))
+            ->when($dt, fn ($qq) => $qq->where("$t.created_at", '<=', $dt));
+
+        $payments = (float) $scope(DB::table('supplier_payments'), 'supplier_payments')->sum('amount');
+        $returns = (float) $scope(DB::table('purchase_returns'), 'purchase_returns')->sum('total');
+        $settlements = (float) $scope(DB::table('supplier_settlements'), 'supplier_settlements')->sum('amount');
+        $opening = $this->openingBalanceApplies($dateFrom)
+            ? (float) DB::table('suppliers')->where('id', '!=', 1)->when($supplierId, fn ($q) => $q->where('id', $supplierId))->sum('opening_balance')
+            : 0.0;
+
+        return [
+            'payments' => $payments,
+            'returns' => $returns,
+            'settlements' => $settlements,
+            'opening_balance' => $opening,
+        ];
     }
 
     /**

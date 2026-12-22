@@ -389,16 +389,6 @@ export default function Purchases({
                                         {formatMoney(data.supplierBalance ? data.supplierBalance.total_debt : data.totalDue)}{' '}
                                         <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                                     </div>
-                                    {data.supplierBalance && (
-                                        <div className="mt-2 text-xs font-bold text-muted-foreground space-y-0.5 font-number">
-                                            <div className="text-foreground">رصيد المورد «{data.supplierBalance.name}» الفعلي (كل الفترات)</div>
-                                            <div>متبقي الفواتير (كل الفترات): {formatMoney(data.supplierBalance.invoices_due)}</div>
-                                            {data.supplierBalance.opening_balance !== 0 && <div>رصيد افتتاحي: {formatMoney(data.supplierBalance.opening_balance)}</div>}
-                                            {data.supplierBalance.unlinked_payments > 0 && <div>دفعات غير مربوطة بفاتورة: −{formatMoney(data.supplierBalance.unlinked_payments)}</div>}
-                                            {data.supplierBalance.total_returns > 0 && <div>مرتجعات المشتريات: −{formatMoney(data.supplierBalance.total_returns)}</div>}
-                                            {data.supplierBalance.total_settlements !== 0 && <div>تسويات: +{formatMoney(data.supplierBalance.total_settlements)}</div>}
-                                        </div>
-                                    )}
                                 </div>
                             </div>
 

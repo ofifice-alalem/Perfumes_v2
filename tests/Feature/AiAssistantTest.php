@@ -393,6 +393,20 @@ test('ai debts api returns customer and supplier debts summary and single accoun
         ],
     ]);
 
+    $pmId = DB::table('payment_methods')->insertGetId([
+        'name' => 'نقدي', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $juneInvoiceId = DB::table('invoices')->where('customer_id', 2)->where('total', 200)->orderBy('id')->value('id');
+    $junePurchaseId = DB::table('purchases')->where('supplier_id', $supplierId)->orderBy('id')->value('id');
+    DB::table('payments')->insert([
+        'invoice_id' => $juneInvoiceId, 'customer_id' => 2, 'payment_method_id' => $pmId,
+        'amount' => 50, 'user_id' => $userId, 'created_at' => '2026-06-15 13:00:00',
+    ]);
+    DB::table('supplier_payments')->insert([
+        'supplier_id' => $supplierId, 'purchase_id' => $junePurchaseId, 'payment_method_id' => $pmId,
+        'amount' => 100, 'created_at' => '2026-06-20 13:00:00',
+    ]);
+
     $this->withToken('test-secret-token')
         ->postJson('/api/ai/reports/customer-debts', [
             'date_from' => '2026-06-01',
@@ -412,6 +426,23 @@ test('ai debts api returns customer and supplier debts summary and single accoun
         ->assertJsonPath('result.total_debt', 200)
         ->assertJsonPath('result.creditors_count', 1)
         ->assertJsonPath('result.items.0.name', 'اشتيوي');
+
+    // Unlinked supplier payment inside the period reduces the period debt (200 - 50 = 150)
+    DB::table('supplier_payments')->insert([
+        'supplier_id' => $supplierId,
+        'purchase_id' => null,
+        'payment_method_id' => $pmId,
+        'amount' => 50,
+        'created_at' => '2026-06-25 12:00:00',
+    ]);
+
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/supplier-debts', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_debt', 150);
 });
 
 test('ai purchases and profit apis return summary, per-supplier product purchases, and net profit', function () {
@@ -440,6 +471,9 @@ test('ai purchases and profit apis return summary, per-supplier product purchase
         'created_at' => now(),
         'updated_at' => now(),
     ]);
+
+    // id=1 is the cash supplier (excluded from debt formulas)
+    DB::table('suppliers')->insert(['id' => 1, 'name' => 'مورد نقدي', 'phone' => '0900000000', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
 
     $sup1 = DB::table('suppliers')->insertGetId([
         'name' => 'اشتيوي',
@@ -477,6 +511,14 @@ test('ai purchases and profit apis return summary, per-supplier product purchase
         'payment_status' => 'paid',
         'created_at' => '2026-06-15 10:00:00',
         'updated_at' => '2026-06-15 10:00:00',
+    ]);
+
+    $purchPmId = DB::table('payment_methods')->insertGetId([
+        'name' => 'نقدي مشتريات', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('supplier_payments')->insert([
+        ['supplier_id' => $sup1, 'purchase_id' => $p1, 'payment_method_id' => $purchPmId, 'amount' => 400, 'created_at' => '2026-06-06 10:00:00'],
+        ['supplier_id' => $sup2, 'purchase_id' => $p2, 'payment_method_id' => $purchPmId, 'amount' => 350, 'created_at' => '2026-06-15 11:00:00'],
     ]);
 
     DB::table('purchase_items')->insert([
