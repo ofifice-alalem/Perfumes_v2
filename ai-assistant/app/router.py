@@ -449,9 +449,9 @@ def _extract_inventory_intent(user_message: str) -> dict:
     ):
         cleaned = re.sub(re.escape(phrase), " ", cleaned, flags=re.IGNORECASE)
 
-    # Strip leading intent/question words (keep "عطر" because product names can start with it, e.g. "عطر سكاندال")
+    # Strip leading intent/question/Libyan filler words (keep "عطر" because product names can start with it, e.g. "عطر سكاندال")
     cleaned = re.sub(
-        r"^(?:\s*(?:كم|ماهو|ما\s+هو|ما|شو|شنو|شن|اعطيني|أعطيني|عطيني|نبي|اريد|أريد|ابغى|ابي|وريني|شوفلي|شوف|جيبلي|جيب|هل\s+يوجد|هل\s+متوفر|باقي|متوفر|مخزون|المخزون|رصيد|الرصيد|حالة|حاله|كمية|كميه|المنتج|منتج|للمنتج|الصنف|صنف|للصنف|لـ|لي|في|عن|من|الخاص\s+بـ?))+\s*",
+        r"^(?:\s*(?:بالله(?:\s+عليك)?|لو\s+سمحت|ممكن|تقدر|يا\s*خوي|كم|ماهو|ما\s+هو|ما|شو|شنو|شن|اعطيني|أعطيني|اعطني|عطيني|عطني|طلع(?:\s+لي)?|النبي|نبي|نبو|اريد|أريد|بغيت|ابغى|ابي|وريني|شوفلي|شوف|جيبلي|جيب|هل\s+يوجد|هل\s+متوفر|باقي|متوفر|مخزون|المخزون|رصيد|الرصيد|حالة|حاله|كمية|كميه|المنتج|منتج|للمنتج|الصنف|صنف|للصنف|لـ|لي|في|عن|من|الخاص\s+بـ?))+\s*",
         "",
         cleaned.strip(),
     )
@@ -508,8 +508,8 @@ def _extract_debts_intent(user_message: str) -> dict:
 
     if is_supplier:
         name_match = re.search(
-            r"(?:المورد|مورد|للمورد)\s+(.+?)"
-            r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d+)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
+            r"(?:بالمورد|للمورد|المورد|مورد)\s+(.+?)"
+            r"(?=\s+(?:من\s+(?:شهر|تاريخ|يوم|\d+)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
             r"|[،,؟?!]|$)",
             user_message,
         )
@@ -573,7 +573,7 @@ RELATIVE_DATE_WORDS = (
 def _extract_product_fragment(user_message: str) -> str | None:
     match = re.search(
         r"(?:المنتج|منتج|للمنتج|الصنف|صنف|للصنف|عطر)\s+(.+?)"
-        r"(?=\s+(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد|من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
+        r"(?=\s+(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد|من\s+(?:شهر|تاريخ|يوم|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
         r"|[،,؟?!]|$)",
         user_message,
         re.IGNORECASE,
@@ -701,6 +701,12 @@ def extract_intent(user_message: str) -> dict:
         }
 
     domain = select_domain(user_message)
+    norm_check = normalize_name(user_message).replace("ة", "ه")
+    if (
+        any(w in norm_check for w in ("مشتريات", "شراء", "اشتريت", "اشترينا", "شريت", "شرينا", "اخذت", "خذيت"))
+        and not re.search(r"\b(?:ديون|دين|الدين|مديونيه|مستحق|مستحقات|ذمم)\b", norm_check)
+    ):
+        return _extract_purchases_intent(user_message)
     if domain.name == "inventory":
         return _extract_inventory_intent(user_message)
     if domain.name == "debts":
@@ -734,7 +740,8 @@ def extract_intent(user_message: str) -> dict:
             "direct_reply": None,
         }
 
-    allowed_tools = {t.name: t for t in domain.tools}
+    all_tools = discover_tools()
+    allowed_tools = {t.name: t for t in all_tools.values()}
     tool_calls, metrics = call_tool_llm(user_message, list(domain.tools))
 
     if not tool_calls:
