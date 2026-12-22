@@ -114,6 +114,23 @@ test('ai report api returns exact payment share for split-payment invoice', func
         ['payment_method' => 'بطاقة', 'amount' => 60],
         ['payment_method' => 'ديون (آجل)', 'amount' => 0],
     ]);
+
+    // Core ReportRepository::sales() and salesCustomerInvoices() must match the exact 40 cash share too.
+    $coreRepo = app(\App\Repositories\Contracts\ReportRepositoryInterface::class);
+    $coreSales = $coreRepo->sales('2026-05-01', '2026-05-31', null, null, $cashId, null);
+
+    expect($coreSales['totalSales'])->toBe(40.0)
+        ->and($coreSales['totalPaid'])->toBe(40.0)
+        ->and($coreSales['totalDue'])->toBe(0.0)
+        ->and($coreSales['invoicesCount'])->toBe(1)
+        ->and($coreSales['daily'][0]['total'])->toBe(40.0)
+        ->and(count($coreSales['paymentMethodsBreakdown']))->toBe(1)
+        ->and($coreSales['paymentMethodsBreakdown'][0]['total_amount'])->toBe(40.0);
+
+    $coreCustomerInvoices = $coreRepo->salesCustomerInvoices('2026-05-01', '2026-05-31', null, null, $cashId, null);
+    expect($coreCustomerInvoices[0]['total_amount'])->toBe(40.0)
+        ->and($coreCustomerInvoices[0]['total_paid'])->toBe(40.0)
+        ->and($coreCustomerInvoices[0]['total_due'])->toBe(0.0);
 });
 
 test('sales assistant service calls /extract and formats report from AiReportRepository', function () {

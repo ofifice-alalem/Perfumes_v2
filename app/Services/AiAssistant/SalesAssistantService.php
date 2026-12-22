@@ -87,7 +87,7 @@ class SalesAssistantService
             Log::warning('AI assistant /extract connection failed', ['error' => $e->getMessage()]);
 
             return [
-                'answer' => 'تعذّر الاتصال بمحرك الذكاء الاصطناعي المحلي (FastAPI / Ollama). يرجى التأكد من تشغيل خدمة perfumes-v2-ai-assistant ثم المحاولة مجدداً.',
+                'answer' => 'تعذّر الاتصال بمحرك الذكاء الاصطناعي المحلي (FastAPI / Ollama). يرجى تشغيل خدمة المساعد (ai-assistant/scripts/start-all.sh) ثم المحاولة مجدداً.',
                 'data' => null,
                 'clear_pending' => true,
             ];

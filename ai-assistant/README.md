@@ -33,13 +33,13 @@
      PERFUMES_API_URL=http://127.0.0.1:80
      PERFUMES_API_TOKEN=نفس-التوكن-السري
      ```
-4. شغّل خادم `Ollama` المحلي المعزول وسجّل النموذج:
+4. شغّل خادم `Ollama` وخدمة الاستخراج معاً بأمر واحد (وبعد أول تشغيل سجّل النموذج):
    ```bash
-   ./scripts/start-ollama.sh
-   ./scripts/register-model.sh
+   ./scripts/start-all.sh
+   ./scripts/register-model.sh   # مرة واحدة فقط بعد وضع ملف .gguf
    ```
-5. شغّل خدمة الاستخراج (`POST /extract`):
+   ولإيقاف الخدمتين معاً:
    ```bash
-   ./scripts/start-api.sh
+   ./scripts/stop-all.sh
    ```
-6. افتح صفحة **`/ai-assistant`** داخل منظومة `Perfumes_v2` (متاحة لصلاحية `super-admin` و`admin`).
+5. افتح صفحة **`/ai-assistant`** داخل منظومة `Perfumes_v2` (متاحة لصلاحية `super-admin` و`admin`).

@@ -1374,22 +1374,48 @@ class ReportRepository implements ReportRepositoryInterface
 
         $base = $this->salesQuery($dateFrom, $dateTo, $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName);
 
-        $summary = (clone $base)
-            ->selectRaw('COALESCE(SUM(invoices.total), 0) as total_sales, COUNT(*) as invoices_count, COALESCE(SUM(invoices.paid_amount), 0) as total_paid, COALESCE(SUM(invoices.due_amount), 0) as total_due')
-            ->first();
+        if ($paymentMethodId) {
+            $filteredSub = (clone $base)->select('invoices.id as filtered_invoice_id', 'invoices.created_at as invoice_created_at');
 
-        $totalSales    = (float) ($summary->total_sales ?? 0);
-        $invoicesCount = (int)   ($summary->invoices_count ?? 0);
-        $totalPaid     = (float) ($summary->total_paid ?? 0);
-        $totalDue      = (float) ($summary->total_due ?? 0);
-        $avgInvoice    = $invoicesCount > 0 ? round($totalSales / $invoicesCount, 2) : 0;
+            $summary = DB::table('payments')
+                ->joinSub($filteredSub, 'fi', fn($join) => $join->on('fi.filtered_invoice_id', '=', 'payments.invoice_id'))
+                ->whereNull('payments.deleted_at')
+                ->where('payments.payment_method_id', $paymentMethodId)
+                ->selectRaw('COALESCE(SUM(payments.amount), 0) as total_sales, COUNT(DISTINCT payments.invoice_id) as invoices_count')
+                ->first();
 
-        // تفصيل يومي مجمّع بالشهر
-        $dailyRows = (clone $base)
-            ->select(DB::raw('DATE(invoices.created_at) as date'), DB::raw('SUM(invoices.total) as total'), DB::raw('COUNT(*) as count'))
-            ->groupBy(DB::raw('DATE(invoices.created_at)'))
-            ->orderBy('date')
-            ->get();
+            $totalSales    = round((float) ($summary->total_sales ?? 0), 2);
+            $invoicesCount = (int) ($summary->invoices_count ?? 0);
+            $totalPaid     = $totalSales;
+            $totalDue      = 0.0;
+            $avgInvoice    = $invoicesCount > 0 ? round($totalSales / $invoicesCount, 2) : 0;
+
+            $dailyRows = DB::table('payments')
+                ->joinSub((clone $base)->select('invoices.id as filtered_invoice_id', 'invoices.created_at as invoice_created_at'), 'fi', fn($join) => $join->on('fi.filtered_invoice_id', '=', 'payments.invoice_id'))
+                ->whereNull('payments.deleted_at')
+                ->where('payments.payment_method_id', $paymentMethodId)
+                ->select(DB::raw('DATE(fi.invoice_created_at) as date'), DB::raw('SUM(payments.amount) as total'), DB::raw('COUNT(DISTINCT payments.invoice_id) as count'))
+                ->groupBy(DB::raw('DATE(fi.invoice_created_at)'))
+                ->orderBy('date')
+                ->get();
+        } else {
+            $summary = (clone $base)
+                ->selectRaw('COALESCE(SUM(invoices.total), 0) as total_sales, COUNT(*) as invoices_count, COALESCE(SUM(invoices.paid_amount), 0) as total_paid, COALESCE(SUM(invoices.due_amount), 0) as total_due')
+                ->first();
+
+            $totalSales    = (float) ($summary->total_sales ?? 0);
+            $invoicesCount = (int)   ($summary->invoices_count ?? 0);
+            $totalPaid     = (float) ($summary->total_paid ?? 0);
+            $totalDue      = (float) ($summary->total_due ?? 0);
+            $avgInvoice    = $invoicesCount > 0 ? round($totalSales / $invoicesCount, 2) : 0;
+
+            // تفصيل يومي مجمّع بالشهر
+            $dailyRows = (clone $base)
+                ->select(DB::raw('DATE(invoices.created_at) as date'), DB::raw('SUM(invoices.total) as total'), DB::raw('COUNT(*) as count'))
+                ->groupBy(DB::raw('DATE(invoices.created_at)'))
+                ->orderBy('date')
+                ->get();
+        }
 
         // تجميع الأيام تحت شهورها
         $monthly = [];
@@ -1417,9 +1443,18 @@ class ReportRepository implements ReportRepositoryInterface
                 $prevDf, $prevDt,
                 $userId, $customerId, $paymentMethodId, $categoryId, $filterProductIds, $searchName
             );
-            $prevSummary = (clone $prevBase)
-                ->selectRaw('COALESCE(SUM(invoices.total), 0) as total_sales, COUNT(*) as invoices_count')
-                ->first();
+            if ($paymentMethodId) {
+                $prevSummary = DB::table('payments')
+                    ->joinSub((clone $prevBase)->select('invoices.id as filtered_invoice_id'), 'fi', fn($join) => $join->on('fi.filtered_invoice_id', '=', 'payments.invoice_id'))
+                    ->whereNull('payments.deleted_at')
+                    ->where('payments.payment_method_id', $paymentMethodId)
+                    ->selectRaw('COALESCE(SUM(payments.amount), 0) as total_sales, COUNT(DISTINCT payments.invoice_id) as invoices_count')
+                    ->first();
+            } else {
+                $prevSummary = (clone $prevBase)
+                    ->selectRaw('COALESCE(SUM(invoices.total), 0) as total_sales, COUNT(*) as invoices_count')
+                    ->first();
+            }
             $prevTotal = (float) ($prevSummary->total_sales ?? 0);
             $prevCount = (int)   ($prevSummary->invoices_count ?? 0);
             $comparison = [
@@ -1466,6 +1501,7 @@ class ReportRepository implements ReportRepositoryInterface
                 $join->on('filtered_invoices.filtered_invoice_id', '=', 'payments.invoice_id');
             })
             ->whereNull('payments.deleted_at')
+            ->when($paymentMethodId, fn($q) => $q->where('payments.payment_method_id', $paymentMethodId))
             ->groupBy('payment_methods.id', 'payment_methods.name')
             ->select(
                 'payment_methods.id',
@@ -1553,6 +1589,23 @@ class ReportRepository implements ReportRepositoryInterface
 
         $invoiceIds = $invoices->pluck('id')->toArray();
         $invoiceIdChunks = array_chunk($invoiceIds, 5000);
+
+        // When filtered by a single payment method, fetch exact share paid via that method per invoice.
+        $methodShareByInvoice = [];
+        if ($paymentMethodId) {
+            foreach ($invoiceIdChunks as $chunk) {
+                $rows = DB::table('payments')
+                    ->whereIn('invoice_id', $chunk)
+                    ->whereNull('deleted_at')
+                    ->where('payment_method_id', $paymentMethodId)
+                    ->groupBy('invoice_id')
+                    ->selectRaw('invoice_id, SUM(amount) as method_amount')
+                    ->pluck('method_amount', 'invoice_id');
+                foreach ($rows as $invId => $amt) {
+                    $methodShareByInvoice[(int) $invId] = (float) $amt;
+                }
+            }
+        }
 
         // 2. Fetch ALL matching items for these invoices in chunked queries
         $itemsQuery = collect();
@@ -1646,10 +1699,14 @@ class ReportRepository implements ReportRepositoryInterface
                 ];
             }
 
+            $invTotal = $paymentMethodId ? ($methodShareByInvoice[(int) $inv->id] ?? 0.0) : (float) $inv->total;
+            $invPaid  = $paymentMethodId ? $invTotal : (float) $inv->paid_amount;
+            $invDue   = $paymentMethodId ? 0.0 : (float) $inv->due_amount;
+
             $customersData[$cid]['invoice_count']++;
-            $customersData[$cid]['total_amount'] += (float)$inv->total;
-            $customersData[$cid]['total_paid'] += (float)$inv->paid_amount;
-            $customersData[$cid]['total_due'] += (float)$inv->due_amount;
+            $customersData[$cid]['total_amount'] += $invTotal;
+            $customersData[$cid]['total_paid'] += $invPaid;
+            $customersData[$cid]['total_due'] += $invDue;
 
             foreach ($invItems as $invItem) {
                 if (!empty($invItem['is_matched'])) {
@@ -1662,9 +1719,9 @@ class ReportRepository implements ReportRepositoryInterface
                 $customersData[$cid]['invoices'][] = [
                     'id'             => $inv->id,
                     'invoice_number' => $inv->invoice_number,
-                    'total'          => (float) $inv->total,
-                    'paid_amount'    => (float) $inv->paid_amount,
-                    'due_amount'     => (float) $inv->due_amount,
+                    'total'          => $invTotal,
+                    'paid_amount'    => $invPaid,
+                    'due_amount'     => $invDue,
                     'date'           => $inv->created_at,
                     'items'          => $invItems,
                 ];
@@ -1814,13 +1871,30 @@ class ReportRepository implements ReportRepositoryInterface
             $itemsByInvoice[$item->invoice_id][] = (array)$item;
         }
 
+        $methodShareByInvoice = [];
+        if ($paymentMethodId) {
+            $methodShareByInvoice = DB::table('payments')
+                ->whereIn('invoice_id', $invoiceIds)
+                ->whereNull('deleted_at')
+                ->where('payment_method_id', $paymentMethodId)
+                ->groupBy('invoice_id')
+                ->selectRaw('invoice_id, SUM(amount) as method_amount')
+                ->pluck('method_amount', 'invoice_id')
+                ->map(fn($v) => (float) $v)
+                ->all();
+        }
+
         $resultInvoices = [];
         foreach ($invoices as $inv) {
+            $invTotal = $paymentMethodId ? ($methodShareByInvoice[(int) $inv->id] ?? 0.0) : (float) $inv->total;
+            $invPaid  = $paymentMethodId ? $invTotal : (float) $inv->paid_amount;
+            $invDue   = $paymentMethodId ? 0.0 : (float) $inv->due_amount;
+
             $resultInvoices[] = [
                 'id'          => $inv->id,
-                'total'       => (float) $inv->total,
-                'paid_amount' => (float) $inv->paid_amount,
-                'due_amount'  => (float) $inv->due_amount,
+                'total'       => $invTotal,
+                'paid_amount' => $invPaid,
+                'due_amount'  => $invDue,
                 'date'        => $inv->created_at,
                 'items'       => $itemsByInvoice[$inv->id] ?? [],
             ];
