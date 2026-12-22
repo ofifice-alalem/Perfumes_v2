@@ -308,4 +308,79 @@ class SalesReportFormatter
 
         return implode("\n", $lines);
     }
+
+    public function formatPurchasesSummary(array $report, array $filters): string
+    {
+        $count = (int) ($report['purchases_count'] ?? 0);
+        if ($count === 0) {
+            return 'لم يتم العثور على فواتير مشتريات مطابقة لمعايير البحث.';
+        }
+
+        $subject = !empty($filters['supplier_name'])
+            ? "مشتريات المورد {$filters['supplier_name']}"
+            : 'المشتريات';
+        $period = $this->getReportPeriod($filters);
+
+        $lines = [
+            "ملخص {$subject}{$period}:",
+            '',
+            'إجمالي المشتريات: ' . $this->formatAmount($report['total_purchases'] ?? 0),
+            'عدد فواتير الشراء: ' . number_format($count),
+            'إجمالي المدفوع: ' . $this->formatAmount($report['total_paid'] ?? 0),
+            'إجمالي المتبقي: ' . $this->formatAmount($report['total_due'] ?? 0),
+            'متوسط الفاتورة: ' . $this->formatAmount($report['average_purchase'] ?? 0),
+        ];
+
+        return implode("\n", $lines);
+    }
+
+    public function formatProductPurchases(array $report, array $filters): string
+    {
+        $count = (int) ($report['purchases_count'] ?? 0);
+        if ($count === 0) {
+            return 'لم يتم العثور على فواتير شراء تحتوي على هذا المنتج خلال الفترة المحددة.';
+        }
+
+        $unit = !empty($report['unit']) ? " {$report['unit']}" : '';
+        $qty = rtrim(rtrim(number_format((float) ($report['total_quantity'] ?? 0), 2, '.', ','), '0'), '.');
+        $period = $this->getReportPeriod($filters);
+        $supplierNote = !empty($filters['supplier_name']) ? " من المورد «{$filters['supplier_name']}»" : '';
+
+        $lines = [
+            "مشتريات المنتج «{$report['product_name']}»{$supplierNote}{$period}:",
+            "• إجمالي الكمية المشتراة: {$qty}{$unit}",
+            '• إجمالي التكلفة: ' . $this->formatAmount($report['total_cost'] ?? 0),
+            '• عدد فواتير الشراء: ' . number_format($count),
+            '• متوسط تكلفة الوحدة: ' . $this->formatAmount($report['avg_unit_cost'] ?? 0),
+        ];
+
+        if (!empty($report['suppliers'])) {
+            $lines[] = '';
+            $lines[] = 'التفصيل حسب المورد:';
+            foreach ($report['suppliers'] as $s) {
+                $sq = rtrim(rtrim(number_format((float) $s['total_quantity'], 2, '.', ','), '0'), '.');
+                $lines[] = "• {$s['supplier_name']} ({$s['purchases_count']} فاتورة): {$sq}{$unit} — " . $this->formatAmount($s['total_cost']);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    public function formatProfitSummary(array $report, array $filters): string
+    {
+        $subject = !empty($filters['product_name'])
+            ? "صافي أرباح المنتج «{$filters['product_name']}»"
+            : 'صافي الأرباح';
+        $period = " خلال الفترة من {$report['date_from']} إلى {$report['date_to']}";
+
+        $lines = [
+            "{$subject}{$period}:",
+            '• صافي البيع: ' . $this->formatAmount($report['net_sales'] ?? 0),
+            '• صافي الربح الإجمالي: ' . $this->formatAmount($report['total_profit'] ?? 0),
+            '• عدد أيام التداول: ' . number_format((int) ($report['days_count'] ?? 0)) . ' يوم',
+            '• متوسط الربح اليومي: ' . $this->formatAmount($report['avg_daily_profit'] ?? 0),
+        ];
+
+        return implode("\n", $lines);
+    }
 }

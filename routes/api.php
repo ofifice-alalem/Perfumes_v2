@@ -18,5 +18,8 @@ Route::prefix('ai')
             Route::post('low-stock', [AiReportApiController::class, 'lowStock'])->name('low-stock');
             Route::post('customer-debts', [AiReportApiController::class, 'customerDebts'])->name('customer-debts');
             Route::post('supplier-debts', [AiReportApiController::class, 'supplierDebts'])->name('supplier-debts');
+            Route::post('purchases-summary', [AiReportApiController::class, 'purchasesSummary'])->name('purchases-summary');
+            Route::post('product-purchases', [AiReportApiController::class, 'productPurchases'])->name('product-purchases');
+            Route::post('profit-summary', [AiReportApiController::class, 'profitSummary'])->name('profit-summary');
         });
     });

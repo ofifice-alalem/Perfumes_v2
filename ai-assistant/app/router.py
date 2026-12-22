@@ -516,6 +516,117 @@ def _extract_debts_intent(user_message: str) -> dict:
     }
 
 
+PROFIT_WORDS = (
+    "ارباح",
+    "الارباح",
+    "ربح",
+    "الربح",
+    "صافي الربح",
+)
+
+RELATIVE_DATE_WORDS = (
+    "اليوم",
+    "لليوم",
+    "امس",
+    "البارحه",
+    "البارح",
+    "هذا الاسبوع",
+    "الاسبوع",
+    "هذا الشهر",
+    "الشهر الماضي",
+    "هذه السنه",
+    "السنه الحاليه",
+)
+
+
+def _extract_product_fragment(user_message: str) -> str | None:
+    match = re.search(
+        r"(?:المنتج|منتج|للمنتج|الصنف|صنف|للصنف|عطر)\s+(.+?)"
+        r"(?=\s+(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد|من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
+        r"|[،,؟?!]|$)",
+        user_message,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    val = match.group(1).strip(" '\"`,،.!?؟")
+    return val or None
+
+
+def _extract_supplier_fragment(user_message: str) -> str | None:
+    match = re.search(
+        r"(?:من\s+المورد|عند\s+المورد|للمورد|المورد|مورد)\s+(.+?)"
+        r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس|المنتج|منتج|للمنتج)\b"
+        r"|[،,؟?!]|$)",
+        user_message,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    val = match.group(1).strip(" '\"`,،.!?؟")
+    if not val or any(w in normalize_name(val) for w in ("كل", "جميع", "الموردين")):
+        return None
+    return val
+
+
+def _extract_purchases_intent(user_message: str) -> dict:
+    """Fast, deterministic extraction for purchases, product purchases, and net profit."""
+    norm_msg = normalize_name(user_message).replace("ة", "ه")
+    current_year = date.today().year
+    explicit_year = extract_explicit_year(user_message)
+    dates = extract_date_range(user_message, latest_year_fn=lambda: current_year)
+
+    needs_latest_year = (
+        explicit_year is None
+        and bool(dates.get("date_from") or dates.get("date_to"))
+        and not any(w in norm_msg for w in RELATIVE_DATE_WORDS)
+    )
+
+    args: dict = dict(dates)
+    if needs_latest_year:
+        args["needs_latest_year"] = True
+
+    product_name = _extract_product_fragment(user_message)
+    supplier_name = _extract_supplier_fragment(user_message)
+
+    # 1) Profit queries
+    if any(normalize_name(w).replace("ة", "ه") in norm_msg for w in PROFIT_WORDS):
+        if product_name:
+            args["product_name"] = product_name
+        return {
+            "tool": "get_profit_summary",
+            "domain": "purchases",
+            "args": args,
+            "needs_latest_year": needs_latest_year,
+            "direct_reply": None,
+        }
+
+    # 2) Product purchases (with optional supplier + period)
+    if product_name:
+        args["product_name"] = product_name
+        if supplier_name:
+            args["supplier_name"] = supplier_name
+        return {
+            "tool": "get_product_purchases_report",
+            "domain": "purchases",
+            "args": args,
+            "needs_latest_year": needs_latest_year,
+            "direct_reply": None,
+        }
+
+    # 3) General or supplier purchases summary
+    if supplier_name:
+        args["supplier_name"] = supplier_name
+
+    return {
+        "tool": "get_purchases_report",
+        "domain": "purchases",
+        "args": args,
+        "needs_latest_year": needs_latest_year,
+        "direct_reply": None,
+    }
+
+
 def extract_intent(user_message: str) -> dict:
     """Extract normalized tool name and JSON arguments with zero DB access.
 
@@ -535,6 +646,8 @@ def extract_intent(user_message: str) -> dict:
         return _extract_inventory_intent(user_message)
     if domain.name == "debts":
         return _extract_debts_intent(user_message)
+    if domain.name == "purchases":
+        return _extract_purchases_intent(user_message)
 
     allowed_tools = {t.name: t for t in domain.tools}
     tool_calls, metrics = call_tool_llm(user_message, list(domain.tools))

@@ -277,4 +277,123 @@ class AiReportApiController extends Controller
             'answer' => $this->formatter->formatSupplierDebts($report),
         ]);
     }
+
+    public function purchasesSummary(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'supplier_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if (!empty($filters['supplier_name'])) {
+            $match = $this->matcher->matchSupplier($filters['supplier_name']);
+            if ($match['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['supplier_name'], $match, 'المورد', 'الموردين'),
+                    'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                    'suggestions' => $match['suggestions'] ?? [],
+                ]);
+            }
+            $filters['supplier_name'] = $match['name'];
+        }
+
+        $report = $this->reports->purchasesSummary($filters);
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_purchases_report',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatPurchasesSummary($report, $filters),
+        ]);
+    }
+
+    public function productPurchases(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'product_name' => ['required', 'string', 'max:255'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'supplier_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $prodMatch = $this->matcher->matchProduct($filters['product_name']);
+        if ($prodMatch['status'] !== 'matched') {
+            return response()->json([
+                'status' => 'clarification',
+                'message' => $this->matcher->buildClarificationMessage($filters['product_name'], $prodMatch, 'المنتج', 'المنتجات'),
+                'suggested_name' => $prodMatch['status'] === 'confirmation' ? ($prodMatch['name'] ?? null) : null,
+                'suggestions' => $prodMatch['suggestions'] ?? [],
+            ]);
+        }
+        $filters['product_name'] = $prodMatch['name'];
+
+        if (!empty($filters['supplier_name'])) {
+            $supMatch = $this->matcher->matchSupplier($filters['supplier_name']);
+            if ($supMatch['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['supplier_name'], $supMatch, 'المورد', 'الموردين'),
+                    'suggested_name' => $supMatch['status'] === 'confirmation' ? ($supMatch['name'] ?? null) : null,
+                    'suggestions' => $supMatch['suggestions'] ?? [],
+                ]);
+            }
+            $filters['supplier_name'] = $supMatch['name'];
+        }
+
+        $report = $this->reports->productPurchases(
+            (int) $prodMatch['id'],
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+            $filters['supplier_name'] ?? null
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_product_purchases_report',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatProductPurchases($report, $filters),
+        ]);
+    }
+
+    public function profitSummary(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'product_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $productId = null;
+        if (!empty($filters['product_name'])) {
+            $prodMatch = $this->matcher->matchProduct($filters['product_name']);
+            if ($prodMatch['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['product_name'], $prodMatch, 'المنتج', 'المنتجات'),
+                    'suggested_name' => $prodMatch['status'] === 'confirmation' ? ($prodMatch['name'] ?? null) : null,
+                    'suggestions' => $prodMatch['suggestions'] ?? [],
+                ]);
+            }
+            $filters['product_name'] = $prodMatch['name'];
+            $productId = (int) $prodMatch['id'];
+        }
+
+        $report = $this->reports->profitSummary(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+            $productId
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_profit_summary',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatProfitSummary($report, $filters),
+        ]);
+    }
 }

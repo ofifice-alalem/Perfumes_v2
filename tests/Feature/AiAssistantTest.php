@@ -336,3 +336,139 @@ test('ai debts api returns customer and supplier debts summary and single accoun
         ->assertJsonPath('status', 'clarification')
         ->assertJsonPath('suggested_name', 'اشتيوي');
 });
+
+test('ai purchases and profit apis return summary, per-supplier product purchases, and net profit', function () {
+    $userId = DB::table('users')->insertGetId([
+        'name' => 'مدير',
+        'username' => 'admin_purch_test',
+        'email' => 'admin_purch@example.com',
+        'password' => bcrypt('secret'),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $catId = DB::table('categories')->insertGetId([
+        'name' => 'عطور',
+        'unit' => 'ml',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $productId = DB::table('products')->insertGetId([
+        'category_id' => $catId,
+        'name' => 'عود ملكي',
+        'selling_type' => 'tier_based',
+        'stock' => 500,
+        'min_stock' => 50,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $sup1 = DB::table('suppliers')->insertGetId([
+        'name' => 'اشتيوي',
+        'phone' => '0910000001',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $sup2 = DB::table('suppliers')->insertGetId([
+        'name' => 'شركة لطيف',
+        'phone' => '0910000002',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $p1 = DB::table('purchases')->insertGetId([
+        'supplier_id' => $sup1,
+        'user_id' => $userId,
+        'total' => 600,
+        'paid_amount' => 400,
+        'due_amount' => 200,
+        'payment_status' => 'partial',
+        'created_at' => '2026-06-05 10:00:00',
+        'updated_at' => '2026-06-05 10:00:00',
+    ]);
+
+    $p2 = DB::table('purchases')->insertGetId([
+        'supplier_id' => $sup2,
+        'user_id' => $userId,
+        'total' => 350,
+        'paid_amount' => 350,
+        'due_amount' => 0,
+        'payment_status' => 'paid',
+        'created_at' => '2026-06-15 10:00:00',
+        'updated_at' => '2026-06-15 10:00:00',
+    ]);
+
+    DB::table('purchase_items')->insert([
+        [
+            'purchase_id' => $p1,
+            'product_id' => $productId,
+            'quantity' => 300,
+            'unit_cost' => 2,
+            'line_total' => 600,
+            'created_at' => '2026-06-05 10:00:00',
+        ],
+        [
+            'purchase_id' => $p2,
+            'product_id' => $productId,
+            'quantity' => 200,
+            'unit_cost' => 1.75,
+            'line_total' => 350,
+            'created_at' => '2026-06-15 10:00:00',
+        ],
+    ]);
+
+    // General purchases summary
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/purchases-summary', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_purchases', 950)
+        ->assertJsonPath('result.purchases_count', 2)
+        ->assertJsonPath('result.total_due', 200);
+
+    // Product purchases across ALL suppliers (per-supplier breakdown)
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/product-purchases', [
+            'product_name' => 'عود ملكي',
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_quantity', 500)
+        ->assertJsonPath('result.total_cost', 950)
+        ->assertJsonPath('result.suppliers.0.supplier_name', 'اشتيوي')
+        ->assertJsonPath('result.suppliers.0.total_quantity', 300)
+        ->assertJsonPath('result.suppliers.0.total_cost', 600)
+        ->assertJsonPath('result.suppliers.1.supplier_name', 'شركة لطيف')
+        ->assertJsonPath('result.suppliers.1.total_quantity', 200)
+        ->assertJsonPath('result.suppliers.1.total_cost', 350);
+
+    // Product purchases filtered to one supplier
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/product-purchases', [
+            'product_name' => 'عود ملكي',
+            'supplier_name' => 'اشتيوي',
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_quantity', 300)
+        ->assertJsonPath('result.total_cost', 600)
+        ->assertJsonCount(1, 'result.suppliers');
+
+    // Profit summary endpoint
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/profit-summary', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('result.date_from', '2026-06-01');
+});

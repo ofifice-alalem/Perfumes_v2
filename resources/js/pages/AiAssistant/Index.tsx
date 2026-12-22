@@ -38,6 +38,8 @@ const ACK_CLIPS: Record<string, string> = {
   'ack_debts.mp3': 'حسناً، سأقوم بجلب تفاصيل الديون والحسابات.',
   'ack_supplier.mp3': 'حسناً، سأقوم بجلب حساب المورد.',
   'ack_customer_debt.mp3': 'حسناً، سأقوم بجلب حساب العميل.',
+  'ack_purchases.mp3': 'حسناً، سأقوم بجلب تقرير المشتريات.',
+  'ack_profit.mp3': 'حسناً، سأقوم بحساب صافي الأرباح.',
   'ack_payment.mp3': 'حسناً، سأقوم بجلب تفصيل وسائل الدفع.',
   'ack_today.mp3': 'حسناً، سأقوم بجلب مبيعات اليوم.',
   'ack_yesterday.mp3': 'حسناً، سأقوم بجلب مبيعات أمس.',
@@ -112,6 +114,23 @@ function pickAckClip(
   }
   if (isStockQuery) {
     return 'ack_stock.mp3';
+  }
+  if (
+    text.includes('ارباح') ||
+    text.includes('أرباح') ||
+    text.includes('صافي الربح') ||
+    text.includes('الربح') ||
+    text.includes('ربح')
+  ) {
+    return 'ack_profit.mp3';
+  }
+  if (
+    text.includes('مشتريات') ||
+    text.includes('فواتير الشراء') ||
+    text.includes('اشترينا') ||
+    text.includes('شراء')
+  ) {
+    return 'ack_purchases.mp3';
   }
   if (text.includes('المورد ') || text.includes('مورد ') || text.includes('للمورد ')) {
     return 'ack_supplier.mp3';
@@ -671,6 +690,162 @@ function MirageReportCard({
     );
   }
 
+  if (tool === 'get_purchases_report' && !Array.isArray(result)) {
+    if (!result.purchases_count) return null;
+    const title = filters?.supplier_name
+      ? `ملخص مشتريات المورد «${filters.supplier_name}»`
+      : 'ملخص المشتريات';
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">{title}</span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {period}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="إجمالي المشتريات" value={fmtMoney(result.total_purchases)} unit="دينار" accentClass="accent-magenta" />
+          <KpiBox label="فواتير الشراء" value={fmtInt(result.purchases_count)} unit="فاتورة" />
+          <KpiBox label="إجمالي المدفوع" value={fmtMoney(result.total_paid)} unit="دينار" accentClass="accent-cyan" />
+          <KpiBox
+            label="المتبقي الآجل"
+            value={fmtMoney(result.total_due)}
+            unit="دينار"
+            accentClass={Number(result.total_due) > 0 ? 'accent-warning' : ''}
+          />
+        </div>
+
+        <div className="report-note">
+          متوسط فاتورة الشراء: {fmtMoney(result.average_purchase)} دينار
+        </div>
+      </div>
+    );
+  }
+
+  if (tool === 'get_product_purchases_report' && !Array.isArray(result)) {
+    if (!result.purchases_count) return null;
+    const unit = result.unit || '';
+    const suppliers = (result.suppliers || []) as Array<{
+      supplier_id: number;
+      supplier_name: string;
+      purchases_count: number;
+      total_quantity: number;
+      total_cost: number;
+      avg_unit_cost: number;
+    }>;
+
+    const title = filters?.supplier_name
+      ? `مشتريات المنتج «${result.product_name}» من المورد «${filters.supplier_name}»`
+      : `مشتريات المنتج «${result.product_name}»`;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">{title}</span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {period}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="إجمالي الكمية" value={fmtMoney(result.total_quantity)} unit={unit} accentClass="accent-cyan" />
+          <KpiBox label="إجمالي التكلفة" value={fmtMoney(result.total_cost)} unit="دينار" accentClass="accent-magenta" />
+          <KpiBox label="فواتير الشراء" value={fmtInt(result.purchases_count)} unit="فاتورة" />
+          <KpiBox label="متوسط تكلفة الوحدة" value={fmtMoney(result.avg_unit_cost)} unit="دينار" />
+        </div>
+
+        {suppliers.length > 0 && (
+          <div className="low-stock-list">
+            {suppliers.map((s) => (
+              <div key={s.supplier_id} className="low-stock-row">
+                <div className="low-stock-info">
+                  <span className="low-stock-name">{s.supplier_name}</span>
+                  <span className="low-stock-cat">
+                    {fmtInt(s.purchases_count)} فاتورة · متوسط الوحدة: {fmtMoney(s.avg_unit_cost)} دينار
+                  </span>
+                </div>
+                <div className="low-stock-meta">
+                  <span className="low-stock-badge">
+                    {fmtMoney(s.total_quantity)} {unit}
+                  </span>
+                  <span className="low-stock-qty">
+                    <span className="kpi-num">{fmtMoney(s.total_cost)}</span>
+                    <span className="kpi-unit">دينار</span>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (tool === 'get_profit_summary' && !Array.isArray(result)) {
+    const profitPeriod = `${result.date_from} → ${result.date_to}`;
+    const title = filters?.product_name
+      ? `صافي أرباح المنتج «${filters.product_name}»`
+      : 'ملخص صافي الأرباح';
+    const monthly = (result.monthly || []) as Array<{
+      month: string;
+      net_sales?: number;
+      profit: number;
+      days_count: number;
+    }>;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">{title}</span>
+          <span className="report-period" dir="ltr">
+            {profitPeriod}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="صافي البيع" value={fmtMoney(result.net_sales)} unit="دينار" accentClass="accent-cyan" />
+          <KpiBox
+            label="صافي الربح الإجمالي"
+            value={fmtMoney(result.total_profit)}
+            unit="دينار"
+            accentClass={Number(result.total_profit) < 0 ? 'accent-warning' : 'accent-magenta'}
+          />
+          <KpiBox label="أيام التداول" value={fmtInt(result.days_count)} unit="يوم" />
+          <KpiBox label="متوسط الربح اليومي" value={fmtMoney(result.avg_daily_profit)} unit="دينار" />
+        </div>
+
+        {Number(result.total_returns) > 0 && (
+          <div className="report-note">
+            إجمالي المبيعات: {fmtMoney(result.total_sales)} دينار · المرتجعات: {fmtMoney(result.total_returns)} دينار
+          </div>
+        )}
+
+        {monthly.length > 1 && (
+          <div className="low-stock-list">
+            {monthly.map((m, idx) => (
+              <div key={idx} className="low-stock-row">
+                <div className="low-stock-info">
+                  <span className="low-stock-name" dir="ltr">{m.month}</span>
+                  <span className="low-stock-cat">
+                    {fmtInt(m.days_count)} يوم · صافي البيع: {fmtMoney(m.net_sales)} دينار
+                  </span>
+                </div>
+                <div className="low-stock-meta">
+                  <span className="low-stock-qty">
+                    <span className="kpi-num">{fmtMoney(m.profit)}</span>
+                    <span className="kpi-unit">دينار</span>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return null;
 }
 
@@ -687,6 +862,9 @@ function hasRichCard(msg: ChatMessage): boolean {
     if (result.mode === 'single') return Boolean(result.found);
     return Array.isArray(result.items) && result.items.length > 0;
   }
+  if (tool === 'get_purchases_report' && !Array.isArray(result)) return Number(result.purchases_count) > 0;
+  if (tool === 'get_product_purchases_report' && !Array.isArray(result)) return Number(result.purchases_count) > 0;
+  if (tool === 'get_profit_summary' && !Array.isArray(result)) return true;
   return false;
 }
 

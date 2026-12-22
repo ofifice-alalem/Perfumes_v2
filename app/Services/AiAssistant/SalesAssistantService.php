@@ -155,6 +155,9 @@ class SalesAssistantService
             'get_low_stock_products' => $this->runLowStock($filters),
             'get_customer_debts' => $this->runCustomerDebts($filters),
             'get_supplier_debts' => $this->runSupplierDebts($filters),
+            'get_purchases_report' => $this->runPurchasesSummary($filters),
+            'get_product_purchases_report' => $this->runProductPurchases($filters),
+            'get_profit_summary' => $this->runProfitSummary($filters),
             default => [
                 'answer' => "الأداة المطلوبة غير مدعومة: {$tool}",
                 'data' => null,
@@ -433,6 +436,135 @@ class SalesAssistantService
         ];
     }
 
+    private function runPurchasesSummary(array $filters): array
+    {
+        if (!empty($filters['supplier_name'])) {
+            $match = $this->matcher->matchSupplier($filters['supplier_name']);
+            if ($match['status'] !== 'matched') {
+                return $this->clarificationResponse(
+                    'get_purchases_report',
+                    $filters,
+                    $filters['supplier_name'],
+                    $match,
+                    'المورد',
+                    'الموردين',
+                    'supplier_name'
+                );
+            }
+            $filters['supplier_name'] = $match['name'];
+        }
+
+        $report = $this->reports->purchasesSummary($filters);
+
+        return [
+            'answer' => $this->formatter->formatPurchasesSummary($report, $filters),
+            'data' => [
+                'tool' => 'get_purchases_report',
+                'domain' => 'purchases',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runProductPurchases(array $filters): array
+    {
+        $rawProduct = $filters['product_name'] ?? '';
+        if ($rawProduct === '') {
+            return [
+                'answer' => 'يرجى تحديد اسم المنتج لمعرفة مشترياته.',
+                'data' => null,
+            ];
+        }
+
+        $prodMatch = $this->matcher->matchProduct($rawProduct);
+        if ($prodMatch['status'] !== 'matched') {
+            return $this->clarificationResponse(
+                'get_product_purchases_report',
+                $filters,
+                $rawProduct,
+                $prodMatch,
+                'المنتج',
+                'المنتجات',
+                'product_name'
+            );
+        }
+        $filters['product_name'] = $prodMatch['name'];
+
+        if (!empty($filters['supplier_name'])) {
+            $supMatch = $this->matcher->matchSupplier($filters['supplier_name']);
+            if ($supMatch['status'] !== 'matched') {
+                return $this->clarificationResponse(
+                    'get_product_purchases_report',
+                    $filters,
+                    $filters['supplier_name'],
+                    $supMatch,
+                    'المورد',
+                    'الموردين',
+                    'supplier_name'
+                );
+            }
+            $filters['supplier_name'] = $supMatch['name'];
+        }
+
+        $report = $this->reports->productPurchases(
+            (int) $prodMatch['id'],
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+            $filters['supplier_name'] ?? null
+        );
+
+        return [
+            'answer' => $this->formatter->formatProductPurchases($report, $filters),
+            'data' => [
+                'tool' => 'get_product_purchases_report',
+                'domain' => 'purchases',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runProfitSummary(array $filters): array
+    {
+        $productId = null;
+        if (!empty($filters['product_name'])) {
+            $prodMatch = $this->matcher->matchProduct($filters['product_name']);
+            if ($prodMatch['status'] !== 'matched') {
+                return $this->clarificationResponse(
+                    'get_profit_summary',
+                    $filters,
+                    $filters['product_name'],
+                    $prodMatch,
+                    'المنتج',
+                    'المنتجات',
+                    'product_name'
+                );
+            }
+            $filters['product_name'] = $prodMatch['name'];
+            $productId = (int) $prodMatch['id'];
+        }
+
+        $report = $this->reports->profitSummary(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+            $productId
+        );
+
+        $filters['date_from'] = $report['date_from'];
+        $filters['date_to'] = $report['date_to'];
+
+        return [
+            'answer' => $this->formatter->formatProfitSummary($report, $filters),
+            'data' => [
+                'tool' => 'get_profit_summary',
+                'domain' => 'purchases',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
     private function clarificationResponse(
         string $tool,
         array $filters,
@@ -460,6 +592,9 @@ class SalesAssistantService
                 $query = match ($tool) {
                     'get_customer_debts' => "حساب العميل {$name}",
                     'get_supplier_debts' => "حساب المورد {$name}",
+                    'get_purchases_report' => "مشتريات المورد {$name}",
+                    'get_product_purchases_report' => "مشتريات المنتج {$name}",
+                    'get_profit_summary' => "أرباح المنتج {$name}",
                     'get_product_stock' => !empty($filters['detailed'])
                         ? "ما مخزون {$name} بتفاصيله"
                         : "كم مخزون المنتج {$name}",

@@ -648,4 +648,169 @@ class AiReportRepository
             'items' => $items,
         ];
     }
+
+    /**
+     * Purchases summary (general or filtered by period / supplier).
+     */
+    public function purchasesSummary(array $filters): array
+    {
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+        $supplierName = $filters['supplier_name'] ?? null;
+
+        $query = DB::table('purchases as p')
+            ->whereNull('p.deleted_at');
+
+        if ($dateFrom) {
+            $query->where('p.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $query->where('p.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+        if ($supplierName) {
+            $query->whereExists(function (Builder $sub) use ($supplierName) {
+                $sub->select(DB::raw(1))
+                    ->from('suppliers as s')
+                    ->whereColumn('s.id', 'p.supplier_id')
+                    ->where('s.name', $supplierName);
+            });
+        }
+
+        $row = (clone $query)
+            ->selectRaw('COALESCE(SUM(p.total), 0) AS total_purchases, COUNT(*) AS purchases_count, COALESCE(SUM(p.paid_amount), 0) AS total_paid, COALESCE(SUM(p.due_amount), 0) AS total_due')
+            ->first();
+
+        $total = round((float) ($row->total_purchases ?? 0), 2);
+        $count = (int) ($row->purchases_count ?? 0);
+
+        return [
+            'total_purchases' => $total,
+            'purchases_count' => $count,
+            'total_paid' => round((float) ($row->total_paid ?? 0), 2),
+            'total_due' => round((float) ($row->total_due ?? 0), 2),
+            'average_purchase' => $count > 0 ? round($total / $count, 2) : 0.0,
+        ];
+    }
+
+    /**
+     * Product purchases report with per-supplier quantity & total cost breakdown.
+     */
+    public function productPurchases(int $productId, ?string $dateFrom = null, ?string $dateTo = null, ?string $supplierName = null): array
+    {
+        $product = DB::table('products as pr')
+            ->join('categories as c', 'c.id', '=', 'pr.category_id')
+            ->where('pr.id', $productId)
+            ->first(['pr.id', 'pr.name', 'c.unit', 'c.name as category']);
+
+        $query = DB::table('purchase_items as pi')
+            ->join('purchases as p', 'p.id', '=', 'pi.purchase_id')
+            ->join('suppliers as s', 's.id', '=', 'p.supplier_id')
+            ->whereNull('p.deleted_at')
+            ->where('pi.product_id', $productId);
+
+        if ($dateFrom) {
+            $query->where('p.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $query->where('p.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+        if ($supplierName) {
+            $query->where('s.name', $supplierName);
+        }
+
+        $rows = $query
+            ->groupBy('s.id', 's.name')
+            ->selectRaw('s.id AS supplier_id, s.name AS supplier_name, COUNT(DISTINCT p.id) AS purchases_count, COALESCE(SUM(pi.quantity), 0) AS total_quantity, COALESCE(SUM(pi.line_total), 0) AS total_cost')
+            ->orderByDesc('total_cost')
+            ->get();
+
+        $suppliers = [];
+        $grandQty = 0.0;
+        $grandCost = 0.0;
+        $grandCount = 0;
+
+        foreach ($rows as $r) {
+            $qty = round((float) $r->total_quantity, 2);
+            $cost = round((float) $r->total_cost, 2);
+            $cnt = (int) $r->purchases_count;
+            $grandQty += $qty;
+            $grandCost += $cost;
+            $grandCount += $cnt;
+
+            $suppliers[] = [
+                'supplier_id' => (int) $r->supplier_id,
+                'supplier_name' => $r->supplier_name,
+                'purchases_count' => $cnt,
+                'total_quantity' => $qty,
+                'total_cost' => $cost,
+                'avg_unit_cost' => $qty > 0 ? round($cost / $qty, 2) : 0.0,
+            ];
+        }
+
+        return [
+            'product_name' => $product->name ?? '',
+            'category' => $product->category ?? '',
+            'unit' => $product->unit ?? '',
+            'purchases_count' => $grandCount,
+            'total_quantity' => round($grandQty, 2),
+            'total_cost' => round($grandCost, 2),
+            'avg_unit_cost' => $grandQty > 0 ? round($grandCost / $grandQty, 2) : 0.0,
+            'suppliers' => $suppliers,
+        ];
+    }
+
+    /**
+     * Net profit summary reusing ReportRepository::dailyProfitSummary()
+     * for 100% parity with /reports/profit-analysis.
+     */
+    public function profitSummary(?string $dateFrom = null, ?string $dateTo = null, ?int $productId = null): array
+    {
+        $coreRepo = app(\App\Repositories\Contracts\ReportRepositoryInterface::class);
+        $dFrom = $dateFrom ?: now()->startOfMonth()->toDateString();
+        $dTo = $dateTo ?: now()->endOfMonth()->toDateString();
+
+        $raw = $coreRepo->dailyProfitSummary(
+            dateFrom: $dFrom,
+            dateTo: $dTo,
+            filterProductIds: $productId ? [$productId] : null
+        );
+
+        $monthly = [];
+        $totalNetSales = 0.0;
+        $totalSales = 0.0;
+        $totalReturns = 0.0;
+
+        foreach ($raw['monthly'] ?? [] as $m) {
+            $mNetSales = round((float) ($m['net_sales'] ?? 0), 2);
+            $mSales = round((float) ($m['sales'] ?? 0), 2);
+            $mReturns = round((float) ($m['returns'] ?? 0), 2);
+            $totalNetSales += $mNetSales;
+            $totalSales += $mSales;
+            $totalReturns += $mReturns;
+
+            $monthly[] = [
+                'month' => $m['month'] ?? '',
+                'sales' => $mSales,
+                'returns' => $mReturns,
+                'net_sales' => $mNetSales,
+                'profit' => round((float) ($m['profit'] ?? $m['total'] ?? 0), 2),
+                'days_count' => count($m['days'] ?? []),
+            ];
+        }
+
+        $daysCount = count($raw['daily'] ?? []);
+        $totalProfit = round((float) ($raw['total_profit'] ?? 0), 2);
+
+        return [
+            'date_from' => $dFrom,
+            'date_to' => $dTo,
+            'net_sales' => round($totalNetSales, 2),
+            'total_sales' => round($totalSales, 2),
+            'total_returns' => round($totalReturns, 2),
+            'total_profit' => $totalProfit,
+            'days_count' => $daysCount,
+            'avg_daily_profit' => $daysCount > 0 ? round($totalProfit / $daysCount, 2) : 0.0,
+            'monthly' => $monthly,
+        ];
+    }
 }

@@ -24,6 +24,8 @@ class AiAssistantController extends Controller
         'ack_debts.mp3',
         'ack_supplier.mp3',
         'ack_customer_debt.mp3',
+        'ack_purchases.mp3',
+        'ack_profit.mp3',
         'ack_payment.mp3',
         'ack_today.mp3',
         'ack_yesterday.mp3',
@@ -56,12 +58,19 @@ class AiAssistantController extends Controller
 
         $pendingEntity = null;
         if (!empty($result['pending']['tool'])) {
-            $pendingEntity = match ($result['pending']['tool']) {
-                'get_supplier_debts' => 'supplier',
-                'get_customer_debts' => 'customer',
-                'get_product_stock' => 'stock',
-                default => 'product',
-            };
+            $targetParam = $result['pending']['target_param'] ?? null;
+            if ($targetParam === 'supplier_name') {
+                $pendingEntity = 'supplier';
+            } elseif ($targetParam === 'customer_name') {
+                $pendingEntity = 'customer';
+            } else {
+                $pendingEntity = match ($result['pending']['tool']) {
+                    'get_supplier_debts', 'get_purchases_report' => 'supplier',
+                    'get_customer_debts' => 'customer',
+                    'get_product_stock' => 'stock',
+                    default => 'product',
+                };
+            }
         }
 
         return response()->json([
