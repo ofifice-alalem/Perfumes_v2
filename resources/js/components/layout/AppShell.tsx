@@ -7,9 +7,11 @@ import { useVisualTheme } from '@/hooks/useVisualTheme';
 interface AppShellProps {
   children: React.ReactNode;
   pageTitle?: string;
+  hideTopNav?: boolean;
+  noPadding?: boolean;
 }
 
-export function AppShell({ children, pageTitle }: AppShellProps) {
+export function AppShell({ children, pageTitle, hideTopNav = false, noPadding = false }: AppShellProps) {
   const page = usePage();
   const [isDark, setIsDark] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 1024);
@@ -130,9 +132,15 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
 
         <AppSidebar isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen((prev) => !prev)} />
 
-        <div className="flex-1 flex flex-col p-3 pb-6 md:p-4 md:pb-8 lg:px-6 lg:pt-2.5 lg:pb-4 modern:lg:px-4 modern:lg:py-3 overflow-y-auto overflow-x-hidden min-w-0 h-full relative custom-scroll">
+        <div
+          className={
+            noPadding
+              ? 'flex-1 flex flex-col p-0 overflow-hidden min-w-0 h-full relative'
+              : 'flex-1 flex flex-col p-3 pb-6 md:p-4 md:pb-8 lg:px-6 lg:pt-2.5 lg:pb-4 modern:lg:px-4 modern:lg:py-3 overflow-y-auto overflow-x-hidden min-w-0 h-full relative custom-scroll'
+          }
+        >
 
-          <div className="lg:hidden flex items-center mb-6 modern:mb-4">
+          <div className={`lg:hidden flex items-center ${noPadding ? 'px-3 py-2 border-b border-border bg-card' : 'mb-6 modern:mb-4'}`}>
             <button onClick={() => setIsSidebarOpen(true)} className="w-10 h-10 rounded-control bg-primary text-primary-foreground flex items-center justify-center shrink-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
             </button>
@@ -141,14 +149,16 @@ export function AppShell({ children, pageTitle }: AppShellProps) {
             </span>
           </div>
 
-          <TopNav
-            isDark={isDark}
-            onToggleTheme={toggleTheme}
-            pageTitle={pageTitle}
-            visualTheme={visualTheme}
-            onToggleVisualTheme={toggleVisualTheme}
-            showVisualThemeSwitcher={isThemeSwitcherEnabled}
-          />
+          {!hideTopNav && (
+            <TopNav
+              isDark={isDark}
+              onToggleTheme={toggleTheme}
+              pageTitle={pageTitle}
+              visualTheme={visualTheme}
+              onToggleVisualTheme={toggleVisualTheme}
+              showVisualThemeSwitcher={isThemeSwitcherEnabled}
+            />
+          )}
 
           <div key={page.url} className="app-page-transition flex-1 flex flex-col min-h-0">
             {children}

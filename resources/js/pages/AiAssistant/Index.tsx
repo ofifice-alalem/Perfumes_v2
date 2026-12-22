@@ -354,6 +354,9 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
+  );
   const [isListening, setIsListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
 
@@ -604,8 +607,26 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
     }
   };
 
+  const toggleTheme = () => {
+    const next = !isDark;
+    const root = document.documentElement;
+    const body = document.body;
+    root.setAttribute('data-color-mode', next ? 'dark' : 'light');
+    if (next) {
+      root.classList.add('dark');
+      body.classList.add('body-bg-dark');
+      body.classList.remove('body-bg-light');
+    } else {
+      root.classList.remove('dark');
+      body.classList.add('body-bg-light');
+      body.classList.remove('body-bg-dark');
+    }
+    localStorage.setItem('theme', next ? 'dark' : 'light');
+    setIsDark(next);
+  };
+
   return (
-    <AppShell pageTitle="المساعد الذكي للمبيعات">
+    <AppShell pageTitle="المساعد الذكي للمبيعات" hideTopNav noPadding>
       <Head title="المساعد الذكي للمبيعات" />
 
       <div className="mirage-ai-root">
@@ -627,6 +648,14 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
               </button>
               <button type="button" onClick={clearChat} className="outline-btn">
                 مسح
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="outline-btn"
+                aria-label="تبديل المظهر"
+              >
+                {isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}
               </button>
             </div>
           </div>
