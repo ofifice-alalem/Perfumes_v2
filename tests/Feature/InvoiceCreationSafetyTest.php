@@ -17,11 +17,19 @@ use Illuminate\Support\Facades\DB;
 
 class InvoiceCreationSafetyTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\CoreSystemSeeder::class);
+    }
+
     private function getAuthenticatedUser(): User
     {
         $user = User::where('username', 'admin')->first();
         if (!$user) {
-            $user = User::first();
+            $user = User::first() ?? User::factory()->create();
         }
         return $user;
     }

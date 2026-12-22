@@ -1988,6 +1988,19 @@ class ReportRepository implements ReportRepositoryInterface
         $totalDue       = (float) ($summary->total_due ?? 0);
         $avgPurchase    = $purchasesCount > 0 ? round($totalPurchases / $purchasesCount, 2) : 0;
 
+        // عند الفلترة بوسيلة دفع: المدفوع = مبالغ الدفعات الفعلية بهذه الوسيلة فقط (وليس كامل مدفوع الفاتورة)
+        if ($paymentMethodId) {
+            $totalPaid = (float) DB::table('supplier_payments')
+                ->joinSub((clone $base)->select('purchases.id as filtered_purchase_id'), 'filtered_purchases', function ($join) {
+                    $join->on('filtered_purchases.filtered_purchase_id', '=', 'supplier_payments.purchase_id');
+                })
+                ->where('supplier_payments.payment_method_id', $paymentMethodId)
+                ->whereNull('supplier_payments.deleted_at')
+                ->sum('supplier_payments.amount');
+        }
+
+        $supplierBalance = $supplierId ? $this->supplierActualBalance($supplierId) : null;
+
         $dailyRows = (clone $base)
             ->select(DB::raw('DATE(purchases.created_at) as date'), DB::raw('SUM(purchases.total) as total'), DB::raw('COUNT(*) as count'))
             ->groupBy(DB::raw('DATE(purchases.created_at)'))
@@ -2045,7 +2058,39 @@ class ReportRepository implements ReportRepositoryInterface
         // تفصيل المدفوعات للموردين حسب وسيلة الدفع للفواتير المفلترة
         $paymentMethodsBreakdown = $this->getPurchasesPaymentMethodsBreakdown($dateFrom, $dateTo, $userId, $supplierId, $paymentMethodId, $categoryId, $filterProductIds, $searchName, $totalPaid);
 
-        return compact('totalPurchases', 'purchasesCount', 'avgPurchase', 'totalPaid', 'totalDue', 'monthly', 'comparison', 'includedProducts', 'paymentMethodsBreakdown');
+        return compact('totalPurchases', 'purchasesCount', 'avgPurchase', 'totalPaid', 'totalDue', 'monthly', 'comparison', 'includedProducts', 'paymentMethodsBreakdown', 'supplierBalance');
+    }
+
+    /**
+     * رصيد المورد الفعلي (نفس معادلة PurchaseItemObserver::recalculateSupplier) مع تفصيل الفرق
+     * عن مجموع due_amount للفواتير.
+     */
+    public function supplierActualBalance(int $supplierId): ?array
+    {
+        $s = DB::table('suppliers')->where('id', $supplierId)->first();
+        if (!$s) {
+            return null;
+        }
+
+        $unlinkedPayments = (float) DB::table('supplier_payments')
+            ->where('supplier_id', $supplierId)
+            ->whereNull('purchase_id')
+            ->whereNull('deleted_at')
+            ->sum('amount');
+        $invoicesDue = (float) DB::table('purchases')
+            ->where('supplier_id', $supplierId)
+            ->whereNull('deleted_at')
+            ->sum('due_amount');
+
+        return [
+            'name'               => $s->name,
+            'total_debt'         => round((float) $s->total_debt, 2),
+            'opening_balance'    => round((float) $s->opening_balance, 2),
+            'invoices_due'       => round($invoicesDue, 2),
+            'unlinked_payments'  => round($unlinkedPayments, 2),
+            'total_returns'      => round((float) $s->total_returns, 2),
+            'total_settlements'  => round((float) $s->total_settlements, 2),
+        ];
     }
 
 

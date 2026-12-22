@@ -11,7 +11,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements Auditable
 {
-    use Notifiable, AuditableTrait, HasRoles;
+    use \Illuminate\Database\Eloquent\Factories\HasFactory, Notifiable, AuditableTrait, HasRoles;
 
     protected $fillable = [
         'name', 'username', 'email', 'password',

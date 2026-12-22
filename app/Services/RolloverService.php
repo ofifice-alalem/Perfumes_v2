@@ -383,7 +383,7 @@ class RolloverService
                             c.total_returns     = COALESCE(ret.t, 0),
                             c.total_paid        = COALESCE(pay.t, 0),
                             c.total_settlements = COALESCE(set_.t, 0),
-                            c.total_debt        = COALESCE(c.opening_balance, 0) + COALESCE(inv.t, 0) - COALESCE(ret.t, 0) - COALESCE(pay.t, 0) - COALESCE(set_.t, 0)
+                            c.total_debt        = COALESCE(c.opening_balance, 0) + COALESCE(inv.t, 0) - COALESCE(ret.t, 0) - COALESCE(pay.t, 0) + COALESCE(set_.t, 0)
                     ");
 
                     DB::statement("
@@ -397,7 +397,7 @@ class RolloverService
                             s.total_returns     = COALESCE(ret.t, 0),
                             s.total_paid        = COALESCE(pay.t, 0),
                             s.total_settlements = COALESCE(set_.t, 0),
-                            s.total_debt        = COALESCE(s.opening_balance, 0) + COALESCE(pur.t, 0) - COALESCE(ret.t, 0) - COALESCE(pay.t, 0) - COALESCE(set_.t, 0)
+                            s.total_debt        = COALESCE(s.opening_balance, 0) + COALESCE(pur.t, 0) - COALESCE(ret.t, 0) - COALESCE(pay.t, 0) + COALESCE(set_.t, 0)
                     ");
                 } else {
                     $this->recalculateBalancesPortable();
@@ -434,7 +434,7 @@ class RolloverService
             $debt = (float) $s->total_purchases
                 - (float) $s->total_returns
                 - (float) $s->total_paid
-                - (float) $s->total_settlements
+                + (float) $s->total_settlements
                 + (float) ($s->opening_balance ?? 0);
 
             DB::table('customers')->where('id', $s->id)->update([
@@ -465,7 +465,7 @@ class RolloverService
             $debt = (float) $s->total_purchases
                 - (float) $s->total_returns
                 - (float) $s->total_paid
-                - (float) $s->total_settlements
+                + (float) $s->total_settlements
                 + (float) ($s->opening_balance ?? 0);
 
             DB::table('suppliers')->where('id', $s->id)->update([

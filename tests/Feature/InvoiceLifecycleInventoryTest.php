@@ -12,19 +12,21 @@ use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class InvoiceLifecycleInventoryTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(\Database\Seeders\CoreSystemSeeder::class);
+        $creator = User::first() ?? User::factory()->create();
         AccountingPeriod::firstOrCreate(
             ['status' => 'open'],
-            ['name' => 'الفترة 1', 'started_at' => now(), 'created_by' => 1]
+            ['name' => 'الفترة 1', 'started_at' => now(), 'created_by' => $creator->id]
         );
     }
 
