@@ -82,6 +82,18 @@ export function useVisualTheme(colorMode: ColorMode, serverTheme?: unknown) {
     applyVisualThemeAttributes(visualTheme, colorMode);
   }, [visualTheme, colorMode]);
 
+  // Sync visual theme instantly across open tabs (e.g. changing theme in Settings tab)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === VISUAL_THEME_STORAGE_KEY && isValidVisualTheme(e.newValue)) {
+        setVisualThemeState(e.newValue);
+        applyVisualThemeAttributes(e.newValue, colorMode);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [colorMode]);
+
   const setVisualTheme = useCallback(
     (next: VisualTheme) => {
       if (typeof window !== 'undefined') {

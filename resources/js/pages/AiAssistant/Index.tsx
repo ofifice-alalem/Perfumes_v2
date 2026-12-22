@@ -370,6 +370,15 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
   );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-color-mode'] });
+    return () => observer.disconnect();
+  }, []);
   const [isListening, setIsListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
 
@@ -659,21 +668,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   };
 
   const toggleTheme = () => {
-    const next = !isDark;
-    const root = document.documentElement;
-    const body = document.body;
-    root.setAttribute('data-color-mode', next ? 'dark' : 'light');
-    if (next) {
-      root.classList.add('dark');
-      body.classList.add('body-bg-dark');
-      body.classList.remove('body-bg-light');
-    } else {
-      root.classList.remove('dark');
-      body.classList.add('body-bg-light');
-      body.classList.remove('body-bg-dark');
-    }
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    setIsDark(next);
+    window.dispatchEvent(new CustomEvent('app:toggle-theme'));
   };
 
   return (
@@ -744,31 +739,24 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
             )}
 
             {messages.length === 0 ? (
-              <section className="hero">
-                <div className="hero-watermark" aria-hidden="true" dir="ltr">V2</div>
+              <section className="hero hero-centered">
+                <div className="hero-robot-wrap">
+                  <img
+                    src="/images/taqniya-ai-robot-perfume.png"
+                    alt="روبوت المساعد الذكي — شركة تقنية"
+                    className="hero-robot-img"
+                  />
+                </div>
+
                 <div className="hero-content">
                   <div className="hero-tag">
                     <span className="hero-tag-dot" />
-                    <span>نظام استعلام المبيعات المحلي</span>
+                    <span>مدعوم بالذكاء الاصطناعي · تقنية السحابة</span>
                   </div>
-                  <h1>اسأل عن مبيعات منظومة العطور</h1>
+                  <h1>المساعد الذكي للمبيعات</h1>
                   <p>
-                    استعلامات فورية ودقيقة مباشرة من تقارير المنظومة عبر نموذج محلي معزول، بدون اختلاق أرقام وبصياغة تقارير واضحة.
+                    ذكاء اصطناعي محلي لتحليل مبيعاتك وتقاريرك فوراً بالكتابة أو بالصوت.
                   </p>
-                  <div className="suggestions">
-                    {SUGGESTIONS.map((s) => (
-                      <button
-                        key={s.code}
-                        type="button"
-                        className="suggestion-btn"
-                        disabled={loading}
-                        onClick={() => void sendMessage(s.q)}
-                      >
-                        <span className="suggestion-code" dir="ltr">{s.code}</span>
-                        <span>{s.label}</span>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </section>
             ) : (

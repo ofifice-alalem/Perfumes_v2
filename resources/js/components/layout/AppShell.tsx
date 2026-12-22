@@ -100,8 +100,29 @@ export function AppShell({ children, pageTitle, hideTopNav = false, noPadding = 
 
   useEffect(() => {
     const openSidebar = () => setIsSidebarOpen(true);
+    const onToggleTheme = () => {
+      setIsDark((prev) => {
+        const next = !prev;
+        applyTheme(next);
+        localStorage.setItem('theme', next ? 'dark' : 'light');
+        return next;
+      });
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
+        const next = e.newValue === 'dark';
+        applyTheme(next);
+        setIsDark(next);
+      }
+    };
     window.addEventListener('app:open-sidebar', openSidebar);
-    return () => window.removeEventListener('app:open-sidebar', openSidebar);
+    window.addEventListener('app:toggle-theme', onToggleTheme);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('app:open-sidebar', openSidebar);
+      window.removeEventListener('app:toggle-theme', onToggleTheme);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   function applyTheme(dark: boolean) {
