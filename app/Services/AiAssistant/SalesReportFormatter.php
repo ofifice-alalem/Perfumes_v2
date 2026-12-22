@@ -238,4 +238,74 @@ class SalesReportFormatter
 
         return implode("\n", $lines);
     }
+
+    public function formatCustomerDebts(array $report): string
+    {
+        if (($report['mode'] ?? '') === 'single') {
+            if (empty($report['found'])) {
+                return "لم يتم العثور على العميل «{$report['query']}» في قاعدة البيانات.";
+            }
+            $c = $report['customer'];
+            $lines = [
+                "ملخص حساب العميل «{$c['name']}»:",
+                '• إجمالي الدين المستحق: ' . $this->formatAmount($c['total_debt']),
+                '• إجمالي المشتريات: ' . $this->formatAmount($c['total_purchases']),
+                '• إجمالي المدفوع: ' . $this->formatAmount($c['total_paid']),
+            ];
+            if (($c['unpaid_invoices_count'] ?? 0) > 0) {
+                $lines[] = "• فواتير غير مسددة بالكامل: {$c['unpaid_invoices_count']} فاتورة";
+            }
+
+            return implode("\n", $lines);
+        }
+
+        if (($report['debtors_count'] ?? 0) === 0) {
+            return 'ممتاز! لا توجد ديون مستحقة على العملاء حالياً.';
+        }
+
+        $lines = [
+            "ملخص ديون العملاء ({$report['debtors_count']} عميل) — الإجمالي: " . $this->formatAmount($report['total_debt']),
+            '',
+        ];
+        foreach ($report['items'] ?? [] as $item) {
+            $lines[] = "• {$item['name']}: " . $this->formatAmount($item['total_debt']);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    public function formatSupplierDebts(array $report): string
+    {
+        if (($report['mode'] ?? '') === 'single') {
+            if (empty($report['found'])) {
+                return "لم يتم العثور على المورد «{$report['query']}» في قاعدة البيانات.";
+            }
+            $s = $report['supplier'];
+            $lines = [
+                "ملخص حساب المورد «{$s['name']}»:",
+                '• إجمالي المستحقات المتبقية: ' . $this->formatAmount($s['total_debt']),
+                '• إجمالي المشتريات: ' . $this->formatAmount($s['total_purchases']),
+                '• إجمالي المدفوع: ' . $this->formatAmount($s['total_paid']),
+            ];
+            if (($s['unpaid_purchases_count'] ?? 0) > 0) {
+                $lines[] = "• فواتير شراء غير مسددة بالكامل: {$s['unpaid_purchases_count']} فاتورة";
+            }
+
+            return implode("\n", $lines);
+        }
+
+        if (($report['creditors_count'] ?? 0) === 0) {
+            return 'ممتاز! لا توجد مستحقات متبقية للموردين حالياً.';
+        }
+
+        $lines = [
+            "ملخص مستحقات الموردين ({$report['creditors_count']} مورد) — الإجمالي: " . $this->formatAmount($report['total_debt']),
+            '',
+        ];
+        foreach ($report['items'] ?? [] as $item) {
+            $lines[] = "• {$item['name']}: " . $this->formatAmount($item['total_debt']);
+        }
+
+        return implode("\n", $lines);
+    }
 }

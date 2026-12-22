@@ -47,8 +47,15 @@ class SalesAssistantService
                 $tool = $pendingConfirmation['tool'];
                 $args = $pendingConfirmation['args'] ?? [];
                 $suggested = $pendingConfirmation['suggested_name'];
-                if ($tool === 'get_product_sales_report' || $tool === 'get_product_stock') {
+                $targetParam = $pendingConfirmation['target_param'] ?? null;
+                if ($targetParam) {
+                    $args[$targetParam] = $suggested;
+                } elseif ($tool === 'get_product_sales_report' || $tool === 'get_product_stock') {
                     $args['product_name'] = $suggested;
+                } elseif ($tool === 'get_customer_debts') {
+                    $args['customer_name'] = $suggested;
+                } elseif ($tool === 'get_supplier_debts') {
+                    $args['supplier_name'] = $suggested;
                 } else {
                     $args['product_names'] = $suggested;
                 }
@@ -61,7 +68,7 @@ class SalesAssistantService
 
             if ($this->isNegative($trimmed)) {
                 return [
-                    'answer' => 'تم الإلغاء. يرجى كتابة اسم المنتج الصحيح.',
+                    'answer' => 'تم الإلغاء. يرجى كتابة الاسم الصحيح.',
                     'data' => null,
                     'clear_pending' => true,
                 ];
@@ -146,6 +153,8 @@ class SalesAssistantService
             'get_sellers_payment_breakdown' => $this->runSellersPaymentBreakdown($filters),
             'get_product_stock' => $this->runProductStock($filters),
             'get_low_stock_products' => $this->runLowStock($filters),
+            'get_customer_debts' => $this->runCustomerDebts($filters),
+            'get_supplier_debts' => $this->runSupplierDebts($filters),
             default => [
                 'answer' => "الأداة المطلوبة غير مدعومة: {$tool}",
                 'data' => null,
@@ -360,10 +369,81 @@ class SalesAssistantService
         ];
     }
 
-    private function clarificationResponse(string $tool, array $filters, string $originalName, array $match): array
+    private function runCustomerDebts(array $filters): array
     {
+        $rawName = $filters['customer_name'] ?? null;
+        if ($rawName) {
+            $match = $this->matcher->matchCustomer($rawName);
+            if ($match['status'] !== 'matched') {
+                return $this->clarificationResponse(
+                    'get_customer_debts',
+                    $filters,
+                    $rawName,
+                    $match,
+                    'العميل',
+                    'العملاء',
+                    'customer_name'
+                );
+            }
+            $filters['customer_name'] = $match['name'];
+        }
+
+        $report = $this->reports->customerDebts($filters['customer_name'] ?? null);
+
+        return [
+            'answer' => $this->formatter->formatCustomerDebts($report),
+            'data' => [
+                'tool' => 'get_customer_debts',
+                'domain' => 'debts',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runSupplierDebts(array $filters): array
+    {
+        $rawName = $filters['supplier_name'] ?? null;
+        if ($rawName) {
+            $match = $this->matcher->matchSupplier($rawName);
+            if ($match['status'] !== 'matched') {
+                return $this->clarificationResponse(
+                    'get_supplier_debts',
+                    $filters,
+                    $rawName,
+                    $match,
+                    'المورد',
+                    'الموردين',
+                    'supplier_name'
+                );
+            }
+            $filters['supplier_name'] = $match['name'];
+        }
+
+        $report = $this->reports->supplierDebts($filters['supplier_name'] ?? null);
+
+        return [
+            'answer' => $this->formatter->formatSupplierDebts($report),
+            'data' => [
+                'tool' => 'get_supplier_debts',
+                'domain' => 'debts',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function clarificationResponse(
+        string $tool,
+        array $filters,
+        string $originalName,
+        array $match,
+        string $entityLabel = 'المنتج',
+        string $pluralLabel = 'المنتجات',
+        ?string $targetParam = null,
+    ): array {
         $response = [
-            'answer' => $this->matcher->buildClarificationMessage($originalName, $match),
+            'answer' => $this->matcher->buildClarificationMessage($originalName, $match, $entityLabel, $pluralLabel),
             'data' => null,
         ];
 
@@ -372,7 +452,25 @@ class SalesAssistantService
                 'tool' => $tool,
                 'args' => $filters,
                 'suggested_name' => $match['name'],
+                'target_param' => $targetParam,
             ];
+        } elseif (!empty($match['suggestions'])) {
+            $response['suggestions'] = array_map(function (array $item) use ($tool, $filters): array {
+                $name = $item['name'];
+                $query = match ($tool) {
+                    'get_customer_debts' => "حساب العميل {$name}",
+                    'get_supplier_debts' => "حساب المورد {$name}",
+                    'get_product_stock' => !empty($filters['detailed'])
+                        ? "ما مخزون {$name} بتفاصيله"
+                        : "كم مخزون المنتج {$name}",
+                    default => "مبيعات المنتج {$name}",
+                };
+
+                return [
+                    'label' => $name,
+                    'query' => $query,
+                ];
+            }, $match['suggestions']);
         }
 
         return $response;

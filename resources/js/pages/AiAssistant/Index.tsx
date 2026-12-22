@@ -17,6 +17,7 @@ interface ChatMessage {
   content: string;
   data?: ReportPayload | null;
   needsConfirmation?: boolean;
+  suggestions?: Array<{ label: string; query: string }>;
   timestamp: string;
   elapsedSec?: string;
 }
@@ -33,6 +34,7 @@ const ACK_CLIPS: Record<string, string> = {
   'ack_product.mp3': 'حسناً، سأقوم بجلب مبيعات المنتج.',
   'ack_stock.mp3': 'حسناً، سأقوم بجلب حالة المخزون.',
   'ack_stock_details.mp3': 'حسناً، سأقوم بجلب التفاصيل الكاملة لمخزون المنتج.',
+  'ack_debts.mp3': 'حسناً، سأقوم بجلب تفاصيل الديون والحسابات.',
   'ack_payment.mp3': 'حسناً، سأقوم بجلب تفصيل وسائل الدفع.',
   'ack_today.mp3': 'حسناً، سأقوم بجلب مبيعات اليوم.',
   'ack_yesterday.mp3': 'حسناً، سأقوم بجلب مبيعات أمس.',
@@ -97,6 +99,20 @@ function pickAckClip(message: string): string {
   }
   if (isStockQuery) {
     return 'ack_stock.mp3';
+  }
+  if (
+    text.includes('ديون العملاء') ||
+    text.includes('دين العميل') ||
+    text.includes('مديونية') ||
+    text.includes('مديونيه') ||
+    text.includes('ديون الموردين') ||
+    text.includes('مستحقات') ||
+    text.includes('دين المورد') ||
+    text.includes('حساب العميل') ||
+    text.includes('حساب المورد') ||
+    text.includes('ذمم')
+  ) {
+    return 'ack_debts.mp3';
   }
   if (
     text.includes('للبائعين') ||
@@ -529,6 +545,112 @@ function MirageReportCard({
     );
   }
 
+  if ((tool === 'get_customer_debts' || tool === 'get_supplier_debts') && result) {
+    const isSupplier = tool === 'get_supplier_debts';
+    const entityLabel = isSupplier ? 'المورد' : 'العميل';
+
+    if (result.mode === 'single') {
+      const entity = isSupplier ? result.supplier : result.customer;
+      if (!result.found || !entity) return null;
+      const unpaidCount = isSupplier ? entity.unpaid_purchases_count : entity.unpaid_invoices_count;
+
+      return (
+        <div className="report-card">
+          <div className="report-head">
+            <span className="report-title">
+              حساب {entityLabel} «{entity.name}»
+            </span>
+            {entity.phone && (
+              <span className="report-period" dir="ltr">
+                {entity.phone}
+              </span>
+            )}
+          </div>
+
+          <div className="kpi-grid">
+            <KpiBox
+              label={isSupplier ? 'المستحقات المتبقية' : 'الدين المستحق'}
+              value={fmtMoney(entity.total_debt)}
+              unit="دينار"
+              accentClass={Number(entity.total_debt) > 0 ? 'accent-warning' : 'accent-cyan'}
+            />
+            <KpiBox label="إجمالي المشتريات" value={fmtMoney(entity.total_purchases)} unit="دينار" accentClass="accent-magenta" />
+            <KpiBox label="إجمالي المدفوع" value={fmtMoney(entity.total_paid)} unit="دينار" accentClass="accent-cyan" />
+            <KpiBox label="فواتير غير مسددة" value={fmtInt(unpaidCount)} unit="فاتورة" />
+          </div>
+
+          {(Number(entity.total_returns) > 0 || Number(entity.total_settlements) > 0) && (
+            <div className="report-note">
+              {Number(entity.total_returns) > 0 ? `المرتجعات: ${fmtMoney(entity.total_returns)} دينار` : ''}
+              {Number(entity.total_returns) > 0 && Number(entity.total_settlements) > 0 ? ' · ' : ''}
+              {Number(entity.total_settlements) > 0 ? `التسويات: ${fmtMoney(entity.total_settlements)} دينار` : ''}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const items = (result.items || []) as Array<{
+      id: number;
+      name: string;
+      phone?: string | null;
+      total_debt: number;
+      total_purchases: number;
+      total_paid: number;
+    }>;
+    if (items.length === 0) return null;
+
+    const countVal = isSupplier ? result.creditors_count : result.debtors_count;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">
+            {isSupplier ? `مستحقات الموردين (${fmtInt(countVal)} مورد)` : `ديون العملاء (${fmtInt(countVal)} عميل)`}
+          </span>
+        </div>
+
+        <div className="sellers-grand-strip">
+          <span>{isSupplier ? 'إجمالي مستحقات الموردين' : 'إجمالي ديون العملاء'}</span>
+          <span className="num">
+            <span className="kpi-num">{fmtMoney(result.total_debt)}</span>
+            <span className="kpi-unit">دينار</span>
+          </span>
+        </div>
+
+        <div className="low-stock-list">
+          {items.map((item) => (
+            <div key={item.id} className="low-stock-row">
+              <div className="low-stock-info">
+                <span className="low-stock-name">{item.name}</span>
+                {item.phone && (
+                  <span className="low-stock-cat" dir="ltr">
+                    {item.phone}
+                  </span>
+                )}
+              </div>
+              <div className="low-stock-meta">
+                <span className="low-stock-qty">
+                  <span className="kpi-num">{fmtMoney(item.total_debt)}</span>
+                  <span className="kpi-unit">دينار</span>
+                </span>
+                {onQuickQuery && (
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    onClick={() => onQuickQuery(isSupplier ? `حساب المورد ${item.name}` : `حساب العميل ${item.name}`)}
+                  >
+                    تفاصيل
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return null;
 }
 
@@ -541,6 +663,10 @@ function hasRichCard(msg: ChatMessage): boolean {
   if (tool === 'get_product_sales_report' && !Array.isArray(result)) return Number(result.invoices_count) > 0;
   if (tool === 'get_product_stock' && !Array.isArray(result)) return Boolean(result.name);
   if (tool === 'get_low_stock_products' && Array.isArray(result.items)) return result.items.length > 0;
+  if (tool === 'get_customer_debts' || tool === 'get_supplier_debts') {
+    if (result.mode === 'single') return Boolean(result.found);
+    return Array.isArray(result.items) && result.items.length > 0;
+  }
   return false;
 }
 
@@ -807,6 +933,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
           content: answer,
           data: json.data ?? null,
           needsConfirmation: Boolean(json.needs_confirmation),
+          suggestions: Array.isArray(json.suggestions) ? json.suggestions : [],
           timestamp: formatTimeNow(),
           elapsedSec,
         },
@@ -963,13 +1090,13 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                     </div>
 
                     {msg.needsConfirmation && (
-                      <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           className="outline-btn active"
                           onClick={() => void sendMessage('نعم')}
                         >
-                          نعم، هذا هو المنتج
+                          نعم، تأكيد
                         </button>
                         <button
                           type="button"
@@ -978,6 +1105,21 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                         >
                           لا، إلغاء
                         </button>
+                      </div>
+                    )}
+
+                    {!msg.needsConfirmation && msg.suggestions && msg.suggestions.length > 0 && (
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                        {msg.suggestions.map((s, sIdx) => (
+                          <button
+                            key={sIdx}
+                            type="button"
+                            className="outline-btn active"
+                            onClick={() => void sendMessage(s.query)}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
                       </div>
                     )}
                   </article>

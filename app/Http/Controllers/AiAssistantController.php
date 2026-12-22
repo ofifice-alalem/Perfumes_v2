@@ -21,6 +21,7 @@ class AiAssistantController extends Controller
         'ack_product.mp3',
         'ack_stock.mp3',
         'ack_stock_details.mp3',
+        'ack_debts.mp3',
         'ack_payment.mp3',
         'ack_today.mp3',
         'ack_yesterday.mp3',
@@ -55,6 +56,7 @@ class AiAssistantController extends Controller
             'answer' => $result['answer'],
             'data' => $result['data'] ?? null,
             'needs_confirmation' => !empty($result['pending']),
+            'suggestions' => $result['suggestions'] ?? [],
         ]);
     }
 

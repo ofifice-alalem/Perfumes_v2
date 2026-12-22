@@ -241,3 +241,98 @@ test('ai inventory api returns compact stock, detailed stock, and low-stock prod
         ->assertJsonPath('result.items.0.name', 'مسك أبيض')
         ->assertJsonPath('result.items.0.status', 'warning');
 });
+
+test('ai debts api returns customer and supplier debts summary and single account', function () {
+    // ID 1 walk-in customer (excluded from aggregate debt summary)
+    DB::table('customers')->insert([
+        [
+            'id' => 1,
+            'name' => 'عميل عام',
+            'total_debt' => 999,
+            'total_purchases' => 0,
+            'total_paid' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'id' => 2,
+            'name' => 'محمد الليبي',
+            'total_debt' => 350,
+            'total_purchases' => 500,
+            'total_paid' => 150,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    DB::table('suppliers')->insert([
+        'name' => 'شركة النور للعطور',
+        'phone' => '0911111111',
+        'total_debt' => 1200,
+        'total_purchases' => 3000,
+        'total_paid' => 1800,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Aggregate customer debts (excludes id=1)
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/customer-debts', [])
+        ->assertOk()
+        ->assertJsonPath('result.mode', 'summary')
+        ->assertJsonPath('result.total_debt', 350)
+        ->assertJsonPath('result.debtors_count', 1)
+        ->assertJsonPath('result.items.0.name', 'محمد الليبي');
+
+    // Single customer debt
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/customer-debts', ['customer_name' => 'العميل محمد الليبي'])
+        ->assertOk()
+        ->assertJsonPath('result.mode', 'single')
+        ->assertJsonPath('result.found', true)
+        ->assertJsonPath('result.customer.total_debt', 350);
+
+    // Aggregate supplier debts
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/supplier-debts', [])
+        ->assertOk()
+        ->assertJsonPath('result.mode', 'summary')
+        ->assertJsonPath('result.total_debt', 1200)
+        ->assertJsonPath('result.creditors_count', 1);
+
+    // Single supplier debt
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/supplier-debts', ['supplier_name' => 'المورد شركة النور'])
+        ->assertOk()
+        ->assertJsonPath('result.mode', 'single')
+        ->assertJsonPath('result.found', true)
+        ->assertJsonPath('result.supplier.total_debt', 1200);
+
+    // Fuzzy typo on customer name triggers clarification confirmation
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/customer-debts', ['customer_name' => 'محممد الليبيي'])
+        ->assertOk()
+        ->assertJsonPath('status', 'clarification')
+        ->assertJsonPath('suggested_name', 'محمد الليبي');
+
+    // Short Arabic supplier name with clear lead margin ("شتوي" -> "اشتيوي") triggers confirmation
+    DB::table('suppliers')->insert([
+        'name' => 'اشتيوي',
+        'phone' => '0922222222',
+        'total_debt' => 450,
+        'total_purchases' => 450,
+        'total_paid' => 0,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/supplier-debts', ['supplier_name' => 'شتوي'])
+        ->assertOk()
+        ->assertJsonPath('status', 'clarification')
+        ->assertJsonPath('suggested_name', 'اشتيوي');
+});

@@ -15,6 +15,10 @@ class EntityMatcherService
         'عميل ',
         'الزبون ',
         'زبون ',
+        'المورد ',
+        'مورد ',
+        'الشركة ',
+        'شركة ',
     ];
 
     public function normalizeName(string $value): string
@@ -111,46 +115,52 @@ class EntityMatcherService
     }
 
     /**
-     * Match a product name against DB products with fuzzy confirmation threshold (72%..88%).
+     * Generic fuzzy matcher over any (id, name) table.
      *
      * @return array{status: 'matched'|'confirmation'|'not_found', id?: int, name?: string, score?: float, suggestions?: array<int, array{name: string, score: float}>}
      */
-    public function matchProduct(?string $userName): array
+    private function matchFromTable(string $table, ?string $userName, bool $stripPrefix = false, bool $excludeIdOne = false): array
     {
-        $userName = trim((string) $userName);
-        if ($userName === '') {
+        $raw = trim((string) $userName);
+        if ($raw === '') {
             return ['status' => 'not_found'];
         }
 
-        $products = DB::table('products')
+        $cleaned = $stripPrefix ? $this->stripRolePrefix($raw) : $this->trimPunctuation($raw);
+        if ($cleaned === '') {
+            return ['status' => 'not_found'];
+        }
+
+        $rows = DB::table($table)
+            ->when($excludeIdOne, fn ($q) => $q->where('id', '!=', 1))
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        if ($products->isEmpty()) {
+        if ($rows->isEmpty()) {
             return ['status' => 'not_found'];
         }
 
-        $query = $this->normalizeName($userName);
-        $queryCompact = $this->compactName($userName);
+        $query = $this->normalizeName($cleaned);
+        $queryCompact = $this->compactName($cleaned);
 
-        foreach ($products as $p) {
-            if ($this->normalizeName($p->name) === $query) {
-                return ['status' => 'matched', 'id' => (int) $p->id, 'name' => $p->name, 'score' => 100.0];
+        foreach ($rows as $r) {
+            if ($this->normalizeName($r->name) === $query) {
+                return ['status' => 'matched', 'id' => (int) $r->id, 'name' => $r->name, 'score' => 100.0];
             }
         }
 
-        foreach ($products as $p) {
-            if ($this->compactName($p->name) === $queryCompact) {
-                return ['status' => 'matched', 'id' => (int) $p->id, 'name' => $p->name, 'score' => 100.0];
+        foreach ($rows as $r) {
+            if ($this->compactName($r->name) === $queryCompact) {
+                return ['status' => 'matched', 'id' => (int) $r->id, 'name' => $r->name, 'score' => 100.0];
             }
         }
 
         $partials = [];
-        foreach ($products as $p) {
-            $normName = $this->normalizeName($p->name);
-            $compName = $this->compactName($p->name);
+        foreach ($rows as $r) {
+            $normName = $this->normalizeName($r->name);
+            $compName = $this->compactName($r->name);
             if (($query !== '' && str_contains($normName, $query)) || ($queryCompact !== '' && str_contains($compName, $queryCompact))) {
-                $partials[] = $p;
+                $partials[] = $r;
             }
         }
         if (count($partials) === 1) {
@@ -158,13 +168,14 @@ class EntityMatcherService
         }
 
         $scores = [];
-        foreach ($products as $p) {
-            $score = $this->similarityPercent($queryCompact, $this->compactName($p->name));
-            $scores[] = ['id' => (int) $p->id, 'name' => $p->name, 'score' => $score];
+        foreach ($rows as $r) {
+            $score = $this->similarityPercent($queryCompact, $this->compactName($r->name));
+            $scores[] = ['id' => (int) $r->id, 'name' => $r->name, 'score' => $score];
         }
 
         usort($scores, fn (array $a, array $b) => $b['score'] <=> $a['score']);
         $best = $scores[0];
+        $secondScore = $scores[1]['score'] ?? 0.0;
 
         if ($best['score'] >= 88.0) {
             return [
@@ -175,7 +186,7 @@ class EntityMatcherService
             ];
         }
 
-        if ($best['score'] >= 72.0) {
+        if ($best['score'] >= 72.0 || ($best['score'] >= 60.0 && ($best['score'] - $secondScore) >= 15.0)) {
             return [
                 'status' => 'confirmation',
                 'id' => $best['id'],
@@ -191,6 +202,30 @@ class EntityMatcherService
                 array_slice($scores, 0, 3)
             ),
         ];
+    }
+
+    /**
+     * Match a product name against DB products with fuzzy confirmation threshold (72%..88%).
+     */
+    public function matchProduct(?string $userName): array
+    {
+        return $this->matchFromTable('products', $userName, stripPrefix: false);
+    }
+
+    /**
+     * Match a customer name against DB customers with fuzzy confirmation threshold (72%..88%).
+     */
+    public function matchCustomer(?string $userName): array
+    {
+        return $this->matchFromTable('customers', $userName, stripPrefix: true, excludeIdOne: true);
+    }
+
+    /**
+     * Match a supplier name against DB suppliers with fuzzy confirmation threshold (72%..88%).
+     */
+    public function matchSupplier(?string $userName): array
+    {
+        return $this->matchFromTable('suppliers', $userName, stripPrefix: true);
     }
 
     public function resolveSalesperson(?string $rawName): ?string
@@ -301,6 +336,36 @@ class EntityMatcherService
         return $cleaned;
     }
 
+    public function resolveSupplier(?string $rawName): ?string
+    {
+        if ($rawName === null || trim($rawName) === '') {
+            return null;
+        }
+
+        $cleaned = $this->stripRolePrefix($rawName);
+        $suppliers = DB::table('suppliers')->orderBy('name')->pluck('name')->all();
+        if (empty($suppliers)) {
+            return $cleaned;
+        }
+
+        $normTarget = $this->normalizeName($cleaned);
+        foreach ($suppliers as $s) {
+            if ($this->normalizeName($s) === $normTarget) {
+                return $s;
+            }
+        }
+
+        $partials = array_values(array_filter(
+            $suppliers,
+            fn (string $s) => $normTarget !== '' && str_contains($this->normalizeName($s), $normTarget)
+        ));
+        if (count($partials) === 1) {
+            return $partials[0];
+        }
+
+        return $cleaned;
+    }
+
     public function resolveCategory(?string $rawName): ?string
     {
         if ($rawName === null || trim($rawName) === '') {
@@ -331,18 +396,18 @@ class EntityMatcherService
         return $cleaned;
     }
 
-    public function buildClarificationMessage(string $originalName, array $matchResult): string
+    public function buildClarificationMessage(string $originalName, array $matchResult, string $entityLabel = 'المنتج', string $pluralLabel = 'المنتجات'): string
     {
         if (($matchResult['status'] ?? '') === 'confirmation') {
-            return "هل تقصد المنتج «{$matchResult['name']}»؟ نسبة التشابه {$matchResult['score']}%. يرجى تأكيد اسم المنتج.";
+            return "هل تقصد {$entityLabel} «{$matchResult['name']}»؟ نسبة التشابه {$matchResult['score']}%. يرجى تأكيد الاسم.";
         }
 
         $suggestions = $matchResult['suggestions'] ?? [];
         if (!empty($suggestions)) {
             $names = implode('، ', array_column($suggestions, 'name'));
-            return "لم أتمكن من تحديد المنتج «{$originalName}». أقرب المنتجات: {$names}. يرجى كتابة الاسم بشكل أوضح.";
+            return "لم أتمكن من تحديد {$entityLabel} «{$originalName}». أقرب {$pluralLabel}: {$names}. يرجى كتابة الاسم بشكل أوضح.";
         }
 
-        return "لم يتم العثور على المنتج «{$originalName}» في قاعدة البيانات.";
+        return "لم يتم العثور على {$entityLabel} «{$originalName}» في قاعدة البيانات.";
     }
 }

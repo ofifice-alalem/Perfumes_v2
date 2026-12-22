@@ -462,6 +462,60 @@ def _extract_inventory_intent(user_message: str) -> dict:
     }
 
 
+SUPPLIER_DEBT_WORDS = (
+    "موردين",
+    "الموردين",
+    "للموردين",
+    "المورد",
+    "مورد",
+    "مستحقات",
+)
+
+
+def _extract_debts_intent(user_message: str) -> dict:
+    """Fast, deterministic extraction for customer & supplier debts."""
+    norm_msg = normalize_name(user_message).replace("ة", "ه")
+    is_supplier = any(normalize_name(w).replace("ة", "ه") in norm_msg for w in SUPPLIER_DEBT_WORDS)
+
+    if is_supplier:
+        name_match = re.search(
+            r"(?:المورد|مورد|للمورد)\s+([^\؟?!.,،]+)",
+            user_message,
+        )
+        args: dict = {}
+        if name_match:
+            candidate = name_match.group(1).strip(" '\"`,،.!?؟")
+            candidate = re.sub(r"\s+(?:بتفاصيله|بالتفصيل|تفاصيل|حالي|الحالي|كامل)$", "", candidate).strip()
+            if candidate and not any(w in normalize_name(candidate) for w in ("كل", "جميع", "الموردين")):
+                args["supplier_name"] = candidate
+        return {
+            "tool": "get_supplier_debts",
+            "domain": "debts",
+            "args": args,
+            "needs_latest_year": False,
+            "direct_reply": None,
+        }
+
+    name_match = re.search(
+        r"(?:العميل|عميل|للعميل|الزبون|زبون|للزبون)\s+([^\؟?!.,،]+)",
+        user_message,
+    )
+    args = {}
+    if name_match:
+        candidate = name_match.group(1).strip(" '\"`,،.!?؟")
+        candidate = re.sub(r"\s+(?:بتفاصيله|بالتفصيل|تفاصيل|حالي|الحالي|كامل)$", "", candidate).strip()
+        if candidate and not any(w in normalize_name(candidate) for w in ("كل", "جميع", "العملاء", "الزبائن")):
+            args["customer_name"] = candidate
+
+    return {
+        "tool": "get_customer_debts",
+        "domain": "debts",
+        "args": args,
+        "needs_latest_year": False,
+        "direct_reply": None,
+    }
+
+
 def extract_intent(user_message: str) -> dict:
     """Extract normalized tool name and JSON arguments with zero DB access.
 
@@ -479,6 +533,8 @@ def extract_intent(user_message: str) -> dict:
     domain = select_domain(user_message)
     if domain.name == "inventory":
         return _extract_inventory_intent(user_message)
+    if domain.name == "debts":
+        return _extract_debts_intent(user_message)
 
     allowed_tools = {t.name: t for t in domain.tools}
     tool_calls, metrics = call_tool_llm(user_message, list(domain.tools))

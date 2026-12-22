@@ -209,4 +209,72 @@ class AiReportApiController extends Controller
             'answer' => $this->formatter->formatLowStock($report, $filters),
         ]);
     }
+
+    public function customerDebts(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'customer_name' => ['nullable', 'string', 'max:255'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        if (!empty($filters['customer_name'])) {
+            $match = $this->matcher->matchCustomer($filters['customer_name']);
+            if ($match['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['customer_name'], $match, 'العميل', 'العملاء'),
+                    'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                    'suggestions' => $match['suggestions'] ?? [],
+                ]);
+            }
+            $filters['customer_name'] = $match['name'];
+        }
+
+        $report = $this->reports->customerDebts(
+            $filters['customer_name'] ?? null,
+            (int) ($filters['limit'] ?? 20)
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_customer_debts',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatCustomerDebts($report),
+        ]);
+    }
+
+    public function supplierDebts(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'supplier_name' => ['nullable', 'string', 'max:255'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        if (!empty($filters['supplier_name'])) {
+            $match = $this->matcher->matchSupplier($filters['supplier_name']);
+            if ($match['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['supplier_name'], $match, 'المورد', 'الموردين'),
+                    'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                    'suggestions' => $match['suggestions'] ?? [],
+                ]);
+            }
+            $filters['supplier_name'] = $match['name'];
+        }
+
+        $report = $this->reports->supplierDebts(
+            $filters['supplier_name'] ?? null,
+            (int) ($filters['limit'] ?? 20)
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_supplier_debts',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatSupplierDebts($report),
+        ]);
+    }
 }

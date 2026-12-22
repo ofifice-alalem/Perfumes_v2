@@ -518,4 +518,134 @@ class AiReportRepository
             'items' => $rows,
         ];
     }
+
+    /**
+     * Customer debts: either a single customer's full debt snapshot or all debtors summary.
+     */
+    public function customerDebts(?string $customerName = null, int $limit = 20): array
+    {
+        if ($customerName) {
+            $customer = DB::table('customers')
+                ->where('name', $customerName)
+                ->first(['id', 'name', 'phone', 'total_purchases', 'total_paid', 'total_returns', 'total_settlements', 'total_debt']);
+
+            if (!$customer) {
+                return ['mode' => 'single', 'found' => false, 'query' => $customerName];
+            }
+
+            $unpaidInvoices = (int) DB::table('invoices')
+                ->where('customer_id', $customer->id)
+                ->whereNull('deleted_at')
+                ->where('due_amount', '>', 0)
+                ->count();
+
+            return [
+                'mode' => 'single',
+                'found' => true,
+                'customer' => [
+                    'id' => (int) $customer->id,
+                    'name' => $customer->name,
+                    'phone' => $customer->phone,
+                    'total_purchases' => round((float) $customer->total_purchases, 2),
+                    'total_paid' => round((float) $customer->total_paid, 2),
+                    'total_returns' => round((float) $customer->total_returns, 2),
+                    'total_settlements' => round((float) $customer->total_settlements, 2),
+                    'total_debt' => round((float) $customer->total_debt, 2),
+                    'unpaid_invoices_count' => $unpaidInvoices,
+                ],
+            ];
+        }
+
+        $base = DB::table('customers')
+            ->where('id', '!=', 1)
+            ->where('total_debt', '>', 0);
+
+        $totalDebt = round((float) (clone $base)->sum('total_debt'), 2);
+        $debtorsCount = (int) (clone $base)->count();
+
+        $items = (clone $base)
+            ->orderByDesc('total_debt')
+            ->limit($limit)
+            ->get(['id', 'name', 'phone', 'total_debt', 'total_purchases', 'total_paid'])
+            ->map(fn ($r) => [
+                'id' => (int) $r->id,
+                'name' => $r->name,
+                'phone' => $r->phone,
+                'total_debt' => round((float) $r->total_debt, 2),
+                'total_purchases' => round((float) $r->total_purchases, 2),
+                'total_paid' => round((float) $r->total_paid, 2),
+            ])
+            ->all();
+
+        return [
+            'mode' => 'summary',
+            'total_debt' => $totalDebt,
+            'debtors_count' => $debtorsCount,
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * Supplier debts (payables): either a single supplier's snapshot or all suppliers summary.
+     */
+    public function supplierDebts(?string $supplierName = null, int $limit = 20): array
+    {
+        if ($supplierName) {
+            $supplier = DB::table('suppliers')
+                ->where('name', $supplierName)
+                ->first(['id', 'name', 'phone', 'total_purchases', 'total_paid', 'total_returns', 'total_settlements', 'total_debt']);
+
+            if (!$supplier) {
+                return ['mode' => 'single', 'found' => false, 'query' => $supplierName];
+            }
+
+            $unpaidPurchases = (int) DB::table('purchases')
+                ->where('supplier_id', $supplier->id)
+                ->whereNull('deleted_at')
+                ->where('due_amount', '>', 0)
+                ->count();
+
+            return [
+                'mode' => 'single',
+                'found' => true,
+                'supplier' => [
+                    'id' => (int) $supplier->id,
+                    'name' => $supplier->name,
+                    'phone' => $supplier->phone,
+                    'total_purchases' => round((float) $supplier->total_purchases, 2),
+                    'total_paid' => round((float) $supplier->total_paid, 2),
+                    'total_returns' => round((float) $supplier->total_returns, 2),
+                    'total_settlements' => round((float) $supplier->total_settlements, 2),
+                    'total_debt' => round((float) $supplier->total_debt, 2),
+                    'unpaid_purchases_count' => $unpaidPurchases,
+                ],
+            ];
+        }
+
+        $base = DB::table('suppliers')->where('total_debt', '>', 0);
+
+        $totalDebt = round((float) (clone $base)->sum('total_debt'), 2);
+        $creditorsCount = (int) (clone $base)->count();
+
+        $items = (clone $base)
+            ->orderByDesc('total_debt')
+            ->limit($limit)
+            ->get(['id', 'name', 'phone', 'total_debt', 'total_purchases', 'total_paid'])
+            ->map(fn ($r) => [
+                'id' => (int) $r->id,
+                'name' => $r->name,
+                'phone' => $r->phone,
+                'total_debt' => round((float) $r->total_debt, 2),
+                'total_purchases' => round((float) $r->total_purchases, 2),
+                'total_paid' => round((float) $r->total_paid, 2),
+            ])
+            ->all();
+
+        return [
+            'mode' => 'summary',
+            'total_debt' => $totalDebt,
+            'creditors_count' => $creditorsCount,
+            'items' => $items,
+        ];
+    }
 }
