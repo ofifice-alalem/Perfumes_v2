@@ -374,4 +374,148 @@ class AiReportRepository
 
         return $result;
     }
+
+    /**
+     * Lightweight single-product stock snapshot (compact mode).
+     */
+    public function productStockCompact(int $productId): ?array
+    {
+        $row = DB::table('products as p')
+            ->join('categories as c', 'c.id', '=', 'p.category_id')
+            ->where('p.id', $productId)
+            ->select(
+                'p.id',
+                'p.name',
+                'p.stock',
+                'p.min_stock',
+                'p.selling_type',
+                'c.name as category',
+                'c.unit',
+                'c.is_operational'
+            )
+            ->first();
+
+        if (!$row) {
+            return null;
+        }
+
+        $stock = (float) $row->stock;
+        $minStock = (float) $row->min_stock;
+        $status = match (true) {
+            $stock <= 0 => 'critical',
+            $minStock > 0 && $stock <= $minStock => 'warning',
+            default => 'ok',
+        };
+
+        return [
+            'id' => (int) $row->id,
+            'name' => $row->name,
+            'category' => $row->category,
+            'unit' => $row->unit,
+            'is_operational' => (bool) $row->is_operational,
+            'stock' => round($stock, 2),
+            'min_stock' => round($minStock, 2),
+            'status' => $status,
+            'detailed' => false,
+        ];
+    }
+
+    /**
+     * Full single-product stock details reusing core ReportRepository::stockStatus()
+     * so cost, sale price, stock value, and profit match /reports/stock-status 100%.
+     */
+    public function productStockDetailed(int $productId): ?array
+    {
+        $coreRepo = app(\App\Repositories\Contracts\ReportRepositoryInterface::class);
+        $rows = $coreRepo->stockStatus(
+            categoryId: null,
+            sellingType: null,
+            lowStockOnly: false,
+            showSold: true,
+            showWasted: true,
+            showPurchased: true,
+            dateFrom: null,
+            dateTo: null,
+            filterProductIds: [$productId]
+        );
+
+        if (empty($rows)) {
+            return null;
+        }
+
+        $item = $rows[0];
+        $cost = $item['avg_purchase_cost'] ?? $item['last_purchase_cost'] ?? null;
+        $sale = !empty($item['is_operational'])
+            ? null
+            : ($item['avg_sale_price'] ?? $item['last_sale_price'] ?? null);
+        $stockValue = $cost !== null ? round(max(0.0, (float) $item['stock']) * (float) $cost, 2) : null;
+
+        return [
+            'id' => (int) $item['id'],
+            'name' => $item['name'],
+            'category' => $item['category'],
+            'unit' => $item['unit'],
+            'is_operational' => (bool) $item['is_operational'],
+            'stock' => round((float) $item['stock'], 2),
+            'min_stock' => round((float) $item['min_stock'], 2),
+            'status' => $item['status'],
+            'cost_price' => $cost !== null ? round((float) $cost, 2) : null,
+            'sale_price' => $sale !== null ? round((float) $sale, 2) : null,
+            'stock_value' => $stockValue,
+            'profit' => round((float) ($item['profit'] ?? 0), 2),
+            'total_sold' => $item['total_sold'] !== null ? round((float) $item['total_sold'], 2) : null,
+            'total_wasted' => $item['total_wasted'] !== null ? round((float) $item['total_wasted'], 2) : null,
+            'detailed' => true,
+        ];
+    }
+
+    /**
+     * Products that are out of stock (<= 0) or at/below min_stock.
+     */
+    public function lowStockProducts(?string $categoryName = null, int $limit = 30): array
+    {
+        $query = DB::table('products as p')
+            ->join('categories as c', 'c.id', '=', 'p.category_id')
+            ->where(function (Builder $q) {
+                $q->where('p.stock', '<=', 0)
+                    ->orWhere(function (Builder $sub) {
+                        $sub->where('p.min_stock', '>', 0)
+                            ->whereColumn('p.stock', '<=', 'p.min_stock');
+                    });
+            });
+
+        if ($categoryName) {
+            $query->where('c.name', $categoryName);
+        }
+
+        $totalCount = (clone $query)->count();
+        $rows = $query
+            ->select('p.id', 'p.name', 'p.stock', 'p.min_stock', 'c.name as category', 'c.unit')
+            ->orderByRaw('CASE WHEN p.stock <= 0 THEN 0 ELSE 1 END ASC')
+            ->orderBy('p.stock', 'asc')
+            ->limit($limit)
+            ->get()
+            ->map(function ($r) {
+                $stock = round((float) $r->stock, 2);
+                $minStock = round((float) $r->min_stock, 2);
+                return [
+                    'id' => (int) $r->id,
+                    'name' => $r->name,
+                    'category' => $r->category,
+                    'unit' => $r->unit,
+                    'stock' => $stock,
+                    'min_stock' => $minStock,
+                    'status' => $stock <= 0 ? 'critical' : 'warning',
+                ];
+            })
+            ->all();
+
+        $outCount = count(array_filter($rows, fn (array $r) => $r['status'] === 'critical'));
+
+        return [
+            'total_count' => $totalCount,
+            'out_of_stock_count' => $outCount,
+            'items' => $rows,
+        ];
+    }
 }

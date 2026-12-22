@@ -181,4 +181,61 @@ class SalesReportFormatter
 
         return implode("\n", $lines);
     }
+
+    public function formatProductStock(array $stock): string
+    {
+        $unit = $stock['unit'] ? " {$stock['unit']}" : '';
+        $qty = rtrim(rtrim(number_format((float) ($stock['stock'] ?? 0), 2, '.', ','), '0'), '.');
+        $minQty = rtrim(rtrim(number_format((float) ($stock['min_stock'] ?? 0), 2, '.', ','), '0'), '.');
+        $statusLabel = match ($stock['status'] ?? 'ok') {
+            'critical' => 'نافد',
+            'warning' => 'منخفض (وصل للحد الأدنى)',
+            default => 'متوفر',
+        };
+
+        $lines = [
+            "حالة مخزون المنتج «{$stock['name']}» ({$stock['category']}):",
+            "• الرصيد الحالي: {$qty}{$unit} ({$statusLabel})",
+            "• الحد الأدنى: {$minQty}{$unit}",
+        ];
+
+        if (!empty($stock['detailed'])) {
+            if (($stock['cost_price'] ?? null) !== null) {
+                $lines[] = '• سعر التكلفة: ' . $this->formatAmount($stock['cost_price']);
+            }
+            if (empty($stock['is_operational']) && ($stock['sale_price'] ?? null) !== null) {
+                $lines[] = '• سعر البيع: ' . $this->formatAmount($stock['sale_price']);
+            }
+            if (($stock['stock_value'] ?? null) !== null) {
+                $lines[] = '• قيمة الرصيد: ' . $this->formatAmount($stock['stock_value']);
+            }
+            $lines[] = '• صافي الأرباح: ' . $this->formatAmount($stock['profit'] ?? 0);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    public function formatLowStock(array $report, array $filters = []): string
+    {
+        $items = $report['items'] ?? [];
+        if (empty($items)) {
+            return !empty($filters['category_name'])
+                ? "لا توجد منتجات ناقصة أو نافدة في فئة «{$filters['category_name']}» حالياً."
+                : 'ممتاز! لا توجد منتجات ناقصة أو نافدة في المخزون حالياً.';
+        }
+
+        $heading = !empty($filters['category_name'])
+            ? "المنتجات الناقصة والنافدة في فئة «{$filters['category_name']}» ({$report['total_count']} منتج):"
+            : "المنتجات الناقصة والنافدة في المخزون ({$report['total_count']} منتج):";
+
+        $lines = [$heading, ''];
+        foreach ($items as $item) {
+            $unit = $item['unit'] ? " {$item['unit']}" : '';
+            $qty = rtrim(rtrim(number_format((float) $item['stock'], 2, '.', ','), '0'), '.');
+            $badge = $item['status'] === 'critical' ? 'نافد' : 'منخفض';
+            $lines[] = "• {$item['name']} — {$qty}{$unit} ({$badge})";
+        }
+
+        return implode("\n", $lines);
+    }
 }

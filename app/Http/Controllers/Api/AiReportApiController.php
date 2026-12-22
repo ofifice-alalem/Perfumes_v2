@@ -150,4 +150,63 @@ class AiReportApiController extends Controller
             'answer' => $this->formatter->formatSellersPaymentBreakdown($sellers, $filters),
         ]);
     }
+
+    public function productStock(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'product_name' => ['required', 'string', 'max:255'],
+            'detailed' => ['nullable', 'boolean'],
+        ]);
+
+        $match = $this->matcher->matchProduct($filters['product_name']);
+        if ($match['status'] !== 'matched') {
+            return response()->json([
+                'status' => 'clarification',
+                'message' => $this->matcher->buildClarificationMessage($filters['product_name'], $match),
+                'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                'suggestions' => $match['suggestions'] ?? [],
+            ]);
+        }
+
+        $detailed = (bool) ($filters['detailed'] ?? false);
+        $filters['product_name'] = $match['name'];
+        $filters['detailed'] = $detailed;
+
+        $stock = $detailed
+            ? $this->reports->productStockDetailed((int) $match['id'])
+            : $this->reports->productStockCompact((int) $match['id']);
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_product_stock',
+            'filters' => $filters,
+            'result' => $stock,
+            'answer' => $stock ? $this->formatter->formatProductStock($stock) : 'لم يتم العثور على بيانات المنتج.',
+        ]);
+    }
+
+    public function lowStock(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'category_name' => ['nullable', 'string', 'max:255'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+
+        $report = $this->reports->lowStockProducts(
+            $filters['category_name'] ?? null,
+            (int) ($filters['limit'] ?? 30)
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_low_stock_products',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatLowStock($report, $filters),
+        ]);
+    }
 }

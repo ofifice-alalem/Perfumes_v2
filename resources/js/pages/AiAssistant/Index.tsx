@@ -31,6 +31,8 @@ const ACK_CLIPS: Record<string, string> = {
   'ack_sellers.mp3': 'حسناً، سأقوم بجلب تفصيل مبيعات البائعين.',
   'ack_customer.mp3': 'حسناً، سأقوم بجلب مبيعات العميل.',
   'ack_product.mp3': 'حسناً، سأقوم بجلب مبيعات المنتج.',
+  'ack_stock.mp3': 'حسناً، سأقوم بجلب حالة المخزون.',
+  'ack_stock_details.mp3': 'حسناً، سأقوم بجلب التفاصيل الكاملة لمخزون المنتج.',
   'ack_payment.mp3': 'حسناً، سأقوم بجلب تفصيل وسائل الدفع.',
   'ack_today.mp3': 'حسناً، سأقوم بجلب مبيعات اليوم.',
   'ack_yesterday.mp3': 'حسناً، سأقوم بجلب مبيعات أمس.',
@@ -71,6 +73,31 @@ function formatTimeNow(): string {
 
 function pickAckClip(message: string): string {
   const text = message.toLowerCase();
+  const isStockQuery =
+    text.includes('مخزون') ||
+    text.includes('رصيد') ||
+    text.includes('نواقص') ||
+    text.includes('ناقصة') ||
+    text.includes('ناقصه') ||
+    text.includes('كم باقي') ||
+    text.includes('متوفر');
+  const asksDetails =
+    text.includes('بتفاصيل') ||
+    text.includes('تفاصيل') ||
+    text.includes('بالتفصيل') ||
+    text.includes('تكلفة') ||
+    text.includes('تكلفه') ||
+    text.includes('قيمة') ||
+    text.includes('قيمه') ||
+    text.includes('ارباح') ||
+    text.includes('أرباح');
+
+  if (isStockQuery && asksDetails) {
+    return 'ack_stock_details.mp3';
+  }
+  if (isStockQuery) {
+    return 'ack_stock.mp3';
+  }
   if (
     text.includes('للبائعين') ||
     text.includes('البائعين') ||
@@ -144,7 +171,13 @@ function KpiBox({
   );
 }
 
-function MirageReportCard({ data }: { data: ReportPayload }) {
+function MirageReportCard({
+  data,
+  onQuickQuery,
+}: {
+  data: ReportPayload;
+  onQuickQuery?: (q: string) => void;
+}) {
   const { tool, filters, result } = data;
   if (!tool || !result) return null;
 
@@ -348,6 +381,154 @@ function MirageReportCard({ data }: { data: ReportPayload }) {
     );
   }
 
+  if (tool === 'get_product_stock' && !Array.isArray(result)) {
+    const unit = result.unit || '';
+    const statusLabel =
+      result.status === 'critical'
+        ? 'نافد'
+        : result.status === 'warning'
+          ? 'منخفض'
+          : 'متوفر';
+    const statusAccent =
+      result.status === 'critical'
+        ? 'accent-magenta'
+        : result.status === 'warning'
+          ? 'accent-warning'
+          : 'accent-cyan';
+
+    if (!result.detailed) {
+      return (
+        <div className="report-card">
+          <div className="report-head">
+            <span className="report-title">مخزون المنتج «{result.name}»</span>
+            <span className="report-period" dir="rtl">
+              {result.category}
+            </span>
+          </div>
+
+          <div className="kpi-grid">
+            <KpiBox label="الرصيد الحالي" value={fmtMoney(result.stock)} unit={unit} accentClass={statusAccent} />
+            <KpiBox label="الحد الأدنى" value={fmtMoney(result.min_stock)} unit={unit} />
+            <KpiBox label="حالة المخزون" value={statusLabel} accentClass={statusAccent} />
+          </div>
+
+          {onQuickQuery && (
+            <div className="stock-actions">
+              <button
+                type="button"
+                className="outline-btn active"
+                onClick={() => onQuickQuery(`ما مخزون ${result.name} بتفاصيله`)}
+              >
+                عرض التفاصيل الكاملة (التكلفة، القيمة، الأرباح)
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">تفاصيل مخزون «{result.name}»</span>
+          <span className="report-period" dir="rtl">
+            {result.category} · {statusLabel}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="الرصيد الحالي" value={fmtMoney(result.stock)} unit={unit} accentClass={statusAccent} />
+          <KpiBox
+            label="سعر التكلفة"
+            value={result.cost_price !== null && result.cost_price !== undefined ? fmtMoney(result.cost_price) : '—'}
+            unit={result.cost_price !== null && result.cost_price !== undefined ? 'دينار' : undefined}
+          />
+          {!result.is_operational && (
+            <KpiBox
+              label="سعر البيع"
+              value={result.sale_price !== null && result.sale_price !== undefined ? fmtMoney(result.sale_price) : '—'}
+              unit={result.sale_price !== null && result.sale_price !== undefined ? 'دينار' : undefined}
+              accentClass="accent-cyan"
+            />
+          )}
+          <KpiBox
+            label="قيمة الرصيد"
+            value={result.stock_value !== null && result.stock_value !== undefined ? fmtMoney(result.stock_value) : '—'}
+            unit={result.stock_value !== null && result.stock_value !== undefined ? 'دينار' : undefined}
+            accentClass="accent-magenta"
+          />
+          <KpiBox
+            label="صافي الأرباح"
+            value={fmtMoney(result.profit)}
+            unit="دينار"
+            accentClass={Number(result.profit) < 0 ? 'accent-warning' : 'accent-cyan'}
+          />
+        </div>
+
+        <div className="report-note">
+          الحد الأدنى: {fmtMoney(result.min_stock)} {unit}
+          {result.total_sold !== null && result.total_sold !== undefined ? ` · إجمالي المباع: ${fmtMoney(result.total_sold)} ${unit}` : ''}
+          {result.total_wasted !== null && result.total_wasted !== undefined && Number(result.total_wasted) > 0
+            ? ` · التالف: ${fmtMoney(result.total_wasted)} ${unit}`
+            : ''}
+        </div>
+      </div>
+    );
+  }
+
+  if (tool === 'get_low_stock_products' && result && Array.isArray(result.items)) {
+    const items = result.items as Array<{
+      id: number;
+      name: string;
+      category: string;
+      unit: string;
+      stock: number;
+      min_stock: number;
+      status: string;
+    }>;
+    if (items.length === 0) return null;
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">نواقص المخزون ({fmtInt(result.total_count)} منتج)</span>
+          <span className="report-period" dir="rtl">
+            نافد: {fmtInt(result.out_of_stock_count)}
+          </span>
+        </div>
+
+        <div className="low-stock-list">
+          {items.map((item) => (
+            <div key={item.id} className="low-stock-row">
+              <div className="low-stock-info">
+                <span className="low-stock-name">{item.name}</span>
+                <span className="low-stock-cat">{item.category}</span>
+              </div>
+              <div className="low-stock-meta">
+                <span className="low-stock-qty">
+                  <span className="kpi-num">{fmtMoney(item.stock)}</span>
+                  <span className="kpi-unit">{item.unit}</span>
+                </span>
+                <span className={`low-stock-badge ${item.status === 'critical' ? 'critical' : 'warning'}`}>
+                  {item.status === 'critical' ? 'نافد' : 'منخفض'}
+                </span>
+                {onQuickQuery && (
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    onClick={() => onQuickQuery(`ما مخزون ${item.name} بتفاصيله`)}
+                  >
+                    تفاصيل
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return null;
 }
 
@@ -358,6 +539,8 @@ function hasRichCard(msg: ChatMessage): boolean {
   if (tool === 'get_sales_by_payment_method' && Array.isArray(result)) return result.length > 0;
   if (tool === 'get_sellers_payment_breakdown' && Array.isArray(result)) return result.length > 0;
   if (tool === 'get_product_sales_report' && !Array.isArray(result)) return Number(result.invoices_count) > 0;
+  if (tool === 'get_product_stock' && !Array.isArray(result)) return Boolean(result.name);
+  if (tool === 'get_low_stock_products' && Array.isArray(result.items)) return result.items.length > 0;
   return false;
 }
 
@@ -772,7 +955,11 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                     </div>
 
                     <div className="message-body">
-                      {rich && msg.data ? <MirageReportCard data={msg.data} /> : msg.content}
+                      {rich && msg.data ? (
+                        <MirageReportCard data={msg.data} onQuickQuery={(q) => void sendMessage(q)} />
+                      ) : (
+                        msg.content
+                      )}
                     </div>
 
                     {msg.needsConfirmation && (

@@ -177,3 +177,67 @@ test('entity matcher handles Arabic normalization and fuzzy confirmation', funct
     expect($matcher->matchProduct('عودملكي فاخر')['status'])->toBe('matched');
     expect($matcher->matchProduct('شيء مختلف تماماً')['status'])->toBe('not_found');
 });
+
+test('ai inventory api returns compact stock, detailed stock, and low-stock products', function () {
+    $catId = DB::table('categories')->insertGetId([
+        'name' => 'عطور',
+        'unit' => 'ml',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('products')->insert([
+        [
+            'category_id' => $catId,
+            'name' => 'لاكوست وايت',
+            'selling_type' => 'tier_based',
+            'stock' => 250,
+            'min_stock' => 50,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'category_id' => $catId,
+            'name' => 'مسك أبيض',
+            'selling_type' => 'tier_based',
+            'stock' => 10,
+            'min_stock' => 30,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    // Compact stock
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/product-stock', [
+            'product_name' => 'لاكوست وايت',
+            'detailed' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('result.name', 'لاكوست وايت')
+        ->assertJsonPath('result.stock', 250)
+        ->assertJsonPath('result.detailed', false);
+
+    // Detailed stock
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/product-stock', [
+            'product_name' => 'لاكوست وايت',
+            'detailed' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('result.name', 'لاكوست وايت')
+        ->assertJsonPath('result.detailed', true)
+        ->assertJsonStructure([
+            'result' => ['stock', 'min_stock', 'cost_price', 'sale_price', 'stock_value', 'profit'],
+        ]);
+
+    // Low stock list
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/low-stock', [])
+        ->assertOk()
+        ->assertJsonPath('result.total_count', 1)
+        ->assertJsonPath('result.items.0.name', 'مسك أبيض')
+        ->assertJsonPath('result.items.0.status', 'warning');
+});

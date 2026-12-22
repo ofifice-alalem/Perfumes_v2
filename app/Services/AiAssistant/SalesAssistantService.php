@@ -47,7 +47,7 @@ class SalesAssistantService
                 $tool = $pendingConfirmation['tool'];
                 $args = $pendingConfirmation['args'] ?? [];
                 $suggested = $pendingConfirmation['suggested_name'];
-                if ($tool === 'get_product_sales_report') {
+                if ($tool === 'get_product_sales_report' || $tool === 'get_product_stock') {
                     $args['product_name'] = $suggested;
                 } else {
                     $args['product_names'] = $suggested;
@@ -144,6 +144,8 @@ class SalesAssistantService
             'get_sales_by_payment_method' => $this->runSalesByPayment($filters),
             'get_product_sales_report' => $this->runProductSales($filters),
             'get_sellers_payment_breakdown' => $this->runSellersPaymentBreakdown($filters),
+            'get_product_stock' => $this->runProductStock($filters),
+            'get_low_stock_products' => $this->runLowStock($filters),
             default => [
                 'answer' => "الأداة المطلوبة غير مدعومة: {$tool}",
                 'data' => null,
@@ -294,6 +296,66 @@ class SalesAssistantService
                 'domain' => 'sales',
                 'filters' => $filters,
                 'result' => $sellers,
+            ],
+        ];
+    }
+
+    private function runProductStock(array $filters): array
+    {
+        $rawProduct = $filters['product_name'] ?? '';
+        if ($rawProduct === '') {
+            return [
+                'answer' => 'يرجى تحديد اسم المنتج لمعرفة مخزونه.',
+                'data' => null,
+            ];
+        }
+
+        $match = $this->matcher->matchProduct($rawProduct);
+        if ($match['status'] !== 'matched') {
+            return $this->clarificationResponse('get_product_stock', $filters, $rawProduct, $match);
+        }
+
+        $detailed = !empty($filters['detailed']);
+        $filters['product_name'] = $match['name'];
+        $filters['detailed'] = $detailed;
+
+        $stock = $detailed
+            ? $this->reports->productStockDetailed((int) $match['id'])
+            : $this->reports->productStockCompact((int) $match['id']);
+
+        if (!$stock) {
+            return [
+                'answer' => "لم يتم العثور على بيانات المخزون للمنتج «{$match['name']}».",
+                'data' => null,
+            ];
+        }
+
+        return [
+            'answer' => $this->formatter->formatProductStock($stock),
+            'data' => [
+                'tool' => 'get_product_stock',
+                'domain' => 'inventory',
+                'filters' => $filters,
+                'result' => $stock,
+            ],
+        ];
+    }
+
+    private function runLowStock(array $filters): array
+    {
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+
+        $report = $this->reports->lowStockProducts($filters['category_name'] ?? null);
+
+        return [
+            'answer' => $this->formatter->formatLowStock($report, $filters),
+            'data' => [
+                'tool' => 'get_low_stock_products',
+                'domain' => 'inventory',
+                'filters' => $filters,
+                'result' => $report,
             ],
         ];
     }

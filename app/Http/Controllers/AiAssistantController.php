@@ -19,6 +19,8 @@ class AiAssistantController extends Controller
         'ack_sellers.mp3',
         'ack_customer.mp3',
         'ack_product.mp3',
+        'ack_stock.mp3',
+        'ack_stock_details.mp3',
         'ack_payment.mp3',
         'ack_today.mp3',
         'ack_yesterday.mp3',

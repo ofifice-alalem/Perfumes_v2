@@ -1,6 +1,7 @@
 import calendar
 import json
 import logging
+import re
 import time
 from datetime import date
 
@@ -331,6 +332,136 @@ def _resolve_tool_and_args(
     return tool, arguments
 
 
+LOW_STOCK_PHRASES = (
+    "نواقص",
+    "النواقص",
+    "ناقصة",
+    "الناقصة",
+    "ناقصه",
+    "الناقصه",
+    "ناقص",
+    "نافد",
+    "نافدة",
+    "نافده",
+    "منخفضة",
+    "منخفضه",
+    "تحت الحد",
+    "اقل من الحد",
+    "قريب يخلص",
+    "خلصت",
+)
+
+STOCK_DETAIL_PHRASES = (
+    "بتفاصيله",
+    "بتفاصيلها",
+    "بتفاصيل",
+    "بالتفصيل",
+    "تفاصيله",
+    "تفاصيل",
+    "تفصيل",
+    "كامل",
+    "كامله",
+    "كاملة",
+    "التكلفه",
+    "تكلفه",
+    "التكلفة",
+    "تكلفة",
+    "السعر",
+    "سعر",
+    "القيمه",
+    "قيمه",
+    "القيمة",
+    "قيمة",
+    "ارباح",
+    "الارباح",
+    "ربح",
+    "الربح",
+)
+
+
+def _extract_inventory_intent(user_message: str) -> dict:
+    """Fast, deterministic extraction for the inventory domain (ready for LoRA later)."""
+    norm_msg = normalize_name(user_message).replace("ة", "ه")
+
+    if any(normalize_name(p).replace("ة", "ه") in norm_msg for p in LOW_STOCK_PHRASES):
+        args: dict = {}
+        cat_match = re.search(r"(?:فئة|فئه|تصنيف|قسم)\s+([^\s،,؟?]+(?:\s+[^\s،,؟?]+)?)", user_message)
+        if cat_match:
+            args["category_name"] = cat_match.group(1).strip(" '\"`,،.!?؟")
+        return {
+            "tool": "get_low_stock_products",
+            "domain": "inventory",
+            "args": args,
+            "needs_latest_year": False,
+            "direct_reply": None,
+        }
+
+    detailed = any(normalize_name(p).replace("ة", "ه") in norm_msg for p in STOCK_DETAIL_PHRASES)
+
+    # Extract product name cleanly from natural Arabic stock questions.
+    cleaned = user_message.strip()
+    cleaned = re.sub(r"[؟?!.,،\"'`]", " ", cleaned)
+    # Strip known detail phrases first
+    for phrase in (
+        "مع تفاصيله",
+        "مع تفاصيلها",
+        "مع التفاصيل",
+        "بتفاصيله",
+        "بتفاصيلها",
+        "بتفاصيل",
+        "بالتفصيل",
+        "تفاصيله",
+        "تفاصيل",
+        "تفصيل",
+        "بالكامل",
+        "كاملة",
+        "كامله",
+        "كامل",
+        "وسعره",
+        "وتكلفته",
+        "وقيمته",
+        "وارباحه",
+        "وأرباحه",
+        "الحالي",
+        "الحاليه",
+        "الحالية",
+        "المتوفر",
+        "المتوفره",
+        "المتوفرة",
+        "الكمية المتوفرة",
+        "الكميه المتوفره",
+    ):
+        cleaned = re.sub(re.escape(phrase), " ", cleaned, flags=re.IGNORECASE)
+
+    # Strip leading intent/question words
+    cleaned = re.sub(
+        r"^(?:\s*(?:كم|ماهو|ما\s+هو|ما|شو|شنو|شن|اعطيني|أعطيني|عطيني|نبي|اريد|أريد|ابغى|ابي|وريني|شوفلي|شوف|جيبلي|جيب|هل\s+يوجد|هل\s+متوفر|باقي|متوفر|مخزون|المخزون|رصيد|الرصيد|حالة|حاله|كمية|كميه|المنتج|منتج|للمنتج|الصنف|صنف|للصنف|عطر|لـ|لي|في|عن|من|الخاص\s+بـ?))+\s*",
+        "",
+        cleaned.strip(),
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+
+    if not cleaned:
+        return {
+            "tool": None,
+            "domain": "inventory",
+            "args": {},
+            "needs_latest_year": False,
+            "direct_reply": "يرجى تحديد اسم المنتج لمعرفة مخزونه (مثلاً: كم مخزون لاكوست وايت؟).",
+        }
+
+    return {
+        "tool": "get_product_stock",
+        "domain": "inventory",
+        "args": {
+            "product_name": cleaned,
+            "detailed": detailed,
+        },
+        "needs_latest_year": False,
+        "direct_reply": None,
+    }
+
+
 def extract_intent(user_message: str) -> dict:
     """Extract normalized tool name and JSON arguments with zero DB access.
 
@@ -346,6 +477,9 @@ def extract_intent(user_message: str) -> dict:
         }
 
     domain = select_domain(user_message)
+    if domain.name == "inventory":
+        return _extract_inventory_intent(user_message)
+
     allowed_tools = {t.name: t for t in domain.tools}
     tool_calls, metrics = call_tool_llm(user_message, list(domain.tools))
 
