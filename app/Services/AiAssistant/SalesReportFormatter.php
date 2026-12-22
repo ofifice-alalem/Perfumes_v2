@@ -241,13 +241,17 @@ class SalesReportFormatter
 
     public function formatCustomerDebts(array $report): string
     {
+        $periodNote = (!empty($report['date_from']) && !empty($report['date_to']))
+            ? $this->getReportPeriod(['date_from' => $report['date_from'], 'date_to' => $report['date_to']])
+            : '';
+
         if (($report['mode'] ?? '') === 'single') {
             if (empty($report['found'])) {
                 return "لم يتم العثور على العميل «{$report['query']}» في قاعدة البيانات.";
             }
             $c = $report['customer'];
             $lines = [
-                "ملخص حساب العميل «{$c['name']}»:",
+                "ملخص حساب العميل «{$c['name']}»{$periodNote}:",
                 '• إجمالي الدين المستحق: ' . $this->formatAmount($c['total_debt']),
                 '• إجمالي المشتريات: ' . $this->formatAmount($c['total_purchases']),
                 '• إجمالي المدفوع: ' . $this->formatAmount($c['total_paid']),
@@ -260,11 +264,13 @@ class SalesReportFormatter
         }
 
         if (($report['debtors_count'] ?? 0) === 0) {
-            return 'ممتاز! لا توجد ديون مستحقة على العملاء حالياً.';
+            return $periodNote !== ''
+                ? "لا توجد ديون مسجلة على العملاء{$periodNote}."
+                : 'ممتاز! لا توجد ديون مستحقة على العملاء حالياً.';
         }
 
         $lines = [
-            "ملخص ديون العملاء ({$report['debtors_count']} عميل) — الإجمالي: " . $this->formatAmount($report['total_debt']),
+            "ملخص ديون العملاء{$periodNote} ({$report['debtors_count']} عميل) — الإجمالي: " . $this->formatAmount($report['total_debt']),
             '',
         ];
         foreach ($report['items'] ?? [] as $item) {
@@ -276,13 +282,17 @@ class SalesReportFormatter
 
     public function formatSupplierDebts(array $report): string
     {
+        $periodNote = (!empty($report['date_from']) && !empty($report['date_to']))
+            ? $this->getReportPeriod(['date_from' => $report['date_from'], 'date_to' => $report['date_to']])
+            : '';
+
         if (($report['mode'] ?? '') === 'single') {
             if (empty($report['found'])) {
                 return "لم يتم العثور على المورد «{$report['query']}» في قاعدة البيانات.";
             }
             $s = $report['supplier'];
             $lines = [
-                "ملخص حساب المورد «{$s['name']}»:",
+                "ملخص حساب المورد «{$s['name']}»{$periodNote}:",
                 '• إجمالي المستحقات المتبقية: ' . $this->formatAmount($s['total_debt']),
                 '• إجمالي المشتريات: ' . $this->formatAmount($s['total_purchases']),
                 '• إجمالي المدفوع: ' . $this->formatAmount($s['total_paid']),
@@ -295,11 +305,13 @@ class SalesReportFormatter
         }
 
         if (($report['creditors_count'] ?? 0) === 0) {
-            return 'ممتاز! لا توجد مستحقات متبقية للموردين حالياً.';
+            return $periodNote !== ''
+                ? "لا توجد مستحقات متبقية للموردين{$periodNote}."
+                : 'ممتاز! لا توجد مستحقات متبقية للموردين حالياً.';
         }
 
         $lines = [
-            "ملخص مستحقات الموردين ({$report['creditors_count']} مورد) — الإجمالي: " . $this->formatAmount($report['total_debt']),
+            "ملخص مستحقات الموردين{$periodNote} ({$report['creditors_count']} مورد) — الإجمالي: " . $this->formatAmount($report['total_debt']),
             '',
         ];
         foreach ($report['items'] ?? [] as $item) {

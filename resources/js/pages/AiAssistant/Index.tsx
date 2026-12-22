@@ -592,6 +592,7 @@ function MirageReportCard({
       const entity = isSupplier ? result.supplier : result.customer;
       if (!result.found || !entity) return null;
       const unpaidCount = isSupplier ? entity.unpaid_purchases_count : entity.unpaid_invoices_count;
+      const hasDateRange = Boolean(filters?.date_from && filters?.date_to);
 
       return (
         <div className="report-card">
@@ -599,11 +600,15 @@ function MirageReportCard({
             <span className="report-title">
               حساب {entityLabel} «{entity.name}»
             </span>
-            {entity.phone && (
+            {hasDateRange ? (
+              <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+                {period}
+              </span>
+            ) : entity.phone ? (
               <span className="report-period" dir="ltr">
                 {entity.phone}
               </span>
-            )}
+            ) : null}
           </div>
 
           <div className="kpi-grid">
@@ -646,6 +651,9 @@ function MirageReportCard({
         <div className="report-head">
           <span className="report-title">
             {isSupplier ? `مستحقات الموردين (${fmtInt(countVal)} مورد)` : `ديون العملاء (${fmtInt(countVal)} عميل)`}
+          </span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {filters?.date_from && filters?.date_to ? period : 'الرصيد الحالي'}
           </span>
         </div>
 

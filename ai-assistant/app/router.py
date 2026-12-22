@@ -473,16 +473,30 @@ SUPPLIER_DEBT_WORDS = (
 
 
 def _extract_debts_intent(user_message: str) -> dict:
-    """Fast, deterministic extraction for customer & supplier debts."""
+    """Fast, deterministic extraction for customer & supplier debts (with optional date range)."""
     norm_msg = normalize_name(user_message).replace("ة", "ه")
     is_supplier = any(normalize_name(w).replace("ة", "ه") in norm_msg for w in SUPPLIER_DEBT_WORDS)
 
+    current_year = date.today().year
+    explicit_year = extract_explicit_year(user_message)
+    dates = extract_date_range(user_message, latest_year_fn=lambda: current_year)
+    needs_latest_year = (
+        explicit_year is None
+        and bool(dates.get("date_from") or dates.get("date_to"))
+        and not any(w in norm_msg for w in RELATIVE_DATE_WORDS)
+    )
+
+    args: dict = dict(dates)
+    if needs_latest_year:
+        args["needs_latest_year"] = True
+
     if is_supplier:
         name_match = re.search(
-            r"(?:المورد|مورد|للمورد)\s+([^\؟?!.,،]+)",
+            r"(?:المورد|مورد|للمورد)\s+(.+?)"
+            r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
+            r"|[،,؟?!]|$)",
             user_message,
         )
-        args: dict = {}
         if name_match:
             candidate = name_match.group(1).strip(" '\"`,،.!?؟")
             candidate = re.sub(r"\s+(?:بتفاصيله|بالتفصيل|تفاصيل|حالي|الحالي|كامل)$", "", candidate).strip()
@@ -492,15 +506,16 @@ def _extract_debts_intent(user_message: str) -> dict:
             "tool": "get_supplier_debts",
             "domain": "debts",
             "args": args,
-            "needs_latest_year": False,
+            "needs_latest_year": needs_latest_year,
             "direct_reply": None,
         }
 
     name_match = re.search(
-        r"(?:العميل|عميل|للعميل|الزبون|زبون|للزبون)\s+([^\؟?!.,،]+)",
+        r"(?:العميل|عميل|للعميل|الزبون|زبون|للزبون)\s+(.+?)"
+        r"(?=\s+(?:من\s+(?:شهر|تاريخ|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس)\b"
+        r"|[،,؟?!]|$)",
         user_message,
     )
-    args = {}
     if name_match:
         candidate = name_match.group(1).strip(" '\"`,،.!?؟")
         candidate = re.sub(r"\s+(?:بتفاصيله|بالتفصيل|تفاصيل|حالي|الحالي|كامل)$", "", candidate).strip()
@@ -511,7 +526,7 @@ def _extract_debts_intent(user_message: str) -> dict:
         "tool": "get_customer_debts",
         "domain": "debts",
         "args": args,
-        "needs_latest_year": False,
+        "needs_latest_year": needs_latest_year,
         "direct_reply": None,
     }
 

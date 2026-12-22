@@ -391,7 +391,12 @@ class SalesAssistantService
             $filters['customer_name'] = $match['name'];
         }
 
-        $report = $this->reports->customerDebts($filters['customer_name'] ?? null);
+        $report = $this->reports->customerDebts(
+            $filters['customer_name'] ?? null,
+            20,
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
 
         return [
             'answer' => $this->formatter->formatCustomerDebts($report),
@@ -423,7 +428,12 @@ class SalesAssistantService
             $filters['supplier_name'] = $match['name'];
         }
 
-        $report = $this->reports->supplierDebts($filters['supplier_name'] ?? null);
+        $report = $this->reports->supplierDebts(
+            $filters['supplier_name'] ?? null,
+            20,
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
+        );
 
         return [
             'answer' => $this->formatter->formatSupplierDebts($report),

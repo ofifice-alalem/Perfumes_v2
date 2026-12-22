@@ -520,10 +520,12 @@ class AiReportRepository
     }
 
     /**
-     * Customer debts: either a single customer's full debt snapshot or all debtors summary.
+     * Customer debts: live balance when no dates given, or period-filtered unpaid invoice dues.
      */
-    public function customerDebts(?string $customerName = null, int $limit = 20): array
+    public function customerDebts(?string $customerName = null, int $limit = 20, ?string $dateFrom = null, ?string $dateTo = null): array
     {
+        $hasDates = !empty($dateFrom) || !empty($dateTo);
+
         if ($customerName) {
             $customer = DB::table('customers')
                 ->where('name', $customerName)
@@ -531,6 +533,40 @@ class AiReportRepository
 
             if (!$customer) {
                 return ['mode' => 'single', 'found' => false, 'query' => $customerName];
+            }
+
+            if ($hasDates) {
+                $q = DB::table('invoices')
+                    ->where('customer_id', $customer->id)
+                    ->whereNull('deleted_at');
+                if ($dateFrom) {
+                    $q->where('created_at', '>=', $dateFrom . ' 00:00:00');
+                }
+                if ($dateTo) {
+                    $q->where('created_at', '<=', $dateTo . ' 23:59:59');
+                }
+                $agg = (clone $q)
+                    ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid, COALESCE(SUM(due_amount), 0) AS total_debt')
+                    ->first();
+                $unpaidInvoices = (int) (clone $q)->where('due_amount', '>', 0)->count();
+
+                return [
+                    'mode' => 'single',
+                    'found' => true,
+                    'date_from' => $dateFrom,
+                    'date_to' => $dateTo,
+                    'customer' => [
+                        'id' => (int) $customer->id,
+                        'name' => $customer->name,
+                        'phone' => $customer->phone,
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => round((float) ($agg->total_debt ?? 0), 2),
+                        'unpaid_invoices_count' => $unpaidInvoices,
+                    ],
+                ];
             }
 
             $unpaidInvoices = (int) DB::table('invoices')
@@ -553,6 +589,47 @@ class AiReportRepository
                     'total_debt' => round((float) $customer->total_debt, 2),
                     'unpaid_invoices_count' => $unpaidInvoices,
                 ],
+            ];
+        }
+
+        if ($hasDates) {
+            $q = DB::table('invoices as i')
+                ->join('customers as c', 'c.id', '=', 'i.customer_id')
+                ->whereNull('i.deleted_at')
+                ->where('i.customer_id', '!=', 1)
+                ->where('i.due_amount', '>', 0);
+
+            if ($dateFrom) {
+                $q->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+            }
+            if ($dateTo) {
+                $q->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+            }
+
+            $allRows = $q
+                ->groupBy('c.id', 'c.name', 'c.phone')
+                ->selectRaw('c.id, c.name, c.phone, COALESCE(SUM(i.due_amount), 0) AS total_debt, COALESCE(SUM(i.total), 0) AS total_purchases, COALESCE(SUM(i.paid_amount), 0) AS total_paid')
+                ->orderByDesc('total_debt')
+                ->get();
+
+            $totalDebt = round((float) $allRows->sum('total_debt'), 2);
+            $debtorsCount = $allRows->count();
+            $items = $allRows->take($limit)->map(fn ($r) => [
+                'id' => (int) $r->id,
+                'name' => $r->name,
+                'phone' => $r->phone,
+                'total_debt' => round((float) $r->total_debt, 2),
+                'total_purchases' => round((float) $r->total_purchases, 2),
+                'total_paid' => round((float) $r->total_paid, 2),
+            ])->values()->all();
+
+            return [
+                'mode' => 'summary',
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'total_debt' => $totalDebt,
+                'debtors_count' => $debtorsCount,
+                'items' => $items,
             ];
         }
 
@@ -586,10 +663,12 @@ class AiReportRepository
     }
 
     /**
-     * Supplier debts (payables): either a single supplier's snapshot or all suppliers summary.
+     * Supplier debts (payables): live balance when no dates given, or period-filtered unpaid purchase dues.
      */
-    public function supplierDebts(?string $supplierName = null, int $limit = 20): array
+    public function supplierDebts(?string $supplierName = null, int $limit = 20, ?string $dateFrom = null, ?string $dateTo = null): array
     {
+        $hasDates = !empty($dateFrom) || !empty($dateTo);
+
         if ($supplierName) {
             $supplier = DB::table('suppliers')
                 ->where('name', $supplierName)
@@ -597,6 +676,40 @@ class AiReportRepository
 
             if (!$supplier) {
                 return ['mode' => 'single', 'found' => false, 'query' => $supplierName];
+            }
+
+            if ($hasDates) {
+                $q = DB::table('purchases')
+                    ->where('supplier_id', $supplier->id)
+                    ->whereNull('deleted_at');
+                if ($dateFrom) {
+                    $q->where('created_at', '>=', $dateFrom . ' 00:00:00');
+                }
+                if ($dateTo) {
+                    $q->where('created_at', '<=', $dateTo . ' 23:59:59');
+                }
+                $agg = (clone $q)
+                    ->selectRaw('COALESCE(SUM(total), 0) AS total_purchases, COALESCE(SUM(paid_amount), 0) AS total_paid, COALESCE(SUM(due_amount), 0) AS total_debt')
+                    ->first();
+                $unpaidPurchases = (int) (clone $q)->where('due_amount', '>', 0)->count();
+
+                return [
+                    'mode' => 'single',
+                    'found' => true,
+                    'date_from' => $dateFrom,
+                    'date_to' => $dateTo,
+                    'supplier' => [
+                        'id' => (int) $supplier->id,
+                        'name' => $supplier->name,
+                        'phone' => $supplier->phone,
+                        'total_purchases' => round((float) ($agg->total_purchases ?? 0), 2),
+                        'total_paid' => round((float) ($agg->total_paid ?? 0), 2),
+                        'total_returns' => 0.0,
+                        'total_settlements' => 0.0,
+                        'total_debt' => round((float) ($agg->total_debt ?? 0), 2),
+                        'unpaid_purchases_count' => $unpaidPurchases,
+                    ],
+                ];
             }
 
             $unpaidPurchases = (int) DB::table('purchases')
@@ -619,6 +732,46 @@ class AiReportRepository
                     'total_debt' => round((float) $supplier->total_debt, 2),
                     'unpaid_purchases_count' => $unpaidPurchases,
                 ],
+            ];
+        }
+
+        if ($hasDates) {
+            $q = DB::table('purchases as p')
+                ->join('suppliers as s', 's.id', '=', 'p.supplier_id')
+                ->whereNull('p.deleted_at')
+                ->where('p.due_amount', '>', 0);
+
+            if ($dateFrom) {
+                $q->where('p.created_at', '>=', $dateFrom . ' 00:00:00');
+            }
+            if ($dateTo) {
+                $q->where('p.created_at', '<=', $dateTo . ' 23:59:59');
+            }
+
+            $allRows = $q
+                ->groupBy('s.id', 's.name', 's.phone')
+                ->selectRaw('s.id, s.name, s.phone, COALESCE(SUM(p.due_amount), 0) AS total_debt, COALESCE(SUM(p.total), 0) AS total_purchases, COALESCE(SUM(p.paid_amount), 0) AS total_paid')
+                ->orderByDesc('total_debt')
+                ->get();
+
+            $totalDebt = round((float) $allRows->sum('total_debt'), 2);
+            $creditorsCount = $allRows->count();
+            $items = $allRows->take($limit)->map(fn ($r) => [
+                'id' => (int) $r->id,
+                'name' => $r->name,
+                'phone' => $r->phone,
+                'total_debt' => round((float) $r->total_debt, 2),
+                'total_purchases' => round((float) $r->total_purchases, 2),
+                'total_paid' => round((float) $r->total_paid, 2),
+            ])->values()->all();
+
+            return [
+                'mode' => 'summary',
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'total_debt' => $totalDebt,
+                'creditors_count' => $creditorsCount,
+                'items' => $items,
             ];
         }
 

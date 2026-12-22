@@ -335,6 +335,83 @@ test('ai debts api returns customer and supplier debts summary and single accoun
         ->assertOk()
         ->assertJsonPath('status', 'clarification')
         ->assertJsonPath('suggested_name', 'اشتيوي');
+
+    // Date-filtered customer and supplier debts
+    $userId = DB::table('users')->insertGetId([
+        'name' => 'بائع ديون',
+        'username' => 'debt_seller',
+        'email' => 'debt_seller@example.com',
+        'password' => bcrypt('secret'),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $supplierId = DB::table('suppliers')->where('name', 'اشتيوي')->value('id');
+
+    DB::table('invoices')->insert([
+        [
+            'customer_id' => 2,
+            'user_id' => $userId,
+            'total' => 200,
+            'paid_amount' => 50,
+            'due_amount' => 150,
+            'payment_status' => 'partial',
+            'created_at' => '2026-06-15 12:00:00',
+            'updated_at' => '2026-06-15 12:00:00',
+        ],
+        [
+            'customer_id' => 2,
+            'user_id' => $userId,
+            'total' => 200,
+            'paid_amount' => 0,
+            'due_amount' => 200,
+            'payment_status' => 'unpaid',
+            'created_at' => '2026-07-10 12:00:00',
+            'updated_at' => '2026-07-10 12:00:00',
+        ],
+    ]);
+
+    DB::table('purchases')->insert([
+        [
+            'supplier_id' => $supplierId,
+            'user_id' => $userId,
+            'total' => 300,
+            'paid_amount' => 100,
+            'due_amount' => 200,
+            'payment_status' => 'partial',
+            'created_at' => '2026-06-20 12:00:00',
+            'updated_at' => '2026-06-20 12:00:00',
+        ],
+        [
+            'supplier_id' => $supplierId,
+            'user_id' => $userId,
+            'total' => 250,
+            'paid_amount' => 0,
+            'due_amount' => 250,
+            'payment_status' => 'unpaid',
+            'created_at' => '2026-07-05 12:00:00',
+            'updated_at' => '2026-07-05 12:00:00',
+        ],
+    ]);
+
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/customer-debts', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_debt', 150)
+        ->assertJsonPath('result.debtors_count', 1)
+        ->assertJsonPath('result.date_from', '2026-06-01');
+
+    $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/supplier-debts', [
+            'date_from' => '2026-06-01',
+            'date_to' => '2026-06-30',
+        ])
+        ->assertOk()
+        ->assertJsonPath('result.total_debt', 200)
+        ->assertJsonPath('result.creditors_count', 1)
+        ->assertJsonPath('result.items.0.name', 'اشتيوي');
 });
 
 test('ai purchases and profit apis return summary, per-supplier product purchases, and net profit', function () {

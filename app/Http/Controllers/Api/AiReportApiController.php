@@ -214,6 +214,8 @@ class AiReportApiController extends Controller
     {
         $filters = $request->validate([
             'customer_name' => ['nullable', 'string', 'max:255'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -232,7 +234,9 @@ class AiReportApiController extends Controller
 
         $report = $this->reports->customerDebts(
             $filters['customer_name'] ?? null,
-            (int) ($filters['limit'] ?? 20)
+            (int) ($filters['limit'] ?? 20),
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
         );
 
         return response()->json([
@@ -248,6 +252,8 @@ class AiReportApiController extends Controller
     {
         $filters = $request->validate([
             'supplier_name' => ['nullable', 'string', 'max:255'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -266,7 +272,9 @@ class AiReportApiController extends Controller
 
         $report = $this->reports->supplierDebts(
             $filters['supplier_name'] ?? null,
-            (int) ($filters['limit'] ?? 20)
+            (int) ($filters['limit'] ?? 20),
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null
         );
 
         return response()->json([
