@@ -130,6 +130,24 @@ def extract_date_range(
     norm_text = normalize_name(text).replace("ة", "ه")
     today = date.today()
 
+    # 0) Explicit ISO range: "من 2026-07-01 إلى 2026-07-31" or "من تاريخ 2026-07-01 الى 2026-07-31"
+    iso_range = re.search(
+        r"(?:من\s+(?:تاريخ\s+)?)?(20\d{2})[/\-](\d{1,2})[/\-](\d{1,2})"
+        r"\s+(?:(?:إلى|الى|الي|حتى|لغاية|لعند|لين|الين|لـ?)\s+(?:تاريخ\s+)?|لتاريخ\s+|لـتاريخ\s+)"
+        r"(20\d{2})[/\-](\d{1,2})[/\-](\d{1,2})",
+        text,
+    )
+    if iso_range:
+        y1, m1, d1 = int(iso_range.group(1)), int(iso_range.group(2)), int(iso_range.group(3))
+        y2, m2, d2 = int(iso_range.group(4)), int(iso_range.group(5)), int(iso_range.group(6))
+        try:
+            start_d = date(y1, m1, d1)
+            end_d = date(y2, m2, d2)
+            if start_d <= end_d:
+                return {"date_from": start_d.isoformat(), "date_to": end_d.isoformat()}
+        except ValueError:
+            pass
+
     # 0a) Explicit day/month range: "من تاريخ 1/12 الى تاريخ 15/12" or "من تاريخ 1/6 لتاريخ 17/9" or "من 1-12 إلى 15-12"
     dm_range = re.search(
         r"(?:من\s+(?:تاريخ\s+)?)(\d{1,2})\s*[/\-]\s*(\d{1,2})(?:\s*[/\-]\s*(20\d{2}))?"

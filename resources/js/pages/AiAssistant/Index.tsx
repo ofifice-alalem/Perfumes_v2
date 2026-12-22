@@ -685,7 +685,17 @@ function MirageReportCard({
                   <button
                     type="button"
                     className="outline-btn"
-                    onClick={() => onQuickQuery(isSupplier ? `حساب المورد ${item.name}` : `حساب العميل ${item.name}`)}
+                    onClick={() => {
+                      const dateSuffix =
+                        filters?.date_from && filters?.date_to
+                          ? ` من ${filters.date_from} إلى ${filters.date_to}`
+                          : '';
+                      onQuickQuery(
+                        isSupplier
+                          ? `حساب المورد ${item.name}${dateSuffix}`
+                          : `حساب العميل ${item.name}${dateSuffix}`,
+                      );
+                    }}
                   >
                     تفاصيل
                   </button>
