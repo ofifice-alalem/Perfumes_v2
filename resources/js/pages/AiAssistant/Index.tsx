@@ -24,16 +24,17 @@ interface PageProps {
   assistantConfigured: boolean;
 }
 
-const ACK_CLIPS = [
-  'ack_general.mp3',
-  'ack_seller.mp3',
-  'ack_customer.mp3',
-  'ack_product.mp3',
-  'ack_payment.mp3',
-  'ack_today.mp3',
-  'ack_yesterday.mp3',
-  'ack_month.mp3',
-] as const;
+const ACK_CLIPS: Record<string, string> = {
+  'ack_general.mp3': 'لحظة واحدة، أجلب لك البيانات.',
+  'ack_seller.mp3': 'حسناً، سأقوم بجلب إجمالي المبيعات للبائع.',
+  'ack_sellers.mp3': 'حسناً، سأقوم بجلب تفصيل مبيعات البائعين.',
+  'ack_customer.mp3': 'حسناً، سأقوم بجلب مبيعات العميل.',
+  'ack_product.mp3': 'حسناً، سأقوم بجلب مبيعات المنتج.',
+  'ack_payment.mp3': 'حسناً، سأقوم بجلب تفصيل وسائل الدفع.',
+  'ack_today.mp3': 'حسناً، سأقوم بجلب مبيعات اليوم.',
+  'ack_yesterday.mp3': 'حسناً، سأقوم بجلب مبيعات أمس.',
+  'ack_month.mp3': 'حسناً، سأقوم بجلب مبيعات الشهر المطلوب.',
+};
 
 const SUGGESTIONS = [
   { code: 'SALES // SUMMARY', label: 'مبيعات شهر 8', q: 'مبيعات شهر 8' },
@@ -69,6 +70,16 @@ function formatTimeNow(): string {
 
 function pickAckClip(message: string): string {
   const text = message.toLowerCase();
+  if (
+    text.includes('للبائعين') ||
+    text.includes('البائعين') ||
+    text.includes('كل بائع') ||
+    text.includes('لكل بائع') ||
+    text.includes('الكاشيرات') ||
+    text.includes('للكاشيرات')
+  ) {
+    return 'ack_sellers.mp3';
+  }
   if (text.includes('اليوم') || text.includes('لليوم')) return 'ack_today.mp3';
   if (text.includes('امس') || text.includes('أمس') || text.includes('البارح')) return 'ack_yesterday.mp3';
   if (text.includes('بائع') || text.includes('كاشير')) return 'ack_seller.mp3';
@@ -353,6 +364,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [thinkingText, setThinkingText] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
@@ -364,6 +376,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheRef = useRef<Record<string, HTMLAudioElement>>({});
+  const typingTimerRef = useRef<number | null>(null);
 
   const recognitionRef = useRef<any>(null);
   const userStoppedMicRef = useRef(true);
@@ -375,12 +388,15 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
   }, [messages, loading]);
 
   useEffect(() => {
-    ACK_CLIPS.forEach((clip) => {
+    Object.keys(ACK_CLIPS).forEach((clip) => {
       const audio = new Audio(`/audio/ai-assistant/${clip}`);
       audio.preload = 'auto';
       audio.load();
       audioCacheRef.current[clip] = audio;
     });
+    return () => {
+      if (typingTimerRef.current) window.clearInterval(typingTimerRef.current);
+    };
   }, []);
 
   const showVoiceStatus = (text: string, autoHideMs = 0) => {
@@ -503,16 +519,46 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
     }
   };
 
+  const startSyncedThinkingText = (clip: string, audio?: HTMLAudioElement) => {
+    if (typingTimerRef.current) {
+      window.clearInterval(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+
+    const fullText = ACK_CLIPS[clip] ?? ACK_CLIPS['ack_general.mp3'];
+    const chars = Array.from(fullText);
+    const durationMs =
+      audio && Number.isFinite(audio.duration) && audio.duration > 0.3
+        ? audio.duration * 1000
+        : 1500;
+    const stepMs = Math.max(16, Math.floor((durationMs * 0.55) / Math.max(chars.length, 1)));
+
+    let index = 0;
+    setThinkingText('');
+
+    typingTimerRef.current = window.setInterval(() => {
+      index += 1;
+      setThinkingText(chars.slice(0, index).join(''));
+      if (index >= chars.length && typingTimerRef.current) {
+        window.clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
+    }, stepMs);
+  };
+
   const playAck = (query: string) => {
+    const clip = pickAckClip(query);
+    const audio = audioCacheRef.current[clip] ?? new Audio(`/audio/ai-assistant/${clip}`);
+    audioCacheRef.current[clip] = audio;
+
+    startSyncedThinkingText(clip, audio);
+
     if (!soundEnabled) return;
     try {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
-      const clip = pickAckClip(query);
-      const audio = audioCacheRef.current[clip] ?? new Audio(`/audio/ai-assistant/${clip}`);
-      audioCacheRef.current[clip] = audio;
       audio.currentTime = 0;
       audioRef.current = audio;
       void audio.play().catch(() => {});
@@ -583,6 +629,10 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
         },
       ]);
     } finally {
+      if (typingTimerRef.current) {
+        window.clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
       setLoading(false);
     }
   };
@@ -747,7 +797,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                 <div className="message-body">
                   <div className="thinking-bar">
                     <span className="pulse-square" />
-                    <span>جاري تحليل السؤال والاستعلام من تقارير المنظومة...</span>
+                    <span>{thinkingText}</span>
                   </div>
                 </div>
               </article>

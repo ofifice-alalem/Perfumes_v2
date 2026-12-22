@@ -16,6 +16,7 @@ class AiAssistantController extends Controller
     private const ALLOWED_AUDIO = [
         'ack_general.mp3',
         'ack_seller.mp3',
+        'ack_sellers.mp3',
         'ack_customer.mp3',
         'ack_product.mp3',
         'ack_payment.mp3',
