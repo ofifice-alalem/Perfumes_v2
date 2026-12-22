@@ -96,6 +96,7 @@ const navSections: NavSection[] = [
     items: [
       { icon: <Settings className="w-4 h-4" />, label: 'الإعدادات', href: '/settings', roles: ['super-admin', 'admin'] },
       { icon: <BarChart2 className="w-4 h-4" />, label: 'التقارير', href: '/reports', roles: ['super-admin', 'admin'] },
+      { icon: <Sparkles className="w-4 h-4" />, label: 'المساعد الذكي', href: '/ai-assistant', roles: ['super-admin', 'admin'] },
       { icon: <DollarSign className="w-4 h-4" />, label: 'وسائل الدفع', href: '/payment-methods', roles: ['super-admin', 'admin'] },
       { icon: <Users className="w-4 h-4" />, label: 'المستخدمون', href: '/users', roles: ['super-admin', 'admin'] },
       { icon: <HardDrive className="w-4 h-4" />, label: 'النسخ الاحتياطية', href: '/backups', roles: ['super-admin'] },

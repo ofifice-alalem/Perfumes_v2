@@ -1,0 +1,354 @@
+<?php
+
+namespace App\Services\AiAssistant;
+
+use App\Repositories\AiReportRepository;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+class SalesAssistantService
+{
+    private const GREETING_WORDS = [
+        'مرحبا',
+        'اهلا',
+        'هلا',
+        'السلام عليكم',
+        'سلام',
+        'صباح الخير',
+        'مساء الخير',
+        'هاي',
+        'hello',
+        'hi',
+        'hey',
+    ];
+
+    private const GREETING_REPLY = "أهلاً بك! أنا مساعد المبيعات لمنظومة Perfumes_v2.\n"
+        . "يمكنك سؤالي عن:\n"
+        . "- إجمالي المبيعات (مثلاً: كم إجمالي المبيعات في شهر 2 سنة 2025؟)\n"
+        . "- تفصيل المبيعات حسب وسيلة الدفع أو الديون\n"
+        . "- مبيعات منتج محدد (مثلاً: مبيعات المنتج عود ملكي لشهر 5)\n"
+        . "- تفصيل مبيعات البائعين حسب وسائل الدفع";
+
+    private const YES_WORDS = ['نعم', 'اي', 'ايوة', 'ايوه', 'ايه', 'صح', 'تمام', 'موافق', 'yes', 'ok'];
+    private const NO_WORDS = ['لا', 'غلط', 'الغاء', 'إلغاء', 'no', 'cancel'];
+
+    public function __construct(
+        private AiReportRepository $reports,
+        private EntityMatcherService $matcher,
+        private SalesReportFormatter $formatter,
+    ) {}
+
+    public function handleMessage(string $message, ?array $pendingConfirmation = null): array
+    {
+        $trimmed = trim($message);
+
+        if ($pendingConfirmation !== null) {
+            if ($this->isAffirmative($trimmed)) {
+                $tool = $pendingConfirmation['tool'];
+                $args = $pendingConfirmation['args'] ?? [];
+                $suggested = $pendingConfirmation['suggested_name'];
+                if ($tool === 'get_product_sales_report') {
+                    $args['product_name'] = $suggested;
+                } else {
+                    $args['product_names'] = $suggested;
+                }
+
+                $response = $this->executeTool($tool, $args);
+                $response['clear_pending'] = true;
+
+                return $response;
+            }
+
+            if ($this->isNegative($trimmed)) {
+                return [
+                    'answer' => 'تم الإلغاء. يرجى كتابة اسم المنتج الصحيح.',
+                    'data' => null,
+                    'clear_pending' => true,
+                ];
+            }
+        }
+
+        if ($this->isGreeting($trimmed)) {
+            return [
+                'answer' => self::GREETING_REPLY,
+                'data' => null,
+                'clear_pending' => true,
+            ];
+        }
+
+        $extractorUrl = rtrim((string) config('services.ai_assistant.url', 'http://127.0.0.1:8000'), '/') . '/extract';
+        $timeout = (int) config('services.ai_assistant.timeout', 120);
+
+        try {
+            $httpResponse = Http::timeout($timeout)->post($extractorUrl, [
+                'message' => $trimmed,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('AI assistant /extract connection failed', ['error' => $e->getMessage()]);
+
+            return [
+                'answer' => 'تعذّر الاتصال بمحرك الذكاء الاصطناعي المحلي (FastAPI / Ollama). يرجى التأكد من تشغيل خدمة perfumes-v2-ai-assistant ثم المحاولة مجدداً.',
+                'data' => null,
+                'clear_pending' => true,
+            ];
+        }
+
+        if (!$httpResponse->successful()) {
+            Log::warning('AI assistant /extract returned error', [
+                'status' => $httpResponse->status(),
+                'body' => $httpResponse->body(),
+            ]);
+
+            return [
+                'answer' => 'حدث خطأ أثناء تحليل السؤال من محرك الذكاء الاصطناعي.',
+                'data' => null,
+                'clear_pending' => true,
+            ];
+        }
+
+        $payload = $httpResponse->json() ?? [];
+
+        if (!empty($payload['direct_reply'])) {
+            return [
+                'answer' => (string) $payload['direct_reply'],
+                'data' => null,
+                'clear_pending' => true,
+            ];
+        }
+
+        $tool = (string) ($payload['tool'] ?? '');
+        $args = is_array($payload['args'] ?? null) ? $payload['args'] : [];
+
+        if ($tool === '') {
+            return [
+                'answer' => 'لم أفهم طلب التقرير المطلوب. يمكنك السؤال عن إجمالي المبيعات، تفصيل وسائل الدفع، أو مبيعات منتج محدد.',
+                'data' => null,
+                'clear_pending' => true,
+            ];
+        }
+
+        $response = $this->executeTool($tool, $args);
+        if (!isset($response['pending'])) {
+            $response['clear_pending'] = true;
+        }
+
+        return $response;
+    }
+
+    public function executeTool(string $tool, array $rawArgs): array
+    {
+        $filters = $this->normalizeDateYear($rawArgs);
+
+        return match ($tool) {
+            'get_sales_report' => $this->runSalesSummary($filters),
+            'get_sales_by_payment_method' => $this->runSalesByPayment($filters),
+            'get_product_sales_report' => $this->runProductSales($filters),
+            'get_sellers_payment_breakdown' => $this->runSellersPaymentBreakdown($filters),
+            default => [
+                'answer' => "الأداة المطلوبة غير مدعومة: {$tool}",
+                'data' => null,
+            ],
+        };
+    }
+
+    private function normalizeDateYear(array $args): array
+    {
+        $filters = $args;
+
+        // If month range (m1/m2) was sent without resolved dates, expand using latest DB year.
+        $m1 = $args['m1'] ?? null;
+        $m2 = $args['m2'] ?? null;
+        $y = $args['y'] ?? null;
+
+        if (($m1 !== null || $m2 !== null) && empty($filters['date_from']) && empty($filters['date_to'])) {
+            $startM = (int) ($m1 ?? $m2);
+            $endM = (int) ($m2 ?? $startM);
+            if ($startM >= 1 && $startM <= 12 && $endM >= 1 && $endM <= 12 && $startM <= $endM) {
+                $year = ($y !== null && (int) $y >= 2000 && (int) $y <= 2100)
+                    ? (int) $y
+                    : $this->reports->latestSalesYear();
+                if ($year !== null) {
+                    $lastDay = cal_days_in_month(CAL_GREGORIAN, $endM, $year);
+                    $filters['date_from'] = sprintf('%04d-%02d-01', $year, $startM);
+                    $filters['date_to'] = sprintf('%04d-%02d-%02d', $year, $endM, $lastDay);
+                }
+            }
+        }
+
+        // If explicit year missing and dates came with placeholder year 0000 or empty y, align to latest year.
+        if (!empty($args['needs_latest_year'])) {
+            $latestYear = $this->reports->latestSalesYear();
+            if ($latestYear !== null) {
+                foreach (['date_from', 'date_to'] as $k) {
+                    if (!empty($filters[$k]) && preg_match('/^\d{4}-(\d{2}-\d{2})$/', $filters[$k], $m)) {
+                        $filters[$k] = sprintf('%04d-%s', $latestYear, $m[1]);
+                    }
+                }
+            }
+        }
+
+        unset($filters['m1'], $filters['m2'], $filters['y'], $filters['needs_latest_year']);
+
+        return $filters;
+    }
+
+    private function runSalesSummary(array $filters): array
+    {
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+        if (!empty($filters['customer_name'])) {
+            $filters['customer_name'] = $this->matcher->resolveCustomer($filters['customer_name']);
+        }
+        if (!empty($filters['payment_method_name'])) {
+            $filters['payment_method_name'] = $this->matcher->resolvePaymentMethod($filters['payment_method_name']);
+        }
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+        if (!empty($filters['product_names'])) {
+            $match = $this->matcher->matchProduct($filters['product_names']);
+            if ($match['status'] !== 'matched') {
+                return $this->clarificationResponse('get_sales_report', $filters, $filters['product_names'], $match);
+            }
+            $filters['product_names'] = $match['name'];
+        }
+
+        $result = $this->reports->salesSummary($filters);
+
+        return [
+            'answer' => $this->formatter->formatSalesSummary($result, $filters),
+            'data' => [
+                'tool' => 'get_sales_report',
+                'domain' => 'sales',
+                'filters' => $filters,
+                'result' => $result,
+            ],
+        ];
+    }
+
+    private function runSalesByPayment(array $filters): array
+    {
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+
+        $rows = $this->reports->salesByPaymentMethod($filters);
+
+        return [
+            'answer' => $this->formatter->formatSalesByPayment($rows, $filters),
+            'data' => [
+                'tool' => 'get_sales_by_payment_method',
+                'domain' => 'sales',
+                'filters' => $filters,
+                'result' => $rows,
+            ],
+        ];
+    }
+
+    private function runProductSales(array $filters): array
+    {
+        $rawProduct = $filters['product_name'] ?? '';
+        if ($rawProduct === '') {
+            return [
+                'answer' => 'يرجى تحديد اسم المنتج.',
+                'data' => null,
+            ];
+        }
+
+        $match = $this->matcher->matchProduct($rawProduct);
+        if ($match['status'] !== 'matched') {
+            return $this->clarificationResponse('get_product_sales_report', $filters, $rawProduct, $match);
+        }
+
+        $filters['product_name'] = $match['name'];
+        $result = $this->reports->productSales(
+            (int) $match['id'],
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+        );
+
+        return [
+            'answer' => $this->formatter->formatProductSales($result['summary'], $filters),
+            'data' => [
+                'tool' => 'get_product_sales_report',
+                'domain' => 'sales',
+                'filters' => $filters,
+                'result' => $result['summary'],
+                'payments' => $result['payments'],
+            ],
+        ];
+    }
+
+    private function runSellersPaymentBreakdown(array $filters): array
+    {
+        $sellers = $this->reports->sellersPaymentBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+        );
+
+        return [
+            'answer' => $this->formatter->formatSellersPaymentBreakdown($sellers, $filters),
+            'data' => [
+                'tool' => 'get_sellers_payment_breakdown',
+                'domain' => 'sales',
+                'filters' => $filters,
+                'result' => $sellers,
+            ],
+        ];
+    }
+
+    private function clarificationResponse(string $tool, array $filters, string $originalName, array $match): array
+    {
+        $response = [
+            'answer' => $this->matcher->buildClarificationMessage($originalName, $match),
+            'data' => null,
+        ];
+
+        if (($match['status'] ?? '') === 'confirmation' && !empty($match['name'])) {
+            $response['pending'] = [
+                'tool' => $tool,
+                'args' => $filters,
+                'suggested_name' => $match['name'],
+            ];
+        }
+
+        return $response;
+    }
+
+    private function isGreeting(string $message): bool
+    {
+        $cleaned = $this->matcher->trimPunctuation($this->matcher->normalizeName($message));
+        foreach (self::GREETING_WORDS as $word) {
+            if ($cleaned === $this->matcher->normalizeName($word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isAffirmative(string $message): bool
+    {
+        $cleaned = $this->matcher->trimPunctuation($this->matcher->normalizeName($message));
+        foreach (self::YES_WORDS as $word) {
+            if ($cleaned === $this->matcher->normalizeName($word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isNegative(string $message): bool
+    {
+        $cleaned = $this->matcher->trimPunctuation($this->matcher->normalizeName($message));
+        foreach (self::NO_WORDS as $word) {
+            if ($cleaned === $this->matcher->normalizeName($word)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

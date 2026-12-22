@@ -1,0 +1,162 @@
+<?php
+
+use App\Repositories\AiReportRepository;
+use App\Services\AiAssistant\EntityMatcherService;
+use App\Services\AiAssistant\SalesAssistantService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+
+uses(Tests\TestCase::class, RefreshDatabase::class);
+
+beforeEach(function () {
+    Config::set('services.ai_assistant.api_token', 'test-secret-token');
+    Config::set('services.ai_assistant.url', 'http://127.0.0.1:8000');
+});
+
+test('ai report api rejects requests without valid bearer token', function () {
+    $this->getJson('/api/ai/meta/latest-year')->assertStatus(401);
+
+    $this->withToken('wrong-token')
+        ->getJson('/api/ai/meta/latest-year')
+        ->assertStatus(401);
+});
+
+test('ai report api returns exact payment share for split-payment invoice', function () {
+    $userId = DB::table('users')->insertGetId([
+        'name' => 'أحمد',
+        'username' => 'ahmed_ai_test',
+        'email' => 'ahmed_ai@example.com',
+        'password' => bcrypt('secret'),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $customerId = DB::table('customers')->insertGetId([
+        'name' => 'عميل عام',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $cashId = DB::table('payment_methods')->insertGetId([
+        'name' => 'نقدي',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $cardId = DB::table('payment_methods')->insertGetId([
+        'name' => 'بطاقة',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Invoice total = 100 (paid 40 cash + 60 card, due = 0)
+    $invoiceId = DB::table('invoices')->insertGetId([
+        'user_id' => $userId,
+        'customer_id' => $customerId,
+        'total' => 100,
+        'paid_amount' => 100,
+        'due_amount' => 0,
+        'payment_status' => 'paid',
+        'created_at' => '2026-05-10 12:00:00',
+        'updated_at' => '2026-05-10 12:00:00',
+    ]);
+
+    DB::table('payments')->insert([
+        [
+            'invoice_id' => $invoiceId,
+            'customer_id' => $customerId,
+            'payment_method_id' => $cashId,
+            'amount' => 40,
+            'user_id' => $userId,
+            'created_at' => '2026-05-10 12:00:00',
+        ],
+        [
+            'invoice_id' => $invoiceId,
+            'customer_id' => $customerId,
+            'payment_method_id' => $cardId,
+            'amount' => 60,
+            'user_id' => $userId,
+            'created_at' => '2026-05-10 12:00:00',
+        ],
+    ]);
+
+    $response = $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/sales-summary', [
+            'date_from' => '2026-05-01',
+            'date_to' => '2026-05-31',
+            'payment_method_name' => 'النقدي',
+        ]);
+
+    $response->assertOk()
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('filters.payment_method_name', 'نقدي')
+        ->assertJsonPath('result.total_sales', 40)
+        ->assertJsonPath('result.total_paid', 40)
+        ->assertJsonPath('result.total_due', 0)
+        ->assertJsonPath('result.invoices_count', 1);
+
+    // Full breakdown should show 40 cash, 60 card, 0 debt
+    $breakdown = $this->withToken('test-secret-token')
+        ->postJson('/api/ai/reports/sales-by-payment', [
+            'date_from' => '2026-05-01',
+            'date_to' => '2026-05-31',
+        ])
+        ->assertOk()
+        ->json('result');
+
+    expect($breakdown)->toEqual([
+        ['payment_method' => 'نقدي', 'amount' => 40],
+        ['payment_method' => 'بطاقة', 'amount' => 60],
+        ['payment_method' => 'ديون (آجل)', 'amount' => 0],
+    ]);
+});
+
+test('sales assistant service calls /extract and formats report from AiReportRepository', function () {
+    Http::fake([
+        'http://127.0.0.1:8000/extract' => Http::response([
+            'tool' => 'get_sales_report',
+            'domain' => 'sales',
+            'args' => [
+                'date_from' => '2026-05-01',
+                'date_to' => '2026-05-31',
+            ],
+            'needs_latest_year' => false,
+            'direct_reply' => null,
+        ], 200),
+    ]);
+
+    $service = app(SalesAssistantService::class);
+    $result = $service->handleMessage('كم إجمالي المبيعات في شهر 5 سنة 2026؟');
+
+    expect($result['data']['tool'])->toBe('get_sales_report')
+        ->and($result['answer'])->toContain('لم يتم العثور على فواتير مطابقة');
+});
+
+test('entity matcher handles Arabic normalization and fuzzy confirmation', function () {
+    $catId = DB::table('categories')->insertGetId([
+        'name' => 'عطور',
+        'unit' => 'ml',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('products')->insert([
+        'category_id' => $catId,
+        'name' => 'عود ملكي فاخر',
+        'selling_type' => 'tier_based',
+        'stock' => 10,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $matcher = new EntityMatcherService();
+
+    expect($matcher->matchProduct('عود ملكي')['status'])->toBe('matched');
+    expect($matcher->matchProduct('عودملكي فاخر')['status'])->toBe('matched');
+    expect($matcher->matchProduct('شيء مختلف تماماً')['status'])->toBe('not_found');
+});

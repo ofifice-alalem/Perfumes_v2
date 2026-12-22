@@ -1,0 +1,18 @@
+<?php
+
+use App\Http\Controllers\Api\AiReportApiController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('ai')
+    ->middleware('ai.token')
+    ->name('api.ai.')
+    ->group(function () {
+        Route::get('meta/latest-year', [AiReportApiController::class, 'latestYear'])->name('meta.latest-year');
+
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::post('sales-summary', [AiReportApiController::class, 'salesSummary'])->name('sales-summary');
+            Route::post('sales-by-payment', [AiReportApiController::class, 'salesByPayment'])->name('sales-by-payment');
+            Route::post('product-sales', [AiReportApiController::class, 'productSales'])->name('product-sales');
+            Route::post('sellers-payment-breakdown', [AiReportApiController::class, 'sellersPaymentBreakdown'])->name('sellers-payment-breakdown');
+        });
+    });

@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Repositories\AiReportRepository;
+use App\Services\AiAssistant\EntityMatcherService;
+use App\Services\AiAssistant\SalesReportFormatter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class AiReportApiController extends Controller
+{
+    public function __construct(
+        private AiReportRepository $reports,
+        private EntityMatcherService $matcher,
+        private SalesReportFormatter $formatter,
+    ) {}
+
+    public function latestYear(): JsonResponse
+    {
+        return response()->json([
+            'latest_year' => $this->reports->latestSalesYear(),
+        ]);
+    }
+
+    public function salesSummary(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'salesperson_name' => ['nullable', 'string', 'max:255'],
+            'customer_name' => ['nullable', 'string', 'max:255'],
+            'payment_method_name' => ['nullable', 'string', 'max:255'],
+            'category_name' => ['nullable', 'string', 'max:255'],
+            'product_names' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+        if (!empty($filters['customer_name'])) {
+            $filters['customer_name'] = $this->matcher->resolveCustomer($filters['customer_name']);
+        }
+        if (!empty($filters['payment_method_name'])) {
+            $filters['payment_method_name'] = $this->matcher->resolvePaymentMethod($filters['payment_method_name']);
+        }
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+        if (!empty($filters['product_names'])) {
+            $match = $this->matcher->matchProduct($filters['product_names']);
+            if ($match['status'] !== 'matched') {
+                return response()->json([
+                    'status' => 'clarification',
+                    'message' => $this->matcher->buildClarificationMessage($filters['product_names'], $match),
+                    'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                    'suggestions' => $match['suggestions'] ?? [],
+                ]);
+            }
+            $filters['product_names'] = $match['name'];
+        }
+
+        $result = $this->reports->salesSummary($filters);
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_sales_report',
+            'filters' => $filters,
+            'result' => $result,
+            'answer' => $this->formatter->formatSalesSummary($result, $filters),
+        ]);
+    }
+
+    public function salesByPayment(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'salesperson_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+
+        $rows = $this->reports->salesByPaymentMethod($filters);
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_sales_by_payment_method',
+            'filters' => $filters,
+            'result' => $rows,
+            'answer' => $this->formatter->formatSalesByPayment($rows, $filters),
+        ]);
+    }
+
+    public function productSales(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'product_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $match = $this->matcher->matchProduct($filters['product_name']);
+        if ($match['status'] !== 'matched') {
+            return response()->json([
+                'status' => 'clarification',
+                'message' => $this->matcher->buildClarificationMessage($filters['product_name'], $match),
+                'suggested_name' => $match['status'] === 'confirmation' ? ($match['name'] ?? null) : null,
+                'suggestions' => $match['suggestions'] ?? [],
+            ]);
+        }
+
+        $filters['product_name'] = $match['name'];
+        $result = $this->reports->productSales(
+            (int) $match['id'],
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_product_sales_report',
+            'filters' => $filters,
+            'result' => $result['summary'],
+            'payments' => $result['payments'],
+            'answer' => $this->formatter->formatProductSales($result['summary'], $filters),
+        ]);
+    }
+
+    public function sellersPaymentBreakdown(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $sellers = $this->reports->sellersPaymentBreakdown(
+            $filters['date_from'] ?? null,
+            $filters['date_to'] ?? null,
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_sellers_payment_breakdown',
+            'filters' => $filters,
+            'result' => $sellers,
+            'answer' => $this->formatter->formatSellersPaymentBreakdown($sellers, $filters),
+        ]);
+    }
+}

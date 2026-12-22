@@ -1,0 +1,377 @@
+<?php
+
+namespace App\Repositories;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Dedicated, lightweight repository for AI Sales Assistant reports.
+ * Intentionally kept separate from ReportRepository to avoid modifying or
+ * bloating the 3,000+ line core reporting class.
+ */
+class AiReportRepository
+{
+    public function latestSalesYear(): ?int
+    {
+        $maxDate = DB::table('invoices')
+            ->whereNull('deleted_at')
+            ->max('created_at');
+
+        if (!$maxDate) {
+            return null;
+        }
+
+        return (int) substr((string) $maxDate, 0, 4);
+    }
+
+    private function applyBaseInvoiceFilters(Builder $query, array $filters): Builder
+    {
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+        $salesperson = $filters['salesperson_name'] ?? null;
+        $customer = $filters['customer_name'] ?? null;
+        $paymentMethod = $filters['payment_method_name'] ?? null;
+        $category = $filters['category_name'] ?? null;
+        $productNames = $filters['product_names'] ?? null;
+
+        $query->whereNull('i.deleted_at');
+
+        if ($dateFrom) {
+            $query->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $query->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+        if ($salesperson) {
+            $query->whereExists(function (Builder $sub) use ($salesperson) {
+                $sub->select(DB::raw(1))
+                    ->from('users as u')
+                    ->whereColumn('u.id', 'i.user_id')
+                    ->where('u.name', $salesperson);
+            });
+        }
+        if ($customer) {
+            $query->whereExists(function (Builder $sub) use ($customer) {
+                $sub->select(DB::raw(1))
+                    ->from('customers as c')
+                    ->whereColumn('c.id', 'i.customer_id')
+                    ->where('c.name', $customer);
+            });
+        }
+        if ($paymentMethod) {
+            $query->whereExists(function (Builder $sub) use ($paymentMethod) {
+                $sub->select(DB::raw(1))
+                    ->from('payments as pm')
+                    ->join('payment_methods as pmt', 'pmt.id', '=', 'pm.payment_method_id')
+                    ->whereColumn('pm.invoice_id', 'i.id')
+                    ->whereNull('pm.deleted_at')
+                    ->where('pmt.name', $paymentMethod);
+            });
+        }
+        if ($category) {
+            $query->whereExists(function (Builder $sub) use ($category) {
+                $sub->select(DB::raw(1))
+                    ->from('invoice_items as ci')
+                    ->join('products as cp', 'cp.id', '=', 'ci.product_id')
+                    ->join('categories as cc', 'cc.id', '=', 'cp.category_id')
+                    ->whereColumn('ci.invoice_id', 'i.id')
+                    ->where('cc.name', $category);
+            });
+        }
+        if ($productNames) {
+            $terms = array_values(array_filter(array_map('trim', explode(',', (string) $productNames))));
+            if (!empty($terms)) {
+                $query->whereExists(function (Builder $sub) use ($terms) {
+                    $sub->select(DB::raw(1))
+                        ->from('invoice_items as fi')
+                        ->join('products as fp', 'fp.id', '=', 'fi.product_id')
+                        ->whereColumn('fi.invoice_id', 'i.id')
+                        ->where(function (Builder $or) use ($terms) {
+                            foreach ($terms as $term) {
+                                $or->orWhere('fp.name', 'like', '%' . $term . '%');
+                            }
+                        });
+                });
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Sales summary report.
+     * When filtering by a single payment_method_name, sums the actual payment
+     * share (`payments.amount`) for that method rather than full invoice totals.
+     */
+    public function salesSummary(array $filters): array
+    {
+        $base = $this->applyBaseInvoiceFilters(DB::table('invoices as i'), $filters);
+        $paymentMethod = $filters['payment_method_name'] ?? null;
+
+        if ($paymentMethod) {
+            $invoiceIds = (clone $base)->pluck('i.id');
+            $count = $invoiceIds->count();
+            if ($count === 0) {
+                return [
+                    'total_sales' => 0.0,
+                    'invoices_count' => 0,
+                    'total_paid' => 0.0,
+                    'total_due' => 0.0,
+                    'average_invoice' => 0.0,
+                ];
+            }
+
+            $methodTotal = (float) DB::table('payments as pm')
+                ->join('payment_methods as pmt', 'pmt.id', '=', 'pm.payment_method_id')
+                ->whereIn('pm.invoice_id', $invoiceIds)
+                ->whereNull('pm.deleted_at')
+                ->where('pmt.name', $paymentMethod)
+                ->sum('pm.amount');
+
+            return [
+                'total_sales' => round($methodTotal, 2),
+                'invoices_count' => $count,
+                'total_paid' => round($methodTotal, 2),
+                'total_due' => 0.0,
+                'average_invoice' => round($methodTotal / $count, 2),
+            ];
+        }
+
+        $row = (clone $base)
+            ->selectRaw('COALESCE(SUM(i.total), 0) AS total_sales, COUNT(*) AS invoices_count, COALESCE(SUM(i.paid_amount), 0) AS total_paid, COALESCE(SUM(i.due_amount), 0) AS total_due')
+            ->first();
+
+        $totalSales = (float) ($row->total_sales ?? 0);
+        $count = (int) ($row->invoices_count ?? 0);
+
+        return [
+            'total_sales' => round($totalSales, 2),
+            'invoices_count' => $count,
+            'total_paid' => round((float) ($row->total_paid ?? 0), 2),
+            'total_due' => round((float) ($row->total_due ?? 0), 2),
+            'average_invoice' => $count > 0 ? round($totalSales / $count, 2) : 0.0,
+        ];
+    }
+
+    /**
+     * Breakdown of sales across all payment methods plus unpaid debt (ديون (آجل)).
+     *
+     * @return array<int, array{payment_method: string, amount: float}>
+     */
+    public function salesByPaymentMethod(array $filters): array
+    {
+        $filtered = $this->applyBaseInvoiceFilters(DB::table('invoices as i'), [
+            'date_from' => $filters['date_from'] ?? null,
+            'date_to' => $filters['date_to'] ?? null,
+            'salesperson_name' => $filters['salesperson_name'] ?? null,
+        ]);
+
+        $invoiceIds = (clone $filtered)->pluck('i.id');
+
+        $methods = DB::table('payment_methods')
+            ->orderBy('id')
+            ->get(['id', 'name']);
+
+        $totalsByMethod = [];
+        if ($invoiceIds->isNotEmpty()) {
+            $totalsByMethod = DB::table('payments')
+                ->whereIn('invoice_id', $invoiceIds)
+                ->whereNull('deleted_at')
+                ->groupBy('payment_method_id')
+                ->selectRaw('payment_method_id, SUM(amount) AS amount')
+                ->pluck('amount', 'payment_method_id')
+                ->all();
+        }
+
+        $rows = [];
+        foreach ($methods as $method) {
+            $rows[] = [
+                'payment_method' => $method->name,
+                'amount' => round((float) ($totalsByMethod[$method->id] ?? 0), 2),
+            ];
+        }
+
+        $dueTotal = $invoiceIds->isNotEmpty()
+            ? (float) DB::table('invoices')->whereIn('id', $invoiceIds)->sum('due_amount')
+            : 0.0;
+
+        $rows[] = [
+            'payment_method' => 'ديون (آجل)',
+            'amount' => round($dueTotal, 2),
+        ];
+
+        return $rows;
+    }
+
+    /**
+     * Sales summary for a single product (item line total + matching invoice summary + payment split).
+     */
+    public function productSales(int $productId, ?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $invoiceQuery = DB::table('invoices as i')
+            ->whereNull('i.deleted_at')
+            ->whereExists(function (Builder $sub) use ($productId) {
+                $sub->select(DB::raw(1))
+                    ->from('invoice_items as ii')
+                    ->whereColumn('ii.invoice_id', 'i.id')
+                    ->where('ii.product_id', $productId);
+            });
+
+        if ($dateFrom) {
+            $invoiceQuery->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $invoiceQuery->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+
+        $invoiceIds = (clone $invoiceQuery)->pluck('i.id');
+        if ($invoiceIds->isEmpty()) {
+            return [
+                'summary' => [
+                    'invoices_count' => 0,
+                    'total_sales' => 0.0,
+                    'total_paid' => 0.0,
+                    'total_due' => 0.0,
+                    'average_invoice' => 0.0,
+                    'product_total' => 0.0,
+                ],
+                'payments' => [],
+            ];
+        }
+
+        $invSummary = DB::table('invoices')
+            ->whereIn('id', $invoiceIds)
+            ->selectRaw('COUNT(*) AS invoices_count, COALESCE(SUM(total), 0) AS total_sales, COALESCE(SUM(paid_amount), 0) AS total_paid, COALESCE(SUM(due_amount), 0) AS total_due, COALESCE(AVG(total), 0) AS average_invoice')
+            ->first();
+
+        $productTotal = (float) DB::table('invoice_items')
+            ->whereIn('invoice_id', $invoiceIds)
+            ->where('product_id', $productId)
+            ->sum('line_total');
+
+        $payments = DB::table('payments as p')
+            ->join('payment_methods as pm', 'pm.id', '=', 'p.payment_method_id')
+            ->whereIn('p.invoice_id', $invoiceIds)
+            ->whereNull('p.deleted_at')
+            ->groupBy('pm.id', 'pm.name')
+            ->selectRaw('pm.name AS payment_method, COUNT(p.id) AS operations_count, SUM(p.amount) AS payment_total')
+            ->orderBy('pm.name')
+            ->get()
+            ->map(fn ($r) => [
+                'payment_method' => $r->payment_method,
+                'operations_count' => (int) $r->operations_count,
+                'payment_total' => round((float) $r->payment_total, 2),
+            ])
+            ->all();
+
+        return [
+            'summary' => [
+                'invoices_count' => (int) ($invSummary->invoices_count ?? 0),
+                'total_sales' => round((float) ($invSummary->total_sales ?? 0), 2),
+                'total_paid' => round((float) ($invSummary->total_paid ?? 0), 2),
+                'total_due' => round((float) ($invSummary->total_due ?? 0), 2),
+                'average_invoice' => round((float) ($invSummary->average_invoice ?? 0), 2),
+                'product_total' => round($productTotal, 2),
+            ],
+            'payments' => $payments,
+        ];
+    }
+
+    /**
+     * Breakdown of sales by payment method for ALL active sellers/cashiers.
+     *
+     * @return array<int, array{seller: string, invoices_count: int, total: float, methods: array<int, array{payment_method: string, amount: float}>}>
+     */
+    public function sellersPaymentBreakdown(?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $invoiceQuery = DB::table('invoices as i')
+            ->join('users as u', 'u.id', '=', 'i.user_id')
+            ->whereNull('i.deleted_at');
+
+        if ($dateFrom) {
+            $invoiceQuery->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $invoiceQuery->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+
+        $invoices = $invoiceQuery
+            ->select('i.id', 'i.user_id', 'u.name as seller_name', 'i.due_amount')
+            ->get();
+
+        if ($invoices->isEmpty()) {
+            return [];
+        }
+
+        $methods = DB::table('payment_methods')->orderBy('id')->get(['id', 'name']);
+
+        $sellersMap = [];
+        $invoiceToUser = [];
+        $allInvoiceIds = [];
+
+        foreach ($invoices as $inv) {
+            $uid = (int) $inv->user_id;
+            $invoiceToUser[(int) $inv->id] = $uid;
+            $allInvoiceIds[] = (int) $inv->id;
+
+            if (!isset($sellersMap[$uid])) {
+                $sellersMap[$uid] = [
+                    'seller' => $inv->seller_name,
+                    'invoices_count' => 0,
+                    'due' => 0.0,
+                    'by_method' => [],
+                ];
+            }
+            $sellersMap[$uid]['invoices_count']++;
+            $sellersMap[$uid]['due'] += (float) $inv->due_amount;
+        }
+
+        $payments = DB::table('payments')
+            ->whereIn('invoice_id', $allInvoiceIds)
+            ->whereNull('deleted_at')
+            ->get(['invoice_id', 'payment_method_id', 'amount']);
+
+        foreach ($payments as $p) {
+            $uid = $invoiceToUser[(int) $p->invoice_id] ?? null;
+            if ($uid === null) {
+                continue;
+            }
+            $mid = (int) $p->payment_method_id;
+            $sellersMap[$uid]['by_method'][$mid] = ($sellersMap[$uid]['by_method'][$mid] ?? 0.0) + (float) $p->amount;
+        }
+
+        $result = [];
+        foreach ($sellersMap as $entry) {
+            $sellerMethods = [];
+            $total = 0.0;
+
+            foreach ($methods as $m) {
+                $amount = round((float) ($entry['by_method'][$m->id] ?? 0.0), 2);
+                $total += $amount;
+                $sellerMethods[] = [
+                    'payment_method' => $m->name,
+                    'amount' => $amount,
+                ];
+            }
+
+            $dueAmount = round($entry['due'], 2);
+            $total += $dueAmount;
+            $sellerMethods[] = [
+                'payment_method' => 'ديون (آجل)',
+                'amount' => $dueAmount,
+            ];
+
+            $result[] = [
+                'seller' => $entry['seller'],
+                'invoices_count' => $entry['invoices_count'],
+                'total' => round($total, 2),
+                'methods' => $sellerMethods,
+            ];
+        }
+
+        usort($result, fn (array $a, array $b) => $b['total'] <=> $a['total']);
+
+        return $result;
+    }
+}

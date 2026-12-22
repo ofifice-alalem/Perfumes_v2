@@ -56,3 +56,13 @@ frankenphp-worker.php
 deploy_package/perfumes_bundle_offline.tar
 deploy_package/printer_bridge/node.exe
 
+# Embedded AI Assistant runtime & large model weights
+/ai-assistant/.env
+/ai-assistant/.venv/
+/ai-assistant/.runtime/
+/ai-assistant/logs/*.log
+/ai-assistant/models/gguf/*.gguf
+/ai-assistant/models/ollama/*
+!/ai-assistant/models/ollama/.gitkeep
+**/__pycache__/
+

@@ -21,6 +21,7 @@ use App\Http\Controllers\SettlementController;
 use App\Http\Controllers\InvoiceReturnController;
 use App\Http\Controllers\WasteLogController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\PeriodController;
 use App\Http\Controllers\DashboardController;
@@ -141,6 +142,11 @@ Route::middleware('auth')->group(function () {
 
         // Reports
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+
+        // AI Sales Assistant
+        Route::get('ai-assistant', [AiAssistantController::class, 'index'])->name('ai-assistant.index');
+        Route::post('ai-assistant/ask', [AiAssistantController::class, 'ask'])->name('ai-assistant.ask');
+        Route::get('ai-assistant/audio/{filename}', [AiAssistantController::class, 'audio'])->name('ai-assistant.audio');
         Route::get('reports/product-movement', [ReportController::class, 'productMovement'])->name('reports.product-movement');
         Route::get('reports/product-movement/load-more', [ReportController::class, 'productMovementLoadMore'])->name('reports.product-movement.load-more');
         Route::get('reports/product-movement/excel', [ReportController::class, 'productMovementExcel'])->name('reports.product-movement.excel');

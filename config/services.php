@@ -39,6 +39,12 @@ return [
         'url' => env('PRINTER_BRIDGE_URL', 'http://127.0.0.1:9124'),
     ],
 
+    'ai_assistant' => [
+        'url' => rtrim((string) env('AI_ASSISTANT_URL', 'http://127.0.0.1:8000'), '/'),
+        'api_token' => env('AI_ASSISTANT_API_TOKEN', ''),
+        'timeout' => (int) env('AI_ASSISTANT_TIMEOUT', 120),
+    ],
+
     'subscription' => [
         'url' => rtrim((string) env('SUBSCRIPTION_API_URL', 'http://localhost:5173'), '/'),
         'public_keys' => env('SUBSCRIPTION_PUBLIC_KEYS', ''),
