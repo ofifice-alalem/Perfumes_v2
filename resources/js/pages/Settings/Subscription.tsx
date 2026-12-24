@@ -53,6 +53,8 @@ interface SubscriptionData {
   lan_max_devices: number;
   wan_enabled: boolean;
   check_interval_minutes: number;
+  ai_assistant_enabled?: boolean;
+  ai_assistant_expires_at?: string | null;
   starts_at: string | null;
   expires_at: string | null;
   valid_until: string | null;
@@ -567,6 +569,39 @@ export default function SubscriptionSettings({
                         تعمل 100% أوفلاين دون الحاجة للإنترنت
                       </p>
                     </div>
+                  </div>
+
+                  {/* AI Assistant Subscription Status */}
+                  <div
+                    className={cn(
+                      'p-4 rounded-control border-2 shadow-sm mb-5',
+                      subscription?.ai_assistant_enabled && subscription?.status === 'active'
+                        ? 'bg-primary/[0.04] dark:bg-primary/[0.06] border-primary/60 dark:border-primary/70'
+                        : 'bg-muted/30 border-borderSubtle'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-sm font-black text-foreground">
+                        المساعد الذكي (AI Assistant)
+                      </span>
+                      <span
+                        className={cn(
+                          'text-xs font-black px-3 py-0.5 rounded-badge font-number shadow-sm',
+                          subscription?.ai_assistant_enabled && subscription?.status === 'active'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-warning text-warning-foreground'
+                        )}
+                      >
+                        {subscription?.ai_assistant_enabled && subscription?.status === 'active'
+                          ? 'مفعّل'
+                          : 'غير مفعّل'}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-muted-foreground font-number">
+                      {subscription?.ai_assistant_expires_at
+                        ? `تاريخ انتهاء اشتراك المساعد: ${formatDateOnly(subscription.ai_assistant_expires_at)}`
+                        : 'لا يوجد تاريخ صلاحية محدد للمساعد الذكي'}
+                    </p>
                   </div>
 
                   {/* Bottom 3-Column Quick Insights Strip */}

@@ -82,6 +82,8 @@ class CloudSubscriptionController extends Controller
                 'lan_max_devices' => $sub->lan_max_devices,
                 'wan_enabled' => $sub->wan_enabled,
                 'check_interval_minutes' => $sub->check_interval_minutes,
+                'ai_assistant_enabled' => (bool) $sub->ai_assistant_enabled,
+                'ai_assistant_expires_at' => $sub->ai_assistant_expires_at?->toIso8601String(),
                 'starts_at' => $sub->starts_at?->toIso8601String(),
                 'expires_at' => $sub->expires_at?->toIso8601String(),
                 'valid_until' => $sub->valid_until?->toIso8601String(),

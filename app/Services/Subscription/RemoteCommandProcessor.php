@@ -353,6 +353,7 @@ class RemoteCommandProcessor
         $status = (string) ($payload['status'] ?? $sub->status);
         $lan = is_array($payload['lan'] ?? null) ? $payload['lan'] : [];
         $wan = is_array($payload['wan'] ?? null) ? $payload['wan'] : [];
+        $ai = is_array($payload['aiAssistant'] ?? null) ? $payload['aiAssistant'] : null;
 
         $lanEnabled = array_key_exists('enabled', $lan) ? (bool) $lan['enabled'] : $sub->lan_enabled;
         $maxLanDevices = array_key_exists('maxDevices', $lan) ? max(0, (int) $lan['maxDevices']) : $sub->lan_max_devices;
@@ -360,6 +361,13 @@ class RemoteCommandProcessor
         $checkIntervalMinutes = array_key_exists('checkIntervalMinutes', $wan)
             ? max(1, (int) $wan['checkIntervalMinutes'])
             : $sub->check_interval_minutes;
+
+        $aiEnabled = $ai !== null && array_key_exists('enabled', $ai)
+            ? (bool) $ai['enabled']
+            : $sub->ai_assistant_enabled;
+        $aiExpiresAt = ($ai !== null && array_key_exists('expiresAt', $ai))
+            ? (is_string($ai['expiresAt']) ? $this->toStorageTime(CarbonImmutable::parse($ai['expiresAt'])) : null)
+            : $sub->ai_assistant_expires_at;
 
         if (isset($payload['subscriptionId'])) {
             $sub->cloud_subscription_id = (int) $payload['subscriptionId'];
@@ -379,6 +387,8 @@ class RemoteCommandProcessor
         $sub->lan_max_devices = $maxLanDevices;
         $sub->wan_enabled = $wanEnabled;
         $sub->check_interval_minutes = $checkIntervalMinutes;
+        $sub->ai_assistant_enabled = $aiEnabled;
+        $sub->ai_assistant_expires_at = $aiExpiresAt;
         $sub->last_applied_config_command_id = $commandId;
         $sub->last_applied_config_at = $this->toStorageTime($serverTime);
 
@@ -400,7 +410,7 @@ class RemoteCommandProcessor
 
         $deactivatedExcess = $lanEnabled ? LanDevice::enforceQuota($maxLanDevices) : 0;
 
-        $summary = "Applied sync_package #{$commandId} locally (status={$status}, wan=" . ($wanEnabled ? 'enabled' : 'disabled') . ", lan_max={$maxLanDevices})";
+        $summary = "Applied sync_package #{$commandId} locally (status={$status}, wan=" . ($wanEnabled ? 'enabled' : 'disabled') . ", lan_max={$maxLanDevices}, ai=" . ($aiEnabled ? 'enabled' : 'disabled') . ')';
         if ($deactivatedExcess > 0) {
             $summary .= " [deactivated {$deactivatedExcess} excess LAN device(s)]";
         }

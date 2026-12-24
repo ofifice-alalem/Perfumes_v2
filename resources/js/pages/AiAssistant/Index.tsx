@@ -23,8 +23,16 @@ interface ChatMessage {
   elapsedSec?: string;
 }
 
+interface AiAccess {
+  allowed: boolean;
+  reason: string;
+  message: string;
+  expires_at?: string | null;
+}
+
 interface PageProps {
   assistantConfigured: boolean;
+  aiAccess: AiAccess;
 }
 
 const ACK_CLIPS: Record<string, string> = {
@@ -1045,7 +1053,8 @@ function hasRichCard(msg: ChatMessage): boolean {
   return false;
 }
 
-export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
+export default function AiAssistantIndex({ assistantConfigured, aiAccess }: PageProps) {
+  const isSubscribed = aiAccess?.allowed ?? false;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1269,7 +1278,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
     overrideEntity?: 'supplier' | 'customer' | 'product' | 'stock' | null
   ) => {
     const clean = text.trim();
-    if (!clean || loading) return;
+    if (!clean || loading || !isSubscribed) return;
 
     const lastMsg = messages[messages.length - 1];
     const activePendingEntity =
@@ -1426,6 +1435,20 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
 
         <main className="chat-shell">
           <div className="chat-container">
+            {!isSubscribed && (
+              <div className="message error" role="alert">
+                <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <strong>اشتراك المساعد الذكي غير فعّال</strong>
+                  <span>{aiAccess?.message || 'لا يوجد اشتراك مفعّل للمساعد الذكي حالياً.'}</span>
+                  <div>
+                    <a href="/settings/subscription" className="outline-btn active" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+                      الانتقال إلى إعدادات الاشتراك
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {!assistantConfigured && (
               <div className="message error">
                 <div className="message-body">
@@ -1555,15 +1578,19 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="اكتب سؤالك عن المبيعات، العملاء، الديون، أو منتج محدد..."
+                placeholder={
+                  isSubscribed
+                    ? 'اكتب سؤالك عن المبيعات، العملاء، الديون، أو منتج محدد...'
+                    : 'يلزم اشتراك فعّال للمساعد الذكي لإرسال الأسئلة...'
+                }
                 autoComplete="off"
-                disabled={loading}
+                disabled={loading || !isSubscribed}
               />
 
               <button
                 type="button"
                 onClick={toggleVoice}
-                disabled={loading}
+                disabled={loading || !isSubscribed}
                 className={`mic-btn ${isListening ? 'recording' : ''}`}
                 aria-label={isListening ? 'إيقاف التسجيل' : 'التحدث بالصوت'}
                 title={isListening ? 'إيقاف التسجيل' : 'التحدث بالصوت (عربي)'}
@@ -1586,7 +1613,7 @@ export default function AiAssistantIndex({ assistantConfigured }: PageProps) {
                 </svg>
               </button>
 
-              <button type="submit" className="send-btn" disabled={loading || !input.trim()}>
+              <button type="submit" className="send-btn" disabled={loading || !isSubscribed || !input.trim()}>
                 إرسال
               </button>
             </form>

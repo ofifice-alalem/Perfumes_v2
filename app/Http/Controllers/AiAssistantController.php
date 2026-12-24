@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AiAssistant\SalesAssistantService;
+use App\Services\Subscription\SubscriptionStateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,17 +33,32 @@ class AiAssistantController extends Controller
         'ack_month.mp3',
     ];
 
-    public function __construct(private SalesAssistantService $assistant) {}
+    public function __construct(
+        private SalesAssistantService $assistant,
+        private SubscriptionStateService $subscriptionState,
+    ) {}
 
     public function index(): Response
     {
         return Inertia::render('AiAssistant/Index', [
             'assistantConfigured' => !empty(config('services.ai_assistant.url')),
+            'aiAccess' => $this->subscriptionState->evaluateAiAssistantAccess(),
         ]);
     }
 
     public function ask(Request $request): JsonResponse
     {
+        $access = $this->subscriptionState->evaluateAiAssistantAccess();
+        if (!$access['allowed']) {
+            return response()->json([
+                'status' => 'error',
+                'reason' => $access['reason'],
+                'answer' => $access['message'],
+                'message' => $access['message'],
+                'ai_access' => $access,
+            ], 403);
+        }
+
         $validated = $request->validate([
             'message' => ['required', 'string', 'min:1', 'max:2000'],
         ]);

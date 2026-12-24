@@ -341,6 +341,10 @@ class SubscriptionStateService
             $record->lan_max_devices = max(0, (int) ($sub->lan->maxDevices ?? 0));
             $record->wan_enabled = $wanEnabled;
             $record->check_interval_minutes = max(1, (int) ($sub->wan->checkIntervalMinutes ?? 60));
+            $record->ai_assistant_enabled = (bool) ($sub->aiAssistant->enabled ?? false);
+            $record->ai_assistant_expires_at = is_string($sub->aiAssistant->expiresAt ?? null)
+                ? $this->toStorageTime(CarbonImmutable::parse($sub->aiAssistant->expiresAt))
+                : null;
             $record->next_check_at = $nextCheckAt ? $this->toStorageTime($nextCheckAt) : null;
             $record->last_checked_at = $this->toStorageTime($serverTime);
             $trustedTime = ($lastTrusted === null || $serverTime->gt($lastTrusted)) ? $serverTime : $lastTrusted;
@@ -602,6 +606,89 @@ class SubscriptionStateService
         ];
     }
 
+    /**
+     * Evaluates local (offline-first) AI Assistant subscription access using the
+     * last verified Cloud-Subscription payload and trusted server clock.
+     *
+     * @return array{allowed: bool, reason: string, message: string, expires_at: ?string}
+     */
+    public function evaluateAiAssistantAccess(): array
+    {
+        $record = $this->current();
+
+        if (!$record || !$record->hasCredentials()) {
+            return [
+                'allowed' => false,
+                'reason' => 'SUBSCRIPTION_NOT_CONFIGURED',
+                'message' => 'لا يوجد اشتراك مفعّل للمساعد الذكي. يرجى تفعيل الاشتراك السحابي من إعدادات الاشتراكات.',
+                'expires_at' => null,
+            ];
+        }
+
+        if ($record->status === 'suspended') {
+            return [
+                'allowed' => false,
+                'reason' => 'SUBSCRIPTION_SUSPENDED',
+                'message' => 'الاشتراك موقوف حالياً من قِبل الإدارة، لذلك تم إيقاف المساعد الذكي.',
+                'expires_at' => $record->ai_assistant_expires_at?->toIso8601String(),
+            ];
+        }
+
+        if ($record->status === 'expired') {
+            return [
+                'allowed' => false,
+                'reason' => 'SUBSCRIPTION_EXPIRED',
+                'message' => 'انتهت صلاحية الاشتراك الأساسي. يرجى التواصل مع الشركة للتجديد لاستخدام المساعد الذكي.',
+                'expires_at' => $record->ai_assistant_expires_at?->toIso8601String(),
+            ];
+        }
+
+        if (!$record->ai_assistant_enabled) {
+            return [
+                'allowed' => false,
+                'reason' => 'AI_ASSISTANT_DISABLED',
+                'message' => 'ميزة المساعد الذكي غير مفعّلة في باقتك الحالية. يرجى التواصل مع الإدارة لتفعيلها.',
+                'expires_at' => $record->ai_assistant_expires_at?->toIso8601String(),
+            ];
+        }
+
+        $expiresAt = $record->ai_assistant_expires_at
+            ? CarbonImmutable::instance($record->ai_assistant_expires_at)->utc()
+            : null;
+
+        if ($expiresAt === null) {
+            return [
+                'allowed' => false,
+                'reason' => 'AI_ASSISTANT_EXPIRED',
+                'message' => 'لم يتم تحديد تاريخ صلاحية لاشتراك المساعد الذكي. يرجى مزامنة الاشتراك.',
+                'expires_at' => null,
+            ];
+        }
+
+        // Anti-clock-rollback: compare against max(now, last_trusted_server_at)
+        $now = CarbonImmutable::now('UTC');
+        $lastTrusted = $record->last_trusted_server_at
+            ? CarbonImmutable::instance($record->last_trusted_server_at)->utc()
+            : null;
+        $effectiveNow = ($lastTrusted !== null && $lastTrusted->gt($now)) ? $lastTrusted : $now;
+
+        if ($effectiveNow->gte($expiresAt)) {
+            return [
+                'allowed' => false,
+                'reason' => 'AI_ASSISTANT_EXPIRED',
+                'message' => 'انتهت صلاحية اشتراك المساعد الذكي بتاريخ ' . $expiresAt->format('Y-m-d') . '. يرجى التجديد للمتابعة.',
+                'expires_at' => $expiresAt->toIso8601String(),
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'reason' => 'ACTIVE',
+            'message' => 'اشتراك المساعد الذكي فعّال.',
+            'expires_at' => $expiresAt->toIso8601String(),
+        ];
+    }
+
     public function translateWanReason(?string $reason): string
     {
         return match ($reason) {
@@ -646,6 +733,8 @@ class SubscriptionStateService
             'lan_max_devices' => 0,
             'wan_enabled' => false,
             'check_interval_minutes' => 60,
+            'ai_assistant_enabled' => false,
+            'ai_assistant_expires_at' => null,
         ]);
     }
 }
