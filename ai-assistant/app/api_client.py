@@ -14,6 +14,7 @@ TOOL_ENDPOINTS: dict[str, str] = {
     "get_product_sales_report": "/api/ai/reports/product-sales",
     "get_sellers_payment_breakdown": "/api/ai/reports/sellers-payment-breakdown",
     "get_customers_sales_breakdown": "/api/ai/reports/customers-sales-breakdown",
+    "get_sold_products_report": "/api/ai/reports/sold-products",
     "get_product_stock": "/api/ai/reports/product-stock",
     "get_low_stock_products": "/api/ai/reports/low-stock",
     "get_customer_debts": "/api/ai/reports/customer-debts",

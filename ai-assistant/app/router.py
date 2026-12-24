@@ -714,6 +714,44 @@ def extract_intent(user_message: str) -> dict:
     if domain.name == "purchases":
         return _extract_purchases_intent(user_message)
 
+    norm_msg = norm_check
+    # Fast deterministic route for sold products & quantities report
+    # e.g. "ماهي المنتجات التي بيعت في شهر 6", "ماهي الكميات التي بيعت في شهر 6 من البائع سليم"
+    sold_products_verbs = ("بيعت", "انباعت", "اتباعت", "تم بيعها", "اللي انباعت", "التي بيعت", "المباعه", "المباعة")
+    sold_products_nouns = ("المنتجات", "منتجات", "الاصناف", "اصناف", "الكميات", "كميات", "كميه", "الكميه")
+    if (
+        any(normalize_name(v).replace("ة", "ه") in norm_msg for v in sold_products_verbs)
+        and any(normalize_name(n).replace("ة", "ه") in norm_msg for n in sold_products_nouns)
+    ):
+        current_year = date.today().year
+        explicit_year = extract_explicit_year(user_message)
+        dates = extract_date_range(user_message, latest_year_fn=lambda: current_year)
+        needs_latest_year = (
+            explicit_year is None
+            and bool(dates.get("date_from") or dates.get("date_to"))
+            and not any(w in norm_msg for w in RELATIVE_DATE_WORDS)
+        )
+        include_quantities = any(w in norm_msg for w in ("الكميات", "كميات", "الكميه", "كميه"))
+        args = dict(dates)
+        args["include_quantities"] = include_quantities
+        if needs_latest_year:
+            args["needs_latest_year"] = True
+        seller_match = re.search(
+            r"(?:من\s+البائع|للبائع|البائع|بائع|من\s+الكاشير|للكاشير|الكاشير|كاشير)\s+(.+?)"
+            r"(?=\s+(?:من\s+(?:شهر|تاريخ|يوم|\d)|إلى|الى|حتى|بين|لشهر|في\s+شهر|شهر|خلال|لسنة|في\s+سنة|سنة|هذا\s+الشهر|الشهر|اليوم|أمس|امس|مع)\b"
+            r"|[،,؟?!]|$)",
+            user_message,
+        )
+        if seller_match:
+            args["salesperson_name"] = seller_match.group(1).strip(" '\"`,،.!?؟")
+        return {
+            "tool": "get_sold_products_report",
+            "domain": "sales",
+            "args": args,
+            "needs_latest_year": needs_latest_year,
+            "direct_reply": None,
+        }
+
     # Fast deterministic route for plural customer sales breakdown (e.g. "تفاصيل مبيعات العملاء لشهر 7")
     norm_msg = normalize_name(user_message).replace("ة", "ه")
     if (

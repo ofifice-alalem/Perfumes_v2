@@ -757,6 +757,81 @@ function MirageReportCard({
     );
   }
 
+  if (tool === 'get_sold_products_report' && !Array.isArray(result)) {
+    const items = (result.items || []) as Array<{
+      product_id: number;
+      product_name: string;
+      category?: string;
+      unit?: string;
+      total_quantity: number;
+      total_sales: number;
+      invoices_count: number;
+      avg_unit_price: number;
+    }>;
+    if (items.length === 0) return null;
+
+    const showQty = Boolean(result.include_quantities);
+    const title = filters?.salesperson_name
+      ? `${showQty ? 'الكميات والمنتجات المباعة' : 'المنتجات المباعة'} للبائع «${filters.salesperson_name}»`
+      : showQty
+        ? 'الكميات والمنتجات المباعة'
+        : 'المنتجات المباعة';
+
+    return (
+      <div className="report-card">
+        <div className="report-head">
+          <span className="report-title">
+            {title} ({fmtInt(result.products_count)} منتج)
+          </span>
+          <span className="report-period" dir={period.includes('→') ? 'ltr' : 'rtl'}>
+            {filters?.date_from && filters?.date_to ? period : 'كل الفترات'}
+          </span>
+        </div>
+
+        <div className="kpi-grid">
+          <KpiBox label="عدد المنتجات" value={fmtInt(result.products_count)} unit="منتج" accentClass="accent-cyan" />
+          <KpiBox label="إجمالي المبيعات" value={fmtMoney(result.grand_total_sales)} unit="دينار" accentClass="accent-magenta" />
+          {showQty && (
+            <KpiBox label="إجمالي الكميات" value={fmtMoney(result.grand_total_quantity)} unit="وحدة" />
+          )}
+        </div>
+
+        <div className="low-stock-list">
+          {items.map((item) => (
+            <div key={item.product_id} className="low-stock-row">
+              <div className="low-stock-info">
+                <span className="low-stock-name">{item.product_name}</span>
+                <span className="low-stock-cat">
+                  {item.category ? `${item.category} · ` : ''}
+                  {fmtInt(item.invoices_count)} فاتورة
+                  {!showQty ? ` · المبيعات: ${fmtMoney(item.total_sales)} دينار` : ''}
+                </span>
+              </div>
+              <div className="low-stock-meta">
+                {showQty ? (
+                  <>
+                    <span className="low-stock-badge">
+                      {fmtMoney(item.total_quantity)} {item.unit || ''}
+                    </span>
+                    <span className="low-stock-qty">
+                      <span className="kpi-num">{fmtMoney(item.total_sales)}</span>
+                      <span className="kpi-unit">دينار</span>
+                    </span>
+                  </>
+                ) : (
+                  <span className="low-stock-qty">
+                    <span className="kpi-num">{fmtMoney(item.total_sales)}</span>
+                    <span className="kpi-unit">دينار</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   if (tool === 'get_customers_sales_breakdown' && !Array.isArray(result)) {
     const customers = (result.customers || []) as Array<{
       customer_id: number;
@@ -1048,6 +1123,9 @@ function hasRichCard(msg: ChatMessage): boolean {
   if (tool === 'get_customers_sales_breakdown' && !Array.isArray(result)) {
     return Array.isArray(result.customers) && result.customers.length > 0;
   }
+  if (tool === 'get_sold_products_report' && !Array.isArray(result)) {
+    return Array.isArray(result.items) && result.items.length > 0;
+  }
   if (tool === 'get_product_purchases_report' && !Array.isArray(result)) return Number(result.purchases_count) > 0;
   if (tool === 'get_profit_summary' && !Array.isArray(result)) return true;
   return false;
@@ -1076,6 +1154,7 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
   const [voiceStatus, setVoiceStatus] = useState('');
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef<Record<string, HTMLElement | null>>({});
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCacheRef = useRef<Record<string, HTMLAudioElement>>({});
@@ -1087,6 +1166,14 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
   const statusTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!loading && last?.role === 'assistant') {
+      const el = messageRefs.current[last.id];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
@@ -1482,7 +1569,14 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
               messages.map((msg) => {
                 const rich = hasRichCard(msg);
                 return (
-                  <article key={msg.id} className={`message ${msg.role}`}>
+                  <article
+                    key={msg.id}
+                    ref={(el) => {
+                      messageRefs.current[msg.id] = el;
+                    }}
+                    className={`message ${msg.role}`}
+                    style={{ scrollMarginTop: '16px' }}
+                  >
                     <div className="message-meta">
                       <span className="message-dot" />
                       <span className="message-role">{msg.role === 'user' ? 'أنت' : 'المساعد'}</span>

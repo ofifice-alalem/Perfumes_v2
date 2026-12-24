@@ -360,6 +360,35 @@ class AiReportApiController extends Controller
         ]);
     }
 
+    public function soldProducts(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'salesperson_name' => ['nullable', 'string', 'max:255'],
+            'category_name' => ['nullable', 'string', 'max:255'],
+            'include_quantities' => ['nullable', 'boolean'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+
+        $report = $this->reports->soldProductsReport($filters);
+
+        return response()->json([
+            'status' => 'ok',
+            'tool' => 'get_sold_products_report',
+            'filters' => $filters,
+            'result' => $report,
+            'answer' => $this->formatter->formatSoldProducts($report, $filters),
+        ]);
+    }
+
     public function productPurchases(Request $request): JsonResponse
     {
         $filters = $request->validate([

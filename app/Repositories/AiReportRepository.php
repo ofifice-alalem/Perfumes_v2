@@ -1173,6 +1173,82 @@ class AiReportRepository
     }
 
     /**
+     * Breakdown of products sold in a period (optional seller/category filter).
+     * When include_quantities is true, sorts by total_quantity descending.
+     */
+    public function soldProductsReport(array $filters): array
+    {
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+        $sellerName = $filters['salesperson_name'] ?? null;
+        $categoryName = $filters['category_name'] ?? null;
+        $includeQty = (bool) ($filters['include_quantities'] ?? false);
+        $limit = max(1, min(100, (int) ($filters['limit'] ?? 50)));
+
+        $query = DB::table('invoice_items as ii')
+            ->join('invoices as i', 'i.id', '=', 'ii.invoice_id')
+            ->join('products as p', 'p.id', '=', 'ii.product_id')
+            ->join('categories as c', 'c.id', '=', 'p.category_id')
+            ->whereNull('i.deleted_at');
+
+        if ($dateFrom) {
+            $query->where('i.created_at', '>=', $dateFrom . ' 00:00:00');
+        }
+        if ($dateTo) {
+            $query->where('i.created_at', '<=', $dateTo . ' 23:59:59');
+        }
+        if ($sellerName) {
+            $query->join('users as u', 'u.id', '=', 'i.user_id')
+                ->where('u.name', $sellerName);
+        }
+        if ($categoryName) {
+            $query->where('c.name', $categoryName);
+        }
+
+        $allRows = $query
+            ->groupBy('p.id', 'p.name', 'c.name', 'c.unit')
+            ->selectRaw(
+                'p.id, p.name, c.name AS category, c.unit, ' .
+                'COALESCE(SUM(ii.quantity), 0) AS total_quantity, ' .
+                'COALESCE(SUM(ii.line_total), 0) AS total_sales, ' .
+                'COUNT(DISTINCT i.id) AS invoices_count'
+            )
+            ->orderByDesc($includeQty ? 'total_quantity' : 'total_sales')
+            ->get();
+
+        $totalProductsCount = $allRows->count();
+        $grandSales = round((float) $allRows->sum('total_sales'), 2);
+        $grandQty = round((float) $allRows->sum('total_quantity'), 2);
+
+        $items = $allRows->take($limit)->map(function ($r) {
+            $qty = round((float) $r->total_quantity, 2);
+            $sales = round((float) $r->total_sales, 2);
+
+            return [
+                'product_id' => (int) $r->id,
+                'product_name' => $r->name,
+                'category' => $r->category,
+                'unit' => $r->unit,
+                'total_quantity' => $qty,
+                'total_sales' => $sales,
+                'invoices_count' => (int) $r->invoices_count,
+                'avg_unit_price' => $qty > 0 ? round($sales / $qty, 2) : 0.0,
+            ];
+        })->values()->all();
+
+        return [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'include_quantities' => $includeQty,
+            'products_count' => $totalProductsCount,
+            'shown_count' => count($items),
+            'grand_total_sales' => $grandSales,
+            'grand_total_quantity' => $grandQty,
+            'items' => $items,
+        ];
+    }
+
+    /**
      * Product purchases report with per-supplier quantity & total cost breakdown.
      */
     public function productPurchases(int $productId, ?string $dateFrom = null, ?string $dateTo = null, ?string $supplierName = null): array

@@ -152,6 +152,7 @@ class SalesAssistantService
             'get_product_sales_report' => $this->runProductSales($filters),
             'get_sellers_payment_breakdown' => $this->runSellersPaymentBreakdown($filters),
             'get_customers_sales_breakdown' => $this->runCustomersSalesBreakdown($filters),
+            'get_sold_products_report' => $this->runSoldProducts($filters),
             'get_product_stock' => $this->runProductStock($filters),
             'get_low_stock_products' => $this->runLowStock($filters),
             'get_customer_debts' => $this->runCustomerDebts($filters),
@@ -606,6 +607,28 @@ class SalesAssistantService
             'answer' => $this->formatter->formatCustomersSalesBreakdown($report, $filters),
             'data' => [
                 'tool' => 'get_customers_sales_breakdown',
+                'domain' => 'sales',
+                'filters' => $filters,
+                'result' => $report,
+            ],
+        ];
+    }
+
+    private function runSoldProducts(array $filters): array
+    {
+        if (!empty($filters['salesperson_name'])) {
+            $filters['salesperson_name'] = $this->matcher->resolveSalesperson($filters['salesperson_name']);
+        }
+        if (!empty($filters['category_name'])) {
+            $filters['category_name'] = $this->matcher->resolveCategory($filters['category_name']);
+        }
+
+        $report = $this->reports->soldProductsReport($filters);
+
+        return [
+            'answer' => $this->formatter->formatSoldProducts($report, $filters),
+            'data' => [
+                'tool' => 'get_sold_products_report',
                 'domain' => 'sales',
                 'filters' => $filters,
                 'result' => $report,

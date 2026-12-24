@@ -398,6 +398,38 @@ class SalesReportFormatter
         return implode("\n", $lines);
     }
 
+    public function formatSoldProducts(array $report, array $filters): string
+    {
+        $items = $report['items'] ?? [];
+        if (empty($items)) {
+            return 'لم يتم العثور على منتجات مباعة خلال الفترة المحددة.';
+        }
+
+        $period = $this->getReportPeriod($filters);
+        $sellerNote = !empty($filters['salesperson_name']) ? " للبائع «{$filters['salesperson_name']}»" : '';
+        $includeQty = !empty($report['include_quantities']);
+
+        $heading = $includeQty
+            ? "الكميات والمنتجات المباعة{$sellerNote}{$period} ({$report['products_count']} منتج):"
+            : "المنتجات المباعة{$sellerNote}{$period} ({$report['products_count']} منتج):";
+
+        $lines = [$heading, ''];
+        foreach ($items as $item) {
+            $unit = !empty($item['unit']) ? " {$item['unit']}" : '';
+            $qty = rtrim(rtrim(number_format((float) $item['total_quantity'], 2, '.', ','), '0'), '.');
+            if ($includeQty) {
+                $lines[] = "• {$item['product_name']} — الكمية: {$qty}{$unit} | المبيعات: " . $this->formatAmount($item['total_sales']);
+            } else {
+                $lines[] = "• {$item['product_name']} ({$item['invoices_count']} فاتورة) — " . $this->formatAmount($item['total_sales']);
+            }
+        }
+
+        $lines[] = '';
+        $lines[] = 'إجمالي المبيعات: ' . $this->formatAmount($report['grand_total_sales'] ?? 0);
+
+        return implode("\n", $lines);
+    }
+
     public function formatProductPurchases(array $report, array $filters): string
     {
         $count = (int) ($report['purchases_count'] ?? 0);
