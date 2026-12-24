@@ -801,10 +801,11 @@ function MirageReportCard({
             <div key={item.product_id} className="low-stock-row">
               <div className="low-stock-info">
                 <span className="low-stock-name">{item.product_name}</span>
-                <span className="low-stock-cat">
-                  {item.category ? `${item.category} · ` : ''}
-                  {fmtInt(item.invoices_count)} فاتورة
-                  {!showQty ? ` · المبيعات: ${fmtMoney(item.total_sales)} دينار` : ''}
+                <span
+                  className="low-stock-cat"
+                  style={{ color: 'var(--text-secondary)', fontWeight: 600, opacity: 1 }}
+                >
+                  {`عدد الفواتير: ${fmtInt(item.invoices_count)}  |  الكمية: ${fmtMoney(item.total_quantity)}${item.unit ? ` ${item.unit}` : ''}`}
                 </span>
               </div>
               <div className="low-stock-meta">
