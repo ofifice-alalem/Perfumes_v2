@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import time
 
 import httpx
@@ -60,7 +61,7 @@ def call_tool_llm(
         ],
         "stream": False,
         "think": False,
-        "keep_alive": -1,
+        "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "1h"),
         "options": {
             "num_ctx": 768,
             "num_predict": 96,

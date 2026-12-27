@@ -27,6 +27,8 @@ fi
 
 echo "[1/4] منح صلاحيات التنفيذ لجميع ملفات النظام..."
 chmod +x "$DIR"/*.sh 2>/dev/null || true
+chmod +x "$DIR"/ai-assistant/*.sh 2>/dev/null || true
+chmod +x "$DIR"/update/*.sh 2>/dev/null || true
 chmod +x "$BASE_DIR"/printer_bridge/*.sh 2>/dev/null || true
 
 echo ""

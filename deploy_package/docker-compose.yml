@@ -30,6 +30,8 @@ services:
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       PRINTER_BRIDGE_URL: "http://host.docker.internal:9124"
+      AI_ASSISTANT_URL: "http://ai-assistant:8001"
+      AI_ASSISTANT_API_TOKEN: "${AI_ASSISTANT_API_TOKEN:-perfumes_ai_97e99839de1592bd271ef50aaadb4407}"
       HOST_MACHINE_ID: "${HOST_MACHINE_ID:-}"
       SUBSCRIPTION_API_URL: "${SUBSCRIPTION_API_URL:-https://subscription.agent.com.ly}"
       SUBSCRIPTION_PUBLIC_KEY_ID: "${SUBSCRIPTION_PUBLIC_KEY_ID:-k1}"
@@ -44,6 +46,32 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - perfumes_net
+
+  ai-assistant:
+    build:
+      context: ..
+      dockerfile: deploy_package/ai-assistant/Dockerfile
+    image: perfumes_v2_ai_assistant:latest
+    container_name: perfumes_ai_assistant
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: "127.0.0.1:11435"
+      OLLAMA_MODELS: "/models/ollama"
+      OLLAMA_KEEP_ALIVE: "1h"
+      OLLAMA_NUM_PARALLEL: "1"
+      ACTIVE_MODEL: "qwen3-1.7b-assistant:latest"
+      API_HOST: "0.0.0.0"
+      API_PORT: "8001"
+      PERFUMES_API_URL: "http://app"
+      PERFUMES_API_TOKEN: "${AI_ASSISTANT_API_TOKEN:-perfumes_ai_97e99839de1592bd271ef50aaadb4407}"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       - perfumes_net
 

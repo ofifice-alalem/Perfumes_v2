@@ -20,11 +20,11 @@ fi
 
 echo "[1/5] إيقاف وحذف جميع الحاويات والشبكات والأحجام القديمة..."
 $COMPOSE_CMD down -v --remove-orphans
-$DOCKER_CMD rm -f perfumes_app perfumes_db >/dev/null 2>&1 || true
+$DOCKER_CMD rm -f perfumes_app perfumes_db perfumes_ai_assistant >/dev/null 2>&1 || true
 $DOCKER_CMD volume rm -f perfumes_v2_db_data perfumes_v2_storage_data >/dev/null 2>&1 || true
 
 echo "[2/5] حذف صورة التطبيق القديمة..."
-$DOCKER_CMD rmi -f perfumes_v2_app:latest >/dev/null 2>&1 || true
+$DOCKER_CMD rmi -f perfumes_v2_app:latest perfumes_v2_ai_assistant:latest >/dev/null 2>&1 || true
 
 if [ -f "$BASE_DIR/perfumes_bundle_offline.tar" ]; then
     echo "[3/5] جاري تحميل صور Docker الجديدة من الحزمة..."

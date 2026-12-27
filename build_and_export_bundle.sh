@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 # دالة تُنفّذ عند انتهاء السكربت أو حدوث أي خطأ لضمان بقاء النافذة مفتوحة
 trap 'echo ""; echo "============================================================"; read -p "اضغط على Enter لإغلاق هذه النافذة..." dummy' EXIT
@@ -43,12 +44,22 @@ echo "[1/3] التأكد من صورة MySQL 8.0..."
 $DOCKER_CMD pull mysql:8.0
 
 echo ""
-echo "[2/3] بناء صورة المشروع الحالي (perfumes_v2_app:latest)..."
+echo "[2/4] بناء صورة المشروع الحالي (perfumes_v2_app:latest)..."
 $DOCKER_CMD build -f deploy_package/Dockerfile -t perfumes_v2_app:latest .
 
 echo ""
-echo "[3/3] تصدير الصور إلى deploy_package/perfumes_bundle_offline.tar..."
-$DOCKER_CMD save -o deploy_package/perfumes_bundle_offline.tar perfumes_v2_app:latest mysql:8.0
+echo "[3/4] بناء صورة المساعد الذكي (perfumes_v2_ai_assistant:latest)..."
+mkdir -p deploy_package/ai-assistant/ollama-bin/lib
+cp -a /usr/local/bin/ollama deploy_package/ai-assistant/ollama-bin/ollama
+rsync -a --exclude="cuda_*" /usr/local/lib/ollama/ deploy_package/ai-assistant/ollama-bin/lib/
+$DOCKER_CMD build -f deploy_package/ai-assistant/Dockerfile -t perfumes_v2_ai_assistant:latest .
+
+echo ""
+echo "[4/4] تصدير الصور الثلاث إلى deploy_package/perfumes_bundle_offline.tar..."
+$DOCKER_CMD save -o deploy_package/perfumes_bundle_offline.tar \
+    perfumes_v2_app:latest \
+    perfumes_v2_ai_assistant:latest \
+    mysql:8.0
 
 echo ""
 echo "============================================================"

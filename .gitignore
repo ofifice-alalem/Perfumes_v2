@@ -54,6 +54,7 @@ frankenphp-worker.php
 
 # Docker export bundle
 deploy_package/perfumes_bundle_offline.tar
+deploy_package/ai-assistant/ollama-bin/
 deploy_package/printer_bridge/node.exe
 
 # Embedded AI Assistant runtime & large model weights
