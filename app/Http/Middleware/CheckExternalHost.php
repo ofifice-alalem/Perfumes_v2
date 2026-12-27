@@ -182,6 +182,22 @@ class CheckExternalHost
             return $this->denyWan($request, $host, $decision['reason'], $decision['message']);
         }
 
+        // Block creating and editing invoices over external WAN links.
+        if (
+            $request->is('invoices/create')
+            || $request->is('invoices/*/edit')
+            || ($request->isMethod('POST') && $request->is('invoices'))
+            || ($request->isMethod('PUT', 'PATCH') && $request->is('invoices/*'))
+        ) {
+            return $this->denyWan(
+                $request,
+                $host,
+                'WAN_INVOICE_MUTATION_DISABLED',
+                'إنشاء وتعديل الفواتير غير متاح عبر الرابط الخارجي (WAN). يرجى استخدام النظام من داخل المحل.',
+                403
+            );
+        }
+
         return $next($request);
     }
 
