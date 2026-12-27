@@ -16,10 +16,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class LoginController extends Controller
 {
-    public function create(): InertiaResponse|RedirectResponse
+    public function create(Request $request, NetworkAccessClassifier $classifier): InertiaResponse|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('invoices.create');
+            $isWan = $classifier->classify($request) === NetworkAccessClassifier::CHANNEL_WAN;
+
+            return redirect()->route($isWan ? 'invoices.index' : 'invoices.create');
         }
 
         $storeName = 'منظومة السحابة';
@@ -64,7 +66,14 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->forget('url.intended');
 
-        return redirect()->route('invoices.create');
+        $isWan = $classifier->classify($request) === NetworkAccessClassifier::CHANNEL_WAN;
+        $targetUrl = route($isWan ? 'invoices.index' : 'invoices.create');
+
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($targetUrl);
+        }
+
+        return redirect()->to($targetUrl);
     }
 
     public function destroy(Request $request): Response
