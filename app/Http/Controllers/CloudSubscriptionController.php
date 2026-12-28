@@ -61,6 +61,7 @@ class CloudSubscriptionController extends Controller
         $totalLanDevicesCount = LanDevice::count();
 
         return Inertia::render('Settings/Subscription', [
+            'deviceId' => $deviceId,
             'deviceLast4' => substr($deviceId, -4),
             'hasPublicKey' => count($this->verifier->getConfiguredPublicKeys()) > 0,
             'justActivated' => (bool) session('subscription_just_activated', false),
@@ -75,6 +76,7 @@ class CloudSubscriptionController extends Controller
                 'package_name' => is_string($envelopeSub['packageName'] ?? null) ? $envelopeSub['packageName'] : null,
                 'domain' => $sub->domain,
                 'masked_activation_code' => $sub->maskedActivationCode(),
+                'activation_code' => $sub->activation_code ?: null,
                 'has_credentials' => $sub->hasCredentials(),
                 'binding_status' => $sub->binding_status,
                 'status' => $sub->status,

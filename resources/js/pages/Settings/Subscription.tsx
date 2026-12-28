@@ -11,9 +11,13 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   Cloud,
+  Copy,
+  Eye,
+  EyeOff,
   Globe,
   KeyRound,
   Mail,
@@ -46,6 +50,7 @@ interface SubscriptionData {
   package_name?: string | null;
   domain: string | null;
   masked_activation_code: string | null;
+  activation_code?: string | null;
   has_credentials: boolean;
   binding_status: string;
   status: string;
@@ -79,6 +84,7 @@ interface ExecutedCommandItem {
 }
 
 interface Props {
+  deviceId?: string;
   deviceLast4: string;
   hasPublicKey: boolean;
   justActivated: boolean;
@@ -173,6 +179,7 @@ function statusMeta(status: string): {
 }
 
 export default function SubscriptionSettings({
+  deviceId,
   deviceLast4,
   hasPublicKey,
   justActivated,
@@ -186,6 +193,16 @@ export default function SubscriptionSettings({
     storeBranding?: { name?: string };
   }>();
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [showActivationCode, setShowActivationCode] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const handleCopy = (field: string, value?: string | null) => {
+    if (!value) return;
+    void navigator.clipboard?.writeText(value).then(() => {
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1800);
+    });
+  };
 
   const credentialsForm = useForm({
     domain: subscription?.domain || '',
@@ -734,11 +751,72 @@ export default function SubscriptionSettings({
                             </span>
                             <span
                               dir="ltr"
-                              className="font-mono font-bold text-xs text-foreground block text-end"
+                              className="font-mono font-bold text-xs text-foreground block text-end break-all"
                             >
-                              {subscription?.masked_activation_code || '****'} • ...{deviceLast4}
+                              {deviceId || `...${deviceLast4}`}
                             </span>
                           </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy('device', deviceId)}
+                          title="نسخ معرّف الجهاز"
+                          className="shrink-0 w-7 h-7 rounded-control border border-borderSubtle bg-surface-subtle hover:bg-primary/10 hover:text-primary flex items-center justify-center transition-colors"
+                        >
+                          {copiedField === 'device' ? (
+                            <Check className="w-3.5 h-3.5 text-success" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Activation Code (Reveal + Copy) */}
+                      <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle/70 border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-control bg-warning/10 text-warning flex items-center justify-center shrink-0">
+                            <KeyRound className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-bold text-muted-foreground block">
+                              رمز التفعيل
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="font-mono font-bold text-xs text-foreground block text-end break-all"
+                            >
+                              {showActivationCode
+                                ? subscription?.activation_code || 'غير متوفر'
+                                : subscription?.masked_activation_code || '••••••••'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setShowActivationCode((v) => !v)}
+                            title={showActivationCode ? 'إخفاء رمز التفعيل' : 'إظهار رمز التفعيل'}
+                            className="w-7 h-7 rounded-control border border-borderSubtle bg-surface-subtle hover:bg-primary/10 hover:text-primary flex items-center justify-center transition-colors"
+                          >
+                            {showActivationCode ? (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('code', subscription?.activation_code)}
+                            title="نسخ رمز التفعيل"
+                            disabled={!subscription?.activation_code}
+                            className="w-7 h-7 rounded-control border border-borderSubtle bg-surface-subtle hover:bg-primary/10 hover:text-primary flex items-center justify-center transition-colors disabled:opacity-40"
+                          >
+                            {copiedField === 'code' ? (
+                              <Check className="w-3.5 h-3.5 text-success" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>
