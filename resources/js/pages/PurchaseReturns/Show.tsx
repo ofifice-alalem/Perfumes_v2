@@ -84,9 +84,6 @@ const recoveryClass: Record<PurchaseReturn['recovery_status'], string> = {
   paid: 'bg-success/15 text-success border border-success/30',
 };
 
-const SUMMARY_BOX_CLS =
-  'p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1';
-
 export default function PurchaseReturnsShow({
   return: ret,
   paymentMethods = [],
@@ -215,32 +212,20 @@ export default function PurchaseReturnsShow({
         <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8">
           {/* Header Top Bar */}
           <SpatialCard hideHeader>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-center gap-3 flex-wrap">
-                <Link
-                  href={backUrl}
-                  className={cn(
-                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                    'modern:h-10 modern:w-10 modern:px-0 shrink-0'
-                  )}
-                  title="رجوع لمرتجعات الشراء"
-                  aria-label="رجوع لمرتجعات الشراء"
-                >
-                  <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
-                </Link>
-
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="px-4 py-1.5 modern:px-3.5 modern:py-1.5 rounded-control bg-primary text-primary-foreground font-number font-black text-lg sm:text-xl modern:text-lg shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4">
+              <div className="flex items-center justify-between lg:justify-start gap-2.5 flex-wrap pb-2 lg:pb-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-3.5 py-1.5 rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none">
                     #{ret.id}
                   </span>
                   {isCancelled ? (
-                    <span className="text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-destructive/15 border border-destructive/30 text-destructive">
+                    <span className="text-xs sm:text-sm font-black px-3 py-1.5 rounded-badge modern:rounded-none bg-destructive/15 border border-destructive/30 text-destructive">
                       ملغي
                     </span>
                   ) : (
                     <span
                       className={cn(
-                        'text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge',
+                        'text-xs sm:text-sm font-black px-3 py-1.5 rounded-badge modern:rounded-none',
                         recoveryClass[ret.recovery_status]
                       )}
                     >
@@ -248,10 +233,23 @@ export default function PurchaseReturnsShow({
                     </span>
                   )}
                 </div>
+
+                <Link
+                  href={backUrl}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
+                    'flex-1 lg:flex-none justify-center !h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+                  )}
+                  title="رجوع لمرتجعات الشراء"
+                  aria-label="رجوع لمرتجعات الشراء"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                  <span>رجوع</span>
+                </Link>
               </div>
 
               {canManageReturns && (
-                <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   {isCancelled ? (
                     <RestoreModal
                       title="استعادة مرتجع الشراء"
@@ -262,10 +260,10 @@ export default function PurchaseReturnsShow({
                           type="button"
                           className={cn(
                             buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
-                            'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                            'flex-1 sm:flex-none justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                           )}
                         >
-                          <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                          <RotateCcw className="w-4 h-4" />
                           <span>استعادة المرتجع</span>
                         </button>
                       }
@@ -276,13 +274,13 @@ export default function PurchaseReturnsShow({
                       onClick={() => setCancelModalOpen(true)}
                       className={cn(
                         buttonVariants({
-                          variant: 'dashboard-destructive-solid',
+                          variant: 'dashboard-destructive',
                           size: 'dashboard',
                         }),
-                        'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                        'flex-1 sm:flex-none justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                       )}
                     >
-                      <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />
+                      <Trash2 className="w-4 h-4" />
                       <span>إلغاء المرتجع</span>
                     </button>
                   )}
@@ -293,9 +291,9 @@ export default function PurchaseReturnsShow({
 
           {/* Unified Metadata & Financial Summary */}
           <SpatialCard hideHeader>
-            <div className="flex flex-col gap-5 modern:gap-4">
+            <div className="flex flex-col gap-5">
               {/* Metadata Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3 pb-4 modern:pb-3.5 border-b border-borderSubtle">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 md:gap-4 pb-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                 <div className="flex items-center gap-3">
                   <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                     <User className="w-5 h-5 modern:w-4 modern:h-4" />
@@ -370,59 +368,61 @@ export default function PurchaseReturnsShow({
                 </div>
               </div>
 
-              {/* Financial Totals Grid */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 modern:gap-3">
-                <div className={SUMMARY_BOX_CLS}>
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+              {/* Financial Totals Grid — unified flat KPI strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-white/90 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     إجمالي المرتجع
                   </span>
-                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-warning">
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-amber-600 dark:text-amber-400 modern:text-warning leading-none">
                     {formatMoney(ret.total)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className={SUMMARY_BOX_CLS}>
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المبلغ المسترد
                   </span>
-                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-info">
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-sky-600 dark:text-sky-400 modern:text-info leading-none">
                     {formatMoney(ret.recovered_amount)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className={SUMMARY_BOX_CLS}>
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المتبقي للاسترداد
                   </span>
                   <span
                     className={cn(
-                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
-                      due > 0 ? 'text-destructive' : 'text-muted-foreground'
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
+                      due > 0
+                        ? 'text-rose-600 dark:text-rose-400 modern:text-destructive'
+                        : 'text-muted-foreground'
                     )}
                   >
                     {formatMoney(ret.due_recovery)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className={SUMMARY_BOX_CLS}>
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     دين المورد الحالي
                   </span>
                   <span
                     className={cn(
-                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
                       supplierDebt > 0
-                        ? 'text-warning'
+                        ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
                         : supplierDebt < 0
-                          ? 'text-info'
+                          ? 'text-sky-600 dark:text-sky-400 modern:text-info'
                           : 'text-muted-foreground'
                     )}
                   >
                     {formatMoney(supplierDebt)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
               </div>
@@ -443,7 +443,7 @@ export default function PurchaseReturnsShow({
           )}
 
           {/* Segmented Tabs */}
-          <div className="flex flex-wrap gap-2 p-1.5 rounded-control bg-surface-subtle border border-borderSubtle">
+          <div className="flex flex-wrap gap-1.5 p-1 rounded-control modern:rounded-none bg-surface-subtle modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
             {tabs.map((t) => {
               const isActive = activeTab === t.key;
               return (
@@ -452,10 +452,10 @@ export default function PurchaseReturnsShow({
                   type="button"
                   onClick={() => setActiveTab(t.key)}
                   className={cn(
-                    'flex-1 min-w-[130px] px-5 py-2.5 modern:py-2 rounded-control font-black modern:font-bold text-sm sm:text-base modern:text-sm transition-all whitespace-nowrap border cursor-pointer font-number',
+                    'flex-1 min-w-[120px] px-3 py-2 rounded-control modern:rounded-none font-bold text-xs sm:text-sm transition-all whitespace-nowrap border cursor-pointer font-number',
                     isActive
-                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                      : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {t.label}
