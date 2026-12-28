@@ -311,9 +311,9 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
         {/* ══ Desktop POS Split Layout (matching Invoices/Create.tsx) ══ */}
         <div className="hidden lg:flex flex-row gap-0 -m-3 lg:-mx-6 lg:-mb-4 lg:mt-0 h-[calc(100dvh-95px)] overflow-hidden dir-rtl">
           {/* ══ RIGHT/MAIN PANEL: Product Selector + Bottom Action Bar ══ */}
-          <div className="flex-1 flex flex-col overflow-hidden border-l border-borderSubtle">
+          <div className="flex-1 flex flex-col overflow-hidden border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent">
             {/* Top Bar */}
-            <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 sm:py-3 border-b border-borderSubtle shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 sm:py-3 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 shrink-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <Link
                   href={backUrl}
@@ -341,8 +341,8 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
               </div>
             </div>
 
-            {/* General Notes Bar (matching Customer bar in Invoices/Create.tsx) */}
-            <div className="flex items-center gap-3 px-4 sm:px-5 py-2.5 sm:py-3 border-b border-borderSubtle bg-surface-subtle shrink-0">
+            {/* General Notes Bar */}
+            <div className="flex items-center gap-3 px-4 sm:px-5 py-2.5 sm:py-3 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent shrink-0">
               <div className="w-9 h-9 rounded-control bg-primary/12 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
@@ -367,6 +367,7 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
               <div className="flex flex-col sm:flex-row gap-2.5 items-stretch w-full">
                 <div className="flex-1 min-w-0">
                   <ModernSelect
+                    compact
                     key={productKey}
                     label=""
                     placeholder="اختر المادة التشغيلية أو امسح الباركود / QR..."
@@ -386,12 +387,9 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                     type="button"
                     onClick={resetSelection}
                     title="إلغاء الاختيار وتفريغ الحقول"
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
-                      'h-auto px-5 rounded-control shrink-0 self-stretch'
-                    )}
+                    className="h-12 px-4 rounded-control modern:rounded-none border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-black text-sm flex items-center justify-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all"
                   >
-                    <X className="w-5 h-5 stroke-[2.5]" />
+                    <X className="w-4 h-4" />
                     <span>إلغاء</span>
                   </button>
                 )}
@@ -517,8 +515,8 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
           </div>
 
           {/* ══ LEFT/CART PANEL (matching Invoices/Create.tsx) ══ */}
-          <div className="w-full lg:w-[540px] flex flex-col overflow-hidden bg-surface-subtle shrink-0">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-borderSubtle shrink-0">
+          <div className="w-full lg:w-[540px] flex flex-col overflow-hidden bg-transparent shrink-0">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 shrink-0">
               <div className="flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4 text-primary" />
                 <span className="font-black text-foreground text-sm">
@@ -598,14 +596,11 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                           <button
                             type="button"
                             onClick={() => removeFromCart(item.product_id)}
-                            className={cn(
-                              buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
-                              'w-14 h-14 rounded-card shadow-sm cursor-pointer'
-                            )}
+                            className="w-10 h-10 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
                             title="حذف من القائمة"
                             aria-label="حذف من القائمة"
                           >
-                            <Trash2 className="w-6 h-6 stroke-[2.25]" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -774,14 +769,11 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
                         <button
                           type="button"
                           onClick={() => removeFromCart(item.product_id)}
-                          className={cn(
-                            buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
-                            'w-11 h-11 rounded-control shadow-sm cursor-pointer'
-                          )}
+                          className="w-9 h-9 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
                           title="حذف من القائمة"
                           aria-label="حذف من القائمة"
                         >
-                          <Trash2 className="w-5 h-5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>

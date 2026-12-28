@@ -4,7 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect } from '@/components/ui/SpatialComponents';
 import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import {
   CURRENCY_LABEL,
@@ -72,7 +72,7 @@ interface Props {
 }
 
 const FILTER_BOX_CLS =
-  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5';
+  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5';
 
 const FILTER_HEADING_CLS =
   'text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3';
@@ -139,7 +139,7 @@ export default function ConsumptionLogsIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     سجل الاستهلاك التشغيلي
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  <p className="hidden sm:block text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
                     متابعة استهلاك المواد التشغيلية والقيمة الإجمالية والمستهلكة والمتبقية
                   </p>
                 </div>
@@ -149,10 +149,10 @@ export default function ConsumptionLogsIndex({
                 href="/consumption-logs/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>تسجيل استهلاك</span>
               </Link>
             </div>
@@ -174,9 +174,10 @@ export default function ConsumptionLogsIndex({
             {/* Financial Overview (7 cols) */}
             <div className="lg:col-span-7 flex flex-col">
               <SpatialCard
+                headerDot={false}
                 className="h-full"
                 title="الملخص العام للتشغيلي"
-                icon={<Wallet className="w-5 h-5 text-primary" />}
+                icon={<Wallet className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
               >
                 <div className="flex flex-col gap-4 modern:gap-3.5 justify-between h-full">
                   {/* Total Operational Value Hero */}
@@ -274,9 +275,10 @@ export default function ConsumptionLogsIndex({
             {/* Consumed Quantities by Unit (5 cols) */}
             <div className="lg:col-span-5 flex flex-col">
               <SpatialCard
+                headerDot={false}
                 className="h-full"
                 title="الكميات المستهلكة حسب وحدة القياس"
-                icon={<Package className="w-5 h-5 text-warning" />}
+                icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-warning" />}
               >
                 <div className="flex flex-col gap-3 justify-center h-full">
                   {summary.consumedByUnit && summary.consumedByUnit.length > 0 ? (
@@ -331,14 +333,17 @@ export default function ConsumptionLogsIndex({
           </div>
 
           {/* Filter Action Bar */}
-          <div className="flex flex-wrap items-center justify-end gap-3 modern:gap-2">
+          <div className="flex items-center justify-end gap-2">
             {hasFilters && (
               <button
                 type="button"
                 onClick={resetFilter}
-                className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                  '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                )}
               >
-                <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                <RotateCcw className="w-4 h-4" />
                 <span>إعادة تعيين</span>
               </button>
             )}
@@ -347,18 +352,16 @@ export default function ConsumptionLogsIndex({
               type="button"
               onClick={() => setFilterDrawerOpen(true)}
               className={cn(
-                'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base modern:text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
                 hasFilters
                   ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
-                  : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                  : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
               )}
             >
-              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </span>
+              <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
               <span>تصفية السجلات</span>
               {hasFilters && (
-                <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                   {activeFilterCount}
                 </span>
               )}
@@ -367,8 +370,9 @@ export default function ConsumptionLogsIndex({
 
           {/* Consumption Logs Table / Cards */}
           <SpatialCard
+            headerDot={false}
             title={`سجل عمليات الاستهلاك (${logs.length})`}
-            icon={<ClipboardList className="w-5 h-5 text-primary" />}
+            icon={<ClipboardList className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             {logs.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
@@ -441,51 +445,36 @@ export default function ConsumptionLogsIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {logs.map((log) => (
-                    <div
+                    <MobileRecordCard
                       key={log.id}
-                      className="p-4 sm:p-5 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-2 legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <span className="block font-black text-foreground text-lg truncate">
-                            سجل استهلاك #{log.id}
-                          </span>
-                          <span className="block text-xs font-bold text-muted-foreground mt-0.5">
-                            {log.user_name || '—'}
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-badge bg-primary/12 text-primary border border-primary/25 font-number font-black text-xs shrink-0">
-                          {log.items_count} مادة
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 py-2.5 border-y border-borderSubtle">
-                        <span className="font-number font-black text-destructive text-base">
-                          {formatMoney(log.total_cost)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground">
-                            {CURRENCY_LABEL}
-                          </span>
-                        </span>
-                        <span className="font-number text-xs font-bold text-muted-foreground" dir="ltr">
-                          {formatShortDate(log.created_at)}
-                        </span>
-                      </div>
-
-                      {log.notes && (
-                        <p className="text-xs font-bold text-muted-foreground line-clamp-2">
-                          {log.notes}
-                        </p>
-                      )}
-
-                      <ConsumptionLogActionButtons
-                        log={{ id: log.id, itemsCount: log.items_count }}
-                        canManageConsumptionLogs={canManageConsumptionLogs}
-                        layout="card"
-                      />
-                    </div>
+                      title={`سجل استهلاك #${log.id}`}
+                      subtitle={<span>{log.user_name || '—'}</span>}
+                      date={formatShortDate(log.created_at)}
+                      metrics={[
+                        {
+                          label: 'عدد المواد',
+                          value: `${log.items_count} مادة`,
+                          tone: 'default',
+                          isCurrency: false,
+                        },
+                        {
+                          label: 'القيمة المستهلكة',
+                          value: formatMoney(log.total_cost),
+                          tone: 'danger',
+                        },
+                      ]}
+                      details={log.notes ? [{ label: 'ملاحظات', value: log.notes }] : undefined}
+                      actions={
+                        <ConsumptionLogActionButtons
+                          log={{ id: log.id, itemsCount: log.items_count }}
+                          canManageConsumptionLogs={canManageConsumptionLogs}
+                          layout="card"
+                        />
+                      }
+                    />
                   ))}
                 </div>
               </>

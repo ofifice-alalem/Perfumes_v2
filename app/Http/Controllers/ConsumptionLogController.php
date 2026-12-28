@@ -246,8 +246,34 @@ class ConsumptionLogController extends Controller
             ])
             ->findOrFail($id);
 
+        $productIds = $log->items->pluck('product_id')->filter()->unique()->values()->toArray();
+        $costMap = [];
+        if (!empty($productIds)) {
+            $stockData = $this->reports->stockStatus(null, null, false, false, false, false, null, null, $productIds, null, null);
+            foreach ($stockData as $entry) {
+                $costMap[$entry['id']] = (float) ($entry['avg_purchase_cost'] ?? $entry['last_purchase_cost'] ?? 0);
+            }
+        }
+
+        $totalCost = 0.0;
+        $items = $log->items->map(function ($item) use ($costMap, &$totalCost) {
+            $unitCost = $costMap[$item->product_id] ?? 0.0;
+            $lineTotal = (float) $item->quantity * $unitCost;
+            $totalCost += $lineTotal;
+
+            return array_merge($item->toArray(), [
+                'unit_cost'  => round($unitCost, 2),
+                'line_total' => round($lineTotal, 2),
+            ]);
+        })->values()->all();
+
+        $logData = array_merge($log->toArray(), [
+            'total_cost' => round($totalCost, 2),
+            'items'      => $items,
+        ]);
+
         return Inertia::render('ConsumptionLogs/Show', [
-            'log'                      => $log,
+            'log'                      => $logData,
             'canManageConsumptionLogs' => Auth::user()?->hasAnyRole(['super-admin', 'admin']) ?? false,
         ]);
     }

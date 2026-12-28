@@ -4,7 +4,13 @@ import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
 import { DeleteModal } from '@/components/ui/DeleteModal';
 import { buttonVariants } from '@/components/ui/button';
-import { formatDateTime, formatQuantity, formatQuantityUnitLabel } from '@/lib/formatters';
+import {
+  CURRENCY_LABEL,
+  formatDateTime,
+  formatMoney,
+  formatQuantity,
+  formatQuantityUnitLabel,
+} from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import {
   ArrowRight,
@@ -23,6 +29,7 @@ interface ConsumptionLogDetail {
   id: number;
   notes: string | null;
   created_at: string;
+  total_cost?: number;
   user: { id: number; name: string } | null;
   items: ConsumptionItemRecord[];
 }
@@ -32,9 +39,6 @@ interface Props {
   canManageConsumptionLogs?: boolean;
   flash?: { success?: string; error?: string };
 }
-
-const SUMMARY_BOX_CLS =
-  'p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1';
 
 export default function ConsumptionLogsShow({
   log,
@@ -86,51 +90,51 @@ export default function ConsumptionLogsShow({
       <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8 dir-rtl">
         {/* Header Top Bar */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4">
+            <div className="flex items-center gap-2.5 w-full lg:w-auto pb-2 lg:pb-0">
               <Link
                 href={backUrl}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                  'flex-1 lg:flex-none !h-9 !px-3 gap-1.5 justify-center lg:w-9 lg:px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
                 )}
                 title="رجوع لسجل الاستهلاك"
                 aria-label="رجوع لسجل الاستهلاك"
               >
-                <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span className="lg:hidden text-xs font-bold">رجوع</span>
               </Link>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="px-4 py-1.5 modern:px-3.5 modern:py-1.5 rounded-control bg-primary text-primary-foreground font-number font-black text-lg sm:text-xl modern:text-lg shadow-sm">
-                  #{log.id}
-                </span>
-                <span className="text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-warning/15 text-warning border border-warning/30">
-                  استهلاك تشغيلي
-                </span>
-              </div>
+              <span className="h-9 px-3.5 inline-flex items-center rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none shrink-0">
+                #{log.id}
+              </span>
+              <span className="h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none bg-warning/15 text-warning border border-warning/30 shrink-0">
+                استهلاك تشغيلي
+              </span>
             </div>
 
             {canManageConsumptionLogs && (
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <DeleteModal
                   title={`حذف سجل الاستهلاك #${log.id}`}
                   badge={`#${log.id}`}
                   subtitle="سيتم استعادة كميات المواد التشغيلية للمخزون"
                   description={`سيتم حذف هذا السجل واستعادة المخزون لجميع المواد المسجلة (${log.items.length} مادة). لا يمكن التراجع عن هذا الإجراء.`}
                   onConfirm={handleDelete}
+                  wrapperClassName="w-full sm:w-auto"
                   trigger={
                     <button
                       type="button"
                       disabled={deleting}
                       className={cn(
                         buttonVariants({
-                          variant: 'dashboard-destructive-solid',
+                          variant: 'dashboard-destructive',
                           size: 'dashboard',
                         }),
-                        'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
+                        'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                       )}
                     >
-                      <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />
+                      <Trash2 className="w-4 h-4" />
                       <span>{deleting ? 'جاري الحذف...' : 'حذف السجل'}</span>
                     </button>
                   }
@@ -155,7 +159,7 @@ export default function ConsumptionLogsShow({
         <SpatialCard hideHeader>
           <div className="flex flex-col gap-5 modern:gap-4">
             {/* Metadata Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 modern:gap-3 pb-4 modern:pb-3.5 border-b border-borderSubtle">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 md:gap-4 pb-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
               <div className="flex items-center gap-3">
                 <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                   <UserCheck className="w-5 h-5 modern:w-4 modern:h-4" />
@@ -182,53 +186,51 @@ export default function ConsumptionLogsShow({
                   </span>
                 </div>
               </div>
-
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-warning/10 text-warning border border-warning/20 flex items-center justify-center shrink-0">
-                  <StickyNote className="w-5 h-5 modern:w-4 modern:h-4" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-xs font-bold text-muted-foreground">ملاحظات عامة</span>
-                  <span className="block text-sm sm:text-base font-bold text-foreground truncate">
-                    {log.notes || 'لا توجد ملاحظات'}
-                  </span>
-                </div>
-              </div>
             </div>
 
-            {/* Summary Totals */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 modern:gap-3">
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">
-                  عدد بنود الاستهلاك المسجلة
+            {/* Summary Totals — unified flat KPI strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-white/90 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent">
+              <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                  القيمة المستهلكة
                 </span>
-                <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-warning">
+                <span className="text-lg sm:text-2xl font-number font-extrabold text-rose-600 dark:text-rose-400 modern:text-destructive leading-none">
+                  {formatMoney(log.total_cost ?? 0)}{' '}
+                  <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                </span>
+              </div>
+
+              <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                  بنود الاستهلاك
+                </span>
+                <span className="text-lg sm:text-2xl font-number font-extrabold text-amber-600 dark:text-amber-400 modern:text-warning leading-none">
                   {log.items.length}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">بند</span>
+                  <span className="text-[11px] font-bold text-muted-foreground">بند</span>
                 </span>
               </div>
 
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">
-                  المواد التشغيلية المتأثرة
+              <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                  المواد المتأثرة
                 </span>
-                <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-foreground">
+                <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground leading-none">
                   {distinctProductsCount}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">مادة</span>
+                  <span className="text-[11px] font-bold text-muted-foreground">مادة</span>
                 </span>
               </div>
 
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">
-                  الكمية حسب وحدة القياس
+              <div className="p-3.5 sm:p-4">
+                <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                  الكمية حسب الوحدة
                 </span>
-                <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                   {totalsByUnit.map(([unit, qty]) => {
                     const unitLabel = formatQuantityUnitLabel(qty, unit === 'unit' ? '' : unit);
                     return (
                       <span
                         key={unit}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-badge bg-warning/15 text-warning border border-warning/30 font-number font-black text-xs"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge modern:rounded-none bg-warning/15 text-warning border border-warning/30 font-number font-black text-xs"
                       >
                         <span>{formatQuantity(qty)}</span>
                         {unitLabel && <span>{unitLabel}</span>}
@@ -243,11 +245,25 @@ export default function ConsumptionLogsShow({
 
         {/* Consumed Items Card */}
         <SpatialCard
+          headerDot={false}
           title={`الأصناف المستهلكة (${log.items.length})`}
-          icon={<Package className="w-5 h-5 text-primary" />}
+          icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
         >
           <ConsumptionItemsList items={log.items} />
         </SpatialCard>
+
+        {/* General Notes below items */}
+        {log.notes && (
+          <SpatialCard
+            headerDot={false}
+            title="ملاحظات عامة"
+            icon={<StickyNote className="w-5 h-5 modern:w-4 modern:h-4 text-warning" />}
+          >
+            <p className="text-sm sm:text-base font-bold text-foreground leading-relaxed">
+              {log.notes}
+            </p>
+          </SpatialCard>
+        )}
       </div>
     </AppShell>
   );
