@@ -94,9 +94,6 @@ class InvoiceItemObserver
 
     public static function recalculateCustomer(int $customerId): void
     {
-        // Skip generic cash customer (ID 1) - cash customer has no debt
-        if ($customerId === 1) return;
-
         $customer = \App\Models\Customer::find($customerId);
         if (!$customer) return;
 
@@ -109,15 +106,17 @@ class InvoiceItemObserver
             }
         };
 
-        $customer->total_purchases  = \App\Models\Invoice::where('customer_id', $customerId)->where($periodScope)->sum('total');
-        $customer->total_paid       = \App\Models\Payment::where('customer_id', $customerId)->where($periodScope)->sum('amount');
-        $customer->total_returns    = \App\Models\InvoiceReturn::where('customer_id', $customerId)->where($periodScope)->sum('total');
+        $customer->total_purchases   = \App\Models\Invoice::where('customer_id', $customerId)->where($periodScope)->sum('total');
+        $customer->total_paid        = \App\Models\Payment::where('customer_id', $customerId)->where($periodScope)->sum('amount');
+        $customer->total_returns     = \App\Models\InvoiceReturn::where('customer_id', $customerId)->where($periodScope)->sum('total');
         $customer->total_settlements = \App\Models\Settlement::where('customer_id', $customerId)->where($periodScope)->sum('amount');
-        $customer->total_debt       = $customer->opening_balance
-                                    + $customer->total_purchases
-                                    - $customer->total_paid
-                                    + $customer->total_settlements
-                                    - $customer->total_returns;
+        $customer->total_debt        = $customerId === 1
+            ? 0
+            : $customer->opening_balance
+                + $customer->total_purchases
+                - $customer->total_paid
+                + $customer->total_settlements
+                - $customer->total_returns;
 
         $customer->saveQuietly();
     }

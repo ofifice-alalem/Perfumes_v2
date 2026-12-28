@@ -67,13 +67,11 @@ export function MobileRecordCard({
   className,
 }: MobileRecordCardProps) {
   const gridCols =
-    metrics.length === 2
+    metrics.length === 2 || metrics.length === 4 || metrics.length === 6
       ? 'grid-cols-2'
-      : metrics.length === 4
-        ? 'grid-cols-2'
-        : metrics.length === 1
-          ? 'grid-cols-1'
-          : 'grid-cols-3';
+      : metrics.length === 1
+        ? 'grid-cols-1'
+        : 'grid-cols-3';
 
   return (
     <div
@@ -114,13 +112,11 @@ export function MobileRecordCard({
       {metrics.length > 0 && (
         <div className={cn('grid', gridCols)}>
           {metrics.map((metric, idx) => {
-            const isLastCol =
-              metrics.length === 4
-                ? idx % 2 === 1
-                : metrics.length === 2
-                  ? idx === 1
-                  : idx === metrics.length - 1;
-            const hasBottomBorder = metrics.length === 4 && idx < 2;
+            const isTwoCol = metrics.length === 2 || metrics.length === 4 || metrics.length === 6;
+            const isLastCol = isTwoCol
+              ? idx % 2 === 1
+              : idx === metrics.length - 1;
+            const hasBottomBorder = isTwoCol && idx < metrics.length - 2;
 
             return (
               <div
@@ -136,7 +132,7 @@ export function MobileRecordCard({
                 </span>
                 <span
                   className={cn(
-                    'font-number font-extrabold text-sm leading-none inline-flex items-baseline gap-1 flex-wrap',
+                    'font-number font-extrabold text-base leading-none inline-flex items-baseline gap-1 flex-wrap',
                     metricToneClasses[metric.tone ?? 'default']
                   )}
                 >

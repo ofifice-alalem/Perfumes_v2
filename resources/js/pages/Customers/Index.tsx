@@ -165,7 +165,7 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
 
             <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
               <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
-                إجمالي المشتريات
+                إجمالي المبيعات
               </span>
               <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
                 {formatMoney(kpi.purchases)}{' '}
@@ -293,7 +293,7 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                       <>
                         <th className="p-4 modern:px-4 modern:py-3.5 text-start">الاسم</th>
                         <th className="p-4 modern:px-4 modern:py-3.5 text-start">الهاتف</th>
-                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المشتريات</th>
+                        <th className="p-4 modern:px-4 modern:py-3.5 text-center">المبيعات</th>
                         <th className="p-4 modern:px-4 modern:py-3.5 text-center">المدفوع</th>
                         <th className="p-4 modern:px-4 modern:py-3.5 text-center">المرتجعات</th>
                         <th className="p-4 modern:px-4 modern:py-3.5 text-center">التسويات</th>
@@ -415,7 +415,7 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                         isMuted={!customer.is_active}
                         metrics={[
                           {
-                            label: 'المشتريات',
+                            label: 'المبيعات',
                             value: formatMoney(customer.total_purchases),
                             tone: 'default',
                           },
@@ -430,7 +430,17 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                             tone: 'warning',
                           },
                           {
-                            label: 'الدين الحالي',
+                            label: 'التسويات',
+                            value: formatMoney(customer.total_settlements),
+                            tone: 'info',
+                          },
+                          {
+                            label: 'الرصيد الافتتاحي',
+                            value: formatMoney(customer.opening_balance),
+                            tone: 'muted',
+                          },
+                          {
+                            label: 'الدين القائم',
                             value: formatMoney(customer.total_debt),
                             tone: debt > 0 ? 'warning' : debt < 0 ? 'info' : 'success',
                           },
