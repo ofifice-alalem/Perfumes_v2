@@ -134,10 +134,11 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
     return products.map((p) => {
       const stockFormatted = formatQuantity(p.stock);
       const unitLabel = formatQuantityUnitLabel(p.stock, p.category?.unit);
-      const label = `${p.name} (${stockFormatted}${unitLabel ? ` ${unitLabel}` : ''})`;
       return {
         id: p.id,
-        label,
+        label: p.name,
+        badge: p.category?.name,
+        meta: `المخزون: ${stockFormatted}${unitLabel ? ` ${unitLabel}` : ''}`,
         searchKey: p.qrcode ?? undefined,
       };
     });
@@ -257,23 +258,23 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
       <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8 select-none">
         {/* Page Header */}
         <SpatialCard hideHeader>
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3">
             <Link
               href={backUrl}
               className={cn(
                 buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                '!h-9 !w-9 !px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
               )}
               title="رجوع لسجلات التالف"
               aria-label="رجوع لسجلات التالف"
             >
-              <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+              <ArrowRight className="w-4 h-4" />
             </Link>
             <div>
-              <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
+              <h1 className="text-xl sm:text-2xl font-black text-foreground">
                 تسجيل تالف جديد
               </h1>
-              <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+              <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5">
                 إضافة المنتجات التالفة وتحديث رصيد المخزون تلقائياً
               </p>
             </div>
@@ -289,16 +290,23 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
         <div className="grid lg:grid-cols-[1fr_460px] gap-6 modern:gap-4 items-start">
           {/* Right/Main Form: Add Waste Item */}
           <SpatialCard
+            headerDot={false}
             title="بيانات المنتج التالف"
-            icon={<Package className="w-5 h-5 text-primary" />}
+            icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             <div className="flex flex-col gap-5 modern:gap-4">
               {/* Product Select */}
               <ModernSelect
+                compact
                 key={productKey}
                 label="المنتج *"
                 placeholder="اختر المنتج أو امسح الباركود..."
-                options={productOptions.map(({ label, searchKey }) => ({ label, searchKey }))}
+                options={productOptions.map(({ label, badge, meta, searchKey }) => ({
+                  label,
+                  badge,
+                  meta,
+                  searchKey,
+                }))}
                 defaultValue={selectedProductOption}
                 onSelect={(val) => {
                   setValidationError(null);
@@ -376,12 +384,12 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
                 </div>
               </div>
 
-              {/* Reason Pills */}
+              {/* Reason Selector */}
               <div>
-                <label className="block text-xs font-black text-muted-foreground mb-2.5">
+                <label className="block text-xs font-black text-muted-foreground mb-2">
                   سبب التلف *
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                   {WASTE_REASONS.map((r) => {
                     const isSelected = selReason === r.value;
                     const ReasonIcon = r.icon;
@@ -391,13 +399,18 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
                         type="button"
                         onClick={() => setSelReason(r.value)}
                         className={cn(
-                          'h-14 modern:h-11 px-3 rounded-control border legacy:border-2 font-black text-sm sm:text-base modern:text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap active:scale-95 cursor-pointer',
+                          'h-11 px-3 rounded-control modern:rounded-none border font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 cursor-pointer',
                           isSelected
-                            ? 'bg-primary text-primary-foreground border-primary shadow-md'
-                            : r.pillClass
+                            ? 'bg-primary text-primary-foreground border-primary shadow-sm modern:shadow-none'
+                            : 'bg-white/70 dark:bg-white/[0.04] modern:bg-transparent border-slate-300/80 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 text-foreground hover:border-primary/50 hover:text-primary'
                         )}
                       >
-                        <ReasonIcon className="w-4 h-4 shrink-0" />
+                        <ReasonIcon
+                          className={cn(
+                            'w-4 h-4 shrink-0',
+                            isSelected ? 'text-primary-foreground' : 'text-muted-foreground'
+                          )}
+                        />
                         <span>{r.label}</span>
                       </button>
                     );
@@ -437,8 +450,9 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
 
           {/* Summary & Queued Items Panel */}
           <SpatialCard
+            headerDot={false}
             title={`قائمة التالف للتأكيد (${items.length})`}
-            icon={<AlertTriangle className="w-5 h-5 text-destructive" />}
+            icon={<AlertTriangle className="w-5 h-5 modern:w-4 modern:h-4 text-destructive" />}
           >
             <div className="flex flex-col gap-5 modern:gap-4">
               <div className="overflow-y-auto max-h-[420px] flex flex-col gap-3">
@@ -474,14 +488,11 @@ export default function WasteLogsCreate({ products = [], flash, errors }: Props)
                           <button
                             type="button"
                             onClick={() => removeItem(item.uid)}
-                            className={cn(
-                              buttonVariants({ variant: 'dashboard-destructive', size: 'icon' }),
-                              'w-10 h-10 modern:w-9 modern:h-9 shrink-0'
-                            )}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
                             title="حذف من القائمة"
                             aria-label="حذف من القائمة"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
 

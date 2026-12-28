@@ -4,7 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, ModernSelect, Pagination } from '@/components/ui/SpatialComponents';
 import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -13,8 +13,6 @@ import {
   AlertTriangle,
   SlidersHorizontal,
   RotateCcw,
-  PackageCheck,
-  FileSpreadsheet,
   User as UserIcon,
   CalendarDays,
   Tag,
@@ -68,7 +66,7 @@ interface Props {
 }
 
 const FILTER_BOX_CLS =
-  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5';
+  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5';
 
 const FILTER_HEADING_CLS =
   'text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3';
@@ -150,7 +148,7 @@ export default function WasteLogsIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     التالف والخسائر
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  <p className="hidden sm:block text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
                     تسجيل وتتبع المنتجات التالفة وتحديث المخزون تلقائياً
                   </p>
                 </div>
@@ -160,10 +158,10 @@ export default function WasteLogsIndex({
                 href="/waste-logs/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>تسجيل تالف جديد</span>
               </Link>
             </div>
@@ -180,66 +178,48 @@ export default function WasteLogsIndex({
             </div>
           )}
 
-          {/* KPI Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 modern:gap-3">
-            <SpatialCard hideHeader>
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-destructive/12 border border-destructive/25 flex items-center justify-center shrink-0 text-destructive">
-                  <AlertTriangle className="w-6 h-6 modern:w-5 modern:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-xs font-bold text-muted-foreground">
-                    إجمالي عمليات التلف
-                  </span>
-                  <p className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-foreground mt-0.5">
-                    {wasteLogs.total}
-                  </p>
-                </div>
-              </div>
-            </SpatialCard>
+          {/* KPI Summary Strip — unified flat strip */}
+          <div className="grid grid-cols-3 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-white/90 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+            <div className="p-3 sm:p-4">
+              <span className="block text-[10px] sm:text-xs font-bold text-muted-foreground mb-1 truncate">
+                إجمالي العمليات
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground leading-none">
+                {wasteLogs.total}
+              </span>
+            </div>
 
-            <SpatialCard hideHeader>
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-warning/15 border border-warning/30 flex items-center justify-center shrink-0 text-warning">
-                  <PackageCheck className="w-6 h-6 modern:w-5 modern:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-xs font-bold text-muted-foreground">
-                    أصناف التلف بالصفحة الحالية
-                  </span>
-                  <p className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-warning mt-0.5">
-                    {pageItemEntriesCount}
-                  </p>
-                </div>
-              </div>
-            </SpatialCard>
+            <div className="p-3 sm:p-4">
+              <span className="block text-[10px] sm:text-xs font-bold text-muted-foreground mb-1 truncate">
+                الأصناف بالصفحة
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-amber-600 dark:text-amber-400 modern:text-warning leading-none">
+                {pageItemEntriesCount}
+              </span>
+            </div>
 
-            <SpatialCard hideHeader>
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/12 border border-primary/25 flex items-center justify-center shrink-0 text-primary">
-                  <FileSpreadsheet className="w-6 h-6 modern:w-5 modern:h-5" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-xs font-bold text-muted-foreground">
-                    صفحة السجلات
-                  </span>
-                  <p className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-foreground mt-0.5">
-                    {wasteLogs.current_page} / {Math.max(1, wasteLogs.last_page)}
-                  </p>
-                </div>
-              </div>
-            </SpatialCard>
+            <div className="p-3 sm:p-4">
+              <span className="block text-[10px] sm:text-xs font-bold text-muted-foreground mb-1 truncate">
+                صفحة السجلات
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground leading-none">
+                {wasteLogs.current_page} / {Math.max(1, wasteLogs.last_page)}
+              </span>
+            </div>
           </div>
 
           {/* Filter Action Bar */}
-          <div className="flex flex-wrap items-center justify-end gap-3 modern:gap-2">
+          <div className="flex items-center justify-end gap-2">
             {hasFilter && (
               <button
                 type="button"
                 onClick={resetFilter}
-                className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                  '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                )}
               >
-                <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                <RotateCcw className="w-4 h-4" />
                 <span>إعادة تعيين</span>
               </button>
             )}
@@ -248,18 +228,16 @@ export default function WasteLogsIndex({
               type="button"
               onClick={() => setFilterDrawerOpen(true)}
               className={cn(
-                'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base modern:text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
                 hasFilter
                   ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
-                  : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                  : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
               )}
             >
-              <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </span>
+              <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
               <span>تصفية السجلات</span>
               {hasFilter && (
-                <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                   {activeFilterCount}
                 </span>
               )}
@@ -268,8 +246,9 @@ export default function WasteLogsIndex({
 
           {/* Waste Logs Table / Cards */}
           <SpatialCard
+            headerDot={false}
             title={`سجلات التالف (${wasteLogs.total})`}
-            icon={<AlertTriangle className="w-5 h-5 text-destructive" />}
+            icon={<AlertTriangle className="w-5 h-5 modern:w-4 modern:h-4 text-destructive" />}
           >
             {wasteLogs.data.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
@@ -318,16 +297,13 @@ export default function WasteLogsIndex({
                             <span className="text-xs font-bold text-muted-foreground">صنف</span>
                           </td>
                           <td className="p-4 modern:px-4 modern:py-3.5 text-center">
-                            <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                            <div className="inline-flex items-center justify-center divide-x divide-x-reverse divide-slate-300/80 dark:divide-white/[0.15] modern:divide-black/15 dark:modern:divide-white/20">
                               {uniqueReasons.map((reason) => {
                                 const meta = getWasteReasonMeta(reason);
                                 return (
                                   <span
                                     key={reason}
-                                    className={cn(
-                                      'px-2.5 py-0.5 rounded-badge font-black text-xs',
-                                      meta.badgeClass
-                                    )}
+                                    className="px-2.5 text-xs font-black text-foreground whitespace-nowrap"
                                   >
                                     {meta.label}
                                   </span>
@@ -359,70 +335,46 @@ export default function WasteLogsIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {wasteLogs.data.map((log) => {
                     const uniqueReasons = Array.from(
                       new Set((log.items ?? []).map((item) => item.reason))
                     );
+                    const reasonsText = uniqueReasons
+                      .map((r) => getWasteReasonMeta(r).label)
+                      .join(' | ');
 
                     return (
-                      <div
+                      <MobileRecordCard
                         key={log.id}
-                        className="p-4 sm:p-5 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-2 legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className="block font-black text-foreground text-lg truncate">
-                              {log.user?.name ?? '—'}
-                            </span>
-                            <span className="font-number text-xs font-bold text-muted-foreground">
-                              سجل #{log.id}
-                            </span>
-                          </div>
-                          <span
-                            className="font-number text-xs font-bold text-muted-foreground px-2.5 py-1 rounded-badge bg-card border border-borderSubtle shrink-0"
-                            dir="ltr"
-                          >
-                            {formatShortDate(log.created_at)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3 py-2.5 border-y border-borderSubtle flex-wrap">
-                          <span className="font-number font-black text-warning text-base">
-                            {log.items.length}{' '}
-                            <span className="text-xs font-bold text-muted-foreground">صنف</span>
-                          </span>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {uniqueReasons.map((reason) => {
-                              const meta = getWasteReasonMeta(reason);
-                              return (
-                                <span
-                                  key={reason}
-                                  className={cn(
-                                    'px-2.5 py-0.5 rounded-badge font-black text-xs',
-                                    meta.badgeClass
-                                  )}
-                                >
-                                  {meta.label}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {log.notes && (
-                          <p className="text-xs font-bold text-muted-foreground line-clamp-2">
-                            {log.notes}
-                          </p>
-                        )}
-
-                        <WasteLogActionButtons
-                          wasteLog={{ id: log.id, itemsCount: log.items.length }}
-                          canManageWasteLogs={canManageWasteLogs}
-                          layout="card"
-                        />
-                      </div>
+                        title={log.user?.name ?? '—'}
+                        subtitle={<span>#{log.id}</span>}
+                        date={formatShortDate(log.created_at)}
+                        accentBorder="danger"
+                        metrics={[
+                          {
+                            label: 'عدد المواد',
+                            value: `${log.items.length} صنف`,
+                            tone: 'warning',
+                            isCurrency: false,
+                          },
+                          {
+                            label: 'الأسباب',
+                            value: reasonsText || '—',
+                            tone: 'danger',
+                            isCurrency: false,
+                          },
+                        ]}
+                        details={log.notes ? [{ label: 'ملاحظات', value: log.notes }] : undefined}
+                        actions={
+                          <WasteLogActionButtons
+                            wasteLog={{ id: log.id, itemsCount: log.items.length }}
+                            canManageWasteLogs={canManageWasteLogs}
+                            layout="card"
+                          />
+                        }
+                      />
                     );
                   })}
                 </div>
