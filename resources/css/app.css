@@ -500,6 +500,11 @@
       background-image: none !important;
     }
   }
+  [data-visual-theme="modern"] .modal-surface-glow {
+    background-color: hsl(var(--background)) !important;
+    background-image: var(--canvas-glow) !important;
+    background-repeat: no-repeat;
+  }
 }
 
 @keyframes appPageEnter {

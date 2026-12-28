@@ -27,9 +27,9 @@ export function InvoiceActionButtons({
   const isCard = layout === 'card';
 
   const baseCls = cn(
-    'inline-flex items-center justify-center gap-1.5 border font-bold text-xs transition-colors cursor-pointer bg-transparent active:scale-95',
+    'inline-flex items-center justify-center gap-1.5 border font-bold transition-colors cursor-pointer bg-transparent active:scale-95',
     'rounded-control modern:rounded-none shadow-none',
-    isCard ? 'h-9 px-3 flex-1' : 'h-8 px-3'
+    isCard ? 'h-9 px-3 text-xs flex-1' : 'h-10 px-4 text-sm'
   );
 
   return (

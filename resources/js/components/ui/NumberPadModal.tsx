@@ -121,28 +121,28 @@ export function NumberPadModal({
   const nums = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   const keyBtnClass =
-    'w-full h-18 sm:h-20 modern:h-12 rounded-control bg-surface-subtle hover:bg-primary/15 hover:border-primary/40 border-2 modern:border border-borderSubtle text-foreground font-number font-black text-4xl sm:text-5xl modern:text-xl transition-all active:scale-95 shadow-sm modern:shadow-none cursor-pointer flex items-center justify-center';
+    'w-full h-14 sm:h-16 modern:h-12 rounded-control modern:rounded-none bg-slate-100 dark:bg-white/[0.08] hover:bg-primary/15 hover:border-primary/40 border border-slate-200 dark:border-white/[0.12] text-slate-900 dark:text-white font-number font-black text-2xl sm:text-3xl modern:text-xl transition-all active:scale-95 shadow-none cursor-pointer flex items-center justify-center';
 
   const displayBox = (
-    <div className="px-6 pt-5 pb-2 modern:px-5 modern:pt-4 shrink-0">
+    <div className="px-5 pt-4 pb-2 shrink-0">
       <div
-        className={`w-full h-18 sm:h-20 modern:h-14 rounded-control border-2 modern:border flex items-center justify-between px-6 modern:px-4 transition-colors ${
-          isOverMax ? 'bg-destructive/10 border-destructive/40' : 'bg-surface-subtle border-borderSubtle'
+        className={`w-full h-14 sm:h-16 modern:h-14 rounded-control modern:rounded-none border flex items-center justify-between px-4 transition-colors ${
+          isOverMax ? 'bg-destructive/10 border-destructive/40' : 'bg-slate-100/80 dark:bg-white/[0.06] border-slate-200 dark:border-white/[0.12]'
         }`}
       >
-        <span className="text-xs sm:text-sm font-black text-muted-foreground uppercase tracking-wider">
+        <span className="text-xs sm:text-sm font-black text-muted-foreground">
           القيمة
         </span>
         {hasStartedTyping ? (
           <span
-            className={`font-number font-black text-3xl sm:text-4xl modern:text-2xl ${
+            className={`font-number font-black text-2xl sm:text-3xl modern:text-2xl ${
               isOverMax ? 'text-destructive' : 'text-foreground'
             }`}
           >
             {value || '0'}
           </span>
         ) : (
-          <span className="font-number font-black text-xl modern:text-base text-muted-foreground/60">
+          <span className="font-number font-bold text-base text-muted-foreground/60">
             {initialValue || 'ابدأ الكتابة...'}
           </span>
         )}
@@ -160,8 +160,8 @@ export function NumberPadModal({
   );
 
   const keypadContent = (
-    <div className="px-6 pb-6 pt-2 modern:px-5 modern:pb-5 flex flex-col gap-3.5 modern:gap-2.5 shrink-0">
-      <div className="grid grid-cols-3 gap-3.5 modern:gap-2" dir="ltr">
+    <div className="px-5 pb-5 pt-2 flex flex-col gap-2.5 shrink-0">
+      <div className="grid grid-cols-3 gap-2.5 modern:gap-2" dir="ltr">
         {nums.map((n) => (
           <button key={n} type="button" onClick={() => handleNumberClick(n)} className={keyBtnClass}>
             {n}
@@ -182,9 +182,9 @@ export function NumberPadModal({
           type="button"
           onClick={handleDelete}
           disabled={!hasStartedTyping || !value}
-          className="w-full h-18 sm:h-20 modern:h-12 rounded-control bg-warning/15 hover:bg-warning/25 border-2 modern:border border-warning/30 text-warning font-black transition-all active:scale-95 flex items-center justify-center disabled:opacity-30 shadow-sm modern:shadow-none cursor-pointer"
+          className="w-full h-14 sm:h-16 modern:h-12 rounded-control modern:rounded-none bg-warning/12 hover:bg-warning/20 border border-warning/30 text-warning font-black transition-all active:scale-95 flex items-center justify-center disabled:opacity-30 cursor-pointer"
         >
-          <Delete className="w-8 h-8 sm:w-9 sm:h-9 modern:w-5 modern:h-5" />
+          <Delete className="w-6 h-6 modern:w-5 modern:h-5" />
         </button>
       </div>
 
@@ -192,9 +192,9 @@ export function NumberPadModal({
         type="button"
         onClick={handleConfirm}
         disabled={isOverMax}
-        className="w-full h-18 sm:h-20 modern:h-11 rounded-control bg-success hover:bg-success/90 text-success-foreground font-black text-2xl sm:text-3xl modern:text-sm transition-all active:scale-95 shadow-xl modern:shadow-none border border-success/40 flex items-center justify-center gap-3 modern:gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        className="w-full h-12 sm:h-14 modern:h-11 rounded-control modern:rounded-none bg-primary hover:bg-primary/90 text-primary-foreground font-black text-base modern:text-sm transition-all active:scale-95 shadow-sm modern:shadow-none flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
       >
-        <Check className="w-6 h-6 modern:w-4 modern:h-4 stroke-[3]" />
+        <Check className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
         <span>تأكيد القيمة</span>
       </button>
     </div>
@@ -208,7 +208,7 @@ export function NumberPadModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="bg-card rounded-card border border-borderSubtle shadow-2xl w-[460px] modern:w-[360px] max-w-[95vw] max-h-[92vh] overflow-y-auto cursor-default flex flex-col"
+          className="bg-white dark:bg-[#1c202c] modal-surface-glow rounded-card modern:rounded-none border border-slate-200 dark:border-white/[0.14] shadow-2xl w-[400px] modern:w-[360px] max-w-[95vw] max-h-[92vh] overflow-y-auto cursor-default flex flex-col"
         >
           <div className="flex items-center justify-between px-6 py-4 modern:px-5 modern:py-3.5 border-b border-borderSubtle shrink-0">
             <h3 className="font-black text-foreground text-xl sm:text-2xl modern:text-base">{title}</h3>
@@ -235,7 +235,7 @@ export function NumberPadModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full bg-card rounded-t-card border-t border-borderSubtle shadow-2xl overflow-hidden cursor-default"
+        className="w-full bg-white dark:bg-[#1c202c] modal-surface-glow rounded-t-card modern:rounded-none border-t border-slate-200 dark:border-white/[0.14] shadow-2xl overflow-hidden cursor-default"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-borderSubtle">
           <h3 className="font-black text-foreground text-xl modern:text-base">{title}</h3>
