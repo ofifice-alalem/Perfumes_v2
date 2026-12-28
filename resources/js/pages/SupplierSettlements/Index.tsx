@@ -5,7 +5,7 @@ import { SpatialCard, ModernSelect, Pagination } from '@/components/ui/SpatialCo
 import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -145,9 +145,6 @@ export default function SupplierSettlementsIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     تسويات الموردين
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
-                    سجل وإدارة تسويات الموردين واسترداد المبالغ المستحقة
-                  </p>
                 </div>
               </div>
 
@@ -156,10 +153,10 @@ export default function SupplierSettlementsIndex({
                 onClick={() => setShowCreate((p) => !p)}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>تسوية جديدة</span>
               </button>
             </div>
@@ -185,8 +182,8 @@ export default function SupplierSettlementsIndex({
           )}
 
           {/* Header Action Bar: Tabs & Filter Button */}
-          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-3 modern:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => switchTab('active')}
@@ -195,10 +192,10 @@ export default function SupplierSettlementsIndex({
                     variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                التسويات النشطة ({activeCount})
+                النشطة ({activeCount})
               </button>
               <button
                 type="button"
@@ -208,21 +205,24 @@ export default function SupplierSettlementsIndex({
                     variant: activeTab === 'deleted' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                التسويات الملغاة ({deletedCount})
+                الملغاة ({deletedCount})
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
+            <div className="flex items-center gap-2">
               {hasFilter && (
                 <button
                   type="button"
                   onClick={resetFilter}
-                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                    '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                  )}
                 >
-                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <RotateCcw className="w-4 h-4" />
                   <span>إعادة تعيين</span>
                 </button>
               )}
@@ -231,18 +231,16 @@ export default function SupplierSettlementsIndex({
                 type="button"
                 onClick={() => setFilterDrawerOpen(true)}
                 className={cn(
-                  'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base modern:text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                  'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
                   hasFilter
                     ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
-                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
                 )}
               >
-                <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </span>
+                <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
                 <span>تصفية التسويات</span>
                 {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                  <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                     {activeFilterCount}
                   </span>
                 )}
@@ -252,12 +250,13 @@ export default function SupplierSettlementsIndex({
 
           {/* Settlements Table / Cards */}
           <SpatialCard
+            headerDot={false}
             title={
               activeTab === 'active'
                 ? `التسويات النشطة (${settlements.total})`
                 : `التسويات الملغاة (${settlements.total})`
             }
-            icon={<RefreshCw className="w-5 h-5 text-primary" />}
+            icon={<RefreshCw className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             {displaySettlements.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
@@ -362,69 +361,43 @@ export default function SupplierSettlementsIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {displaySettlements.map((s) => (
-                    <div
+                    <MobileRecordCard
                       key={s.id}
-                      className={cn(
-                        'rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm',
-                        s.deleted_at && 'opacity-70'
-                      )}
-                    >
-                      <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
-                        <div className="flex flex-col gap-1">
-                          <span className="font-black text-lg modern:text-base text-foreground">
-                            {s.supplier?.name ?? 'مورد غير معروف'}
-                          </span>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-number font-bold text-muted-foreground">
-                              #{s.id}
-                            </span>
-                            <span className="text-xs font-number font-bold text-muted-foreground dir-ltr">
-                              {formatShortDate(s.created_at)}
-                            </span>
-                          </div>
-                        </div>
-                        {s.deleted_at && (
-                          <span className="px-2.5 py-1 rounded-badge text-xs font-black bg-destructive/12 text-destructive border border-destructive/25 shrink-0">
-                            ملغي
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3 px-5 py-4 modern:px-4 modern:py-3.5">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-xs font-bold text-muted-foreground">المبلغ</span>
-                          <span className="font-number font-black text-lg text-info">
-                            {formatMoney(s.amount)}{' '}
-                            <span className="text-xs text-muted-foreground">{CURRENCY_LABEL}</span>
-                          </span>
-                        </div>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-xs font-bold text-muted-foreground">
-                            وسيلة الرد
-                          </span>
-                          <span className="font-black text-base text-foreground">
-                            {s.payment_method?.name ?? '—'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {s.notes && (
-                        <div className="px-5 pb-3 modern:px-4 text-xs font-bold text-muted-foreground">
-                          {s.notes}
-                        </div>
-                      )}
-
-                      <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                      title={s.supplier?.name ?? 'مورد غير معروف'}
+                      statusLabel={s.deleted_at ? 'ملغي' : undefined}
+                      subtitle={
+                        <span>
+                          #{s.id}
+                          {s.purchase_return
+                            ? ` · مرتجع #${s.purchase_return.id}`
+                            : s.purchase
+                              ? ` · فاتورة #${s.purchase.id}`
+                              : ' · مستقلة'}
+                        </span>
+                      }
+                      date={formatShortDate(s.created_at)}
+                      isMuted={Boolean(s.deleted_at)}
+                      metrics={[
+                        { label: 'المبلغ', value: formatMoney(s.amount), tone: 'info' },
+                        {
+                          label: 'وسيلة الرد',
+                          value: s.payment_method?.name ?? '—',
+                          tone: 'default',
+                          isCurrency: false,
+                        },
+                      ]}
+                      details={s.notes ? [{ label: 'ملاحظة', value: s.notes }] : undefined}
+                      actions={
                         <SupplierSettlementActionButtons
                           settlement={s}
                           canManageSettlements={canManageSettlements}
                           layout="card"
                         />
-                      </div>
-                    </div>
+                      }
+                    />
                   ))}
                 </div>
 

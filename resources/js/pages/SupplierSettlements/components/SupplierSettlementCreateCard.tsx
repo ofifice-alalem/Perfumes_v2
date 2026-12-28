@@ -102,7 +102,7 @@ export function SupplierSettlementCreateCard({
                       ? `له مستحق (${formatMoney(Math.abs(debt))} ${CURRENCY_LABEL})`
                       : debt > 0
                         ? `عليه دين (${formatMoney(debt)} ${CURRENCY_LABEL})`
-                        : `متزن (0.00 ${CURRENCY_LABEL})`}
+                        : `متزن (0 ${CURRENCY_LABEL})`}
                   </span>
                 </div>
               )}
@@ -184,7 +184,7 @@ export function SupplierSettlementCreateCard({
             )}
           </div>
 
-          <div className="flex items-center gap-3 pt-3 border-t border-borderSubtle">
+          <div className="flex items-center gap-2.5 sm:gap-3 pt-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
             {canSettle && (
               <button
                 type="button"
@@ -197,10 +197,10 @@ export function SupplierSettlementCreateCard({
                 }
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'disabled:opacity-45'
+                  'flex-[2] sm:flex-none justify-center !h-10 !px-5 !text-sm gap-1.5 modern:rounded-none modern:shadow-none disabled:opacity-45'
                 )}
               >
-                <Check className="w-5 h-5 modern:w-4 modern:h-4" />
+                <Check className="w-4 h-4" />
                 <span>{form.processing ? 'جارٍ الحفظ...' : 'حفظ التسوية'}</span>
               </button>
             )}
@@ -210,9 +210,12 @@ export function SupplierSettlementCreateCard({
                 form.reset();
                 onClose();
               }}
-              className={buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' })}
+              className={cn(
+                buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                'flex-1 sm:flex-none justify-center !h-10 !px-4 !text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+              )}
             >
-              <X className="w-5 h-5 modern:w-4 modern:h-4" />
+              <X className="w-4 h-4" />
               <span>إلغاء</span>
             </button>
           </div>
