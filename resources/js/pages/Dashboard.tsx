@@ -125,20 +125,20 @@ export default function Dashboard() {
                 href="/invoices/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs gap-1.5 modern:rounded-none modern:shadow-none modern:bg-primary modern:hover:bg-primary/90 modern:text-primary-foreground'
+                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs lg:!h-11 lg:!px-5 lg:!text-sm gap-1.5 lg:gap-2 modern:rounded-none modern:shadow-none modern:bg-primary modern:hover:bg-primary/90 modern:text-primary-foreground'
                 )}
               >
-                <PlusCircle className="w-3.5 h-3.5" />
+                <PlusCircle className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
                 <span>فاتورة بيع جديدة</span>
               </Link>
               <Link
                 href="/reports/sales"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs gap-1.5 modern:rounded-none modern:shadow-none modern:bg-transparent modern:border modern:border-borderSubtle modern:hover:border-[#0270ab] modern:hover:text-[#0270ab]'
+                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs lg:!h-11 lg:!px-5 lg:!text-sm gap-1.5 lg:gap-2 modern:rounded-none modern:shadow-none modern:bg-transparent modern:border modern:border-borderSubtle modern:hover:border-[#0270ab] modern:hover:text-[#0270ab]'
                 )}
               >
-                <FileText className="w-3.5 h-3.5 text-primary modern:text-[#0270ab]" />
+                <FileText className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-primary modern:text-[#0270ab]" />
                 <span>تقرير المبيعات</span>
               </Link>
             </div>

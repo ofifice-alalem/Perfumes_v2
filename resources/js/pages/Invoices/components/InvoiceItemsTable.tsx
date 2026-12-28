@@ -149,7 +149,7 @@ export function InvoiceItemsTable({
         {groupedItems.map((g) => (
           <div
             key={g.key}
-            className="rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 px-4 py-3.5 flex flex-col gap-2.5"
+            className="rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 px-4 py-3.5 flex flex-col gap-2.5"
           >
             <div className="flex items-start justify-between gap-3">
               <span className="font-black text-foreground text-sm sm:text-base truncate">{g.name}</span>
@@ -158,7 +158,7 @@ export function InvoiceItemsTable({
                 <span className="text-[10px] font-bold text-muted-foreground">{currencyLabel}</span>
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground border-t border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 pt-2">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 pt-2">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span>{SALE_TYPE_LABEL[g.sale_type] ?? g.sale_type}</span>
                 {g.size_label && (

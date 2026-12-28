@@ -388,7 +388,7 @@ export default function InvoicesShow({
           <SpatialCard hideHeader>
             <div className="flex flex-col gap-5 modern:gap-4">
               {/* Metadata Row */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 modern:gap-3 pb-4 modern:pb-3.5 border-b border-borderSubtle">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 modern:gap-3 pb-4 modern:pb-3.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-borderSubtle">
                 <div className="flex items-center gap-3">
                   <span className="w-10 h-10 modern:w-9 modern:h-9 rounded-control bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                     <User className="w-5 h-5 modern:w-4 modern:h-4" />
@@ -431,8 +431,8 @@ export default function InvoicesShow({
               </div>
 
               {/* Financial Totals Grid — unified 2x2 / 4x1 KPI strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-200/80 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-slate-50/70 dark:bg-white/[0.03] modern:bg-transparent dark:modern:bg-transparent">
-                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+              <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-slate-50/70 dark:bg-white/[0.03] modern:bg-transparent dark:modern:bg-transparent">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                   <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     الإجمالي
                   </span>
@@ -442,7 +442,7 @@ export default function InvoicesShow({
                   </span>
                 </div>
 
-                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                   <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المدفوع
                   </span>
@@ -452,7 +452,7 @@ export default function InvoicesShow({
                   </span>
                 </div>
 
-                <div className="p-3.5 sm:p-4 border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                   <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المتبقي
                   </span>
