@@ -5,7 +5,7 @@ import { SpatialCard, ModernSelect, Pagination } from '@/components/ui/SpatialCo
 import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -176,9 +176,6 @@ export default function InvoiceReturnsIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     المرتجعات
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
-                    إدارة مرتجعات العملاء واسترداد المبالغ
-                  </p>
                 </div>
               </div>
 
@@ -186,10 +183,10 @@ export default function InvoiceReturnsIndex({
                 href="/invoice-returns/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>مرتجع جديد</span>
               </Link>
             </div>
@@ -207,8 +204,8 @@ export default function InvoiceReturnsIndex({
           )}
 
           {/* Header Action Bar: Tabs & Filter Button */}
-          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-3 modern:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => switchTab('active')}
@@ -217,10 +214,10 @@ export default function InvoiceReturnsIndex({
                     variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                المرتجعات النشطة ({activeCount})
+                النشطة ({activeCount})
               </button>
               <button
                 type="button"
@@ -230,28 +227,28 @@ export default function InvoiceReturnsIndex({
                     variant: activeTab === 'deleted' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                المرتجعات الملغاة ({deletedCount})
+                الملغاة ({deletedCount})
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setFilterOpen(true)}
                 className={cn(
-                  buttonVariants({
-                    variant: hasFilter ? 'dashboard-primary' : 'dashboard-secondary',
-                    size: 'dashboard',
-                  })
+                  'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
+                  hasFilter
+                    ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
                 )}
               >
-                <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4" />
+                <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
                 <span>تصفية المرتجعات</span>
                 {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary-foreground text-primary font-number text-xs font-black">
+                  <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                     {activeFilterCount}
                   </span>
                 )}
@@ -376,7 +373,7 @@ export default function InvoiceReturnsIndex({
                             )}
                           </td>
                           <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
-                            <span className="px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-sm font-number font-black text-foreground dir-ltr">
+                            <span className="px-3 py-1.5 rounded-badge bg-surface-subtle border border-borderSubtle modern:p-0 modern:rounded-none modern:bg-transparent modern:border-0 text-sm font-number font-black text-foreground modern:text-muted-foreground dir-ltr">
                               {formatShortDate(ret.created_at)}
                             </span>
                           </td>
@@ -394,106 +391,52 @@ export default function InvoiceReturnsIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {displayReturns.map((ret) => {
-                    const due = parseFloat(ret.due_recovery);
+                    const due = parseFloat(ret.due_recovery) || 0;
                     return (
-                      <div
+                      <MobileRecordCard
                         key={ret.id}
-                        className={cn(
-                          'rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm',
-                          ret.deleted_at && 'opacity-70'
-                        )}
-                      >
-                        <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-black text-lg modern:text-base text-foreground">
-                              {ret.customer?.name ?? 'زبون نقدي'}
-                            </span>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-number font-bold text-muted-foreground">
-                                #{ret.id}
-                              </span>
-                              {ret.deleted_at ? (
-                                <span className="text-xs font-black px-2.5 py-0.5 rounded-badge bg-destructive/12 text-destructive border border-destructive/25">
-                                  ملغي
-                                </span>
-                              ) : (
-                                <span
-                                  className={cn(
-                                    'text-xs font-black px-2.5 py-0.5 rounded-badge',
-                                    recoveryClass[ret.recovery_status]
-                                  )}
+                        title={ret.customer?.name ?? 'زبون نقدي'}
+                        statusLabel={ret.deleted_at ? 'ملغي' : recoveryLabel[ret.recovery_status]}
+                        subtitle={
+                          <>
+                            <span>#{ret.id}</span>
+                            {ret.invoice && (
+                              <>
+                                <span>·</span>
+                                <Link
+                                  href={`/invoices/${ret.invoice.id}`}
+                                  className="text-primary hover:underline"
                                 >
-                                  {recoveryLabel[ret.recovery_status]}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col divide-y divide-borderSubtle px-5 modern:px-4">
-                          {ret.invoice && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="text-sm font-bold text-muted-foreground">الفاتورة</span>
-                              <Link
-                                href={`/invoices/${ret.invoice.id}`}
-                                className="font-number font-black text-base text-primary hover:underline"
-                              >
-                                #{ret.invoice.invoice_number || ret.invoice.id}
-                              </Link>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between py-3">
-                            <span className="text-sm font-bold text-muted-foreground">المرتجع</span>
-                            <span className="font-number font-black text-lg text-warning">
-                              {formatMoney(ret.total)}{' '}
-                              <span className="text-xs font-bold text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between py-3">
-                            <span className="text-sm font-bold text-muted-foreground">المسترد</span>
-                            <span className="font-number font-black text-lg text-info">
-                              {formatMoney(ret.recovered_amount)}{' '}
-                              <span className="text-xs font-bold text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between py-3">
-                            <span className="text-sm font-bold text-muted-foreground">المتبقي</span>
-                            <span
-                              className={cn(
-                                'font-number font-black text-lg',
-                                due > 0 ? 'text-destructive' : 'text-muted-foreground'
-                              )}
-                            >
-                              {formatMoney(ret.due_recovery)}{' '}
-                              <span className="text-xs font-bold text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between py-3">
-                            <span className="text-sm font-bold text-muted-foreground">التاريخ</span>
-                            <span className="text-sm font-number font-black text-foreground dir-ltr">
-                              {formatShortDate(ret.created_at)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                                  فاتورة #{ret.invoice.invoice_number || ret.invoice.id}
+                                </Link>
+                              </>
+                            )}
+                          </>
+                        }
+                        date={formatShortDate(ret.created_at)}
+                        accentBorder={due > 0 ? 'destructive' : 'none'}
+                        isMuted={Boolean(ret.deleted_at)}
+                        metrics={[
+                          { label: 'المرتجع', value: formatMoney(ret.total), tone: 'warning' },
+                          { label: 'المسترد', value: formatMoney(ret.recovered_amount), tone: 'info' },
+                          {
+                            label: 'المتبقي',
+                            value: formatMoney(ret.due_recovery),
+                            tone: due > 0 ? 'destructive' : 'muted',
+                          },
+                        ]}
+                        actions={
                           <ReturnActionButtons
                             invoiceReturn={ret}
                             canManageReturns={canManageReturns}
                             onCancel={() => setCancelTarget(ret)}
                             layout="card"
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     );
                   })}
                 </div>

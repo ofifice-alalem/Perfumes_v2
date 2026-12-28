@@ -205,59 +205,56 @@ export default function InvoiceReturnsShow({
   return (
     <>
       <AppShell pageTitle={`مرتجع #${ret.id}`}>
-        <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8">
+        <div className="flex flex-col gap-4 modern:gap-3.5 pb-28 lg:pb-8">
           {/* Header Card */}
           <SpatialCard hideHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+              <div className="flex items-center gap-2.5 w-full lg:w-auto pb-2 lg:pb-0">
                 <Link
                   href={backUrl}
                   className={cn(
-                    buttonVariants({ variant: 'dashboard-secondary', size: 'icon' }),
-                    'w-12 h-12 modern:w-10 modern:h-10 rounded-control shrink-0'
+                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
+                    'flex-1 lg:flex-none !h-9 !px-3 gap-1.5 justify-center lg:w-9 lg:px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
                   )}
                   title="رجوع للمرتجعات"
                 >
-                  <ArrowRight className="w-6 h-6 modern:w-5 modern:h-5" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                  <span className="lg:hidden text-xs font-bold">رجوع</span>
                 </Link>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-primary text-primary-foreground font-number font-black text-lg modern:text-base shadow-sm">
-                    #{ret.id}
+                <span className="h-9 px-3.5 inline-flex items-center rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none shrink-0">
+                  #{ret.id}
+                </span>
+                {isCancelled ? (
+                  <span className="h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none bg-destructive/15 text-destructive border border-destructive/30 shrink-0">
+                    ملغي
                   </span>
-                  {isCancelled ? (
-                    <span className="text-sm modern:text-xs font-black px-3 py-1 rounded-badge bg-destructive/12 text-destructive border border-destructive/25">
-                      ملغي
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        'text-sm modern:text-xs font-black px-3 py-1 rounded-badge',
-                        recoveryClass[ret.recovery_status]
-                      )}
-                    >
-                      {recoveryLabel[ret.recovery_status]}
-                    </span>
-                  )}
-                </div>
+                ) : (
+                  <span
+                    className={cn(
+                      'h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none shrink-0',
+                      recoveryClass[ret.recovery_status]
+                    )}
+                  >
+                    {recoveryLabel[ret.recovery_status]}
+                  </span>
+                )}
               </div>
 
               {canManageReturns && (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 w-full lg:w-auto">
                   {isCancelled ? (
                     <RestoreModal
                       title="استعادة المرتجع"
                       description="هل أنت متأكد من استعادة هذا المرتجع؟ سيتم إعادة إضافة الأصناف للمخزون واستعادة التسويات المرتبطة."
                       onConfirm={() => router.post(`/invoice-returns/${ret.id}/restore`)}
+                      wrapperClassName="w-full lg:w-auto"
                       trigger={
                         <button
                           type="button"
-                          className={buttonVariants({
-                            variant: 'dashboard-success',
-                            size: 'dashboard',
-                          })}
+                          className="w-full lg:w-auto inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-emerald-500/10 modern:bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-colors cursor-pointer active:scale-95"
                         >
-                          <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                          <RotateCcw className="w-4 h-4 shrink-0" />
                           <span>استعادة المرتجع</span>
                         </button>
                       }
@@ -266,12 +263,9 @@ export default function InvoiceReturnsShow({
                     <button
                       type="button"
                       onClick={() => setCancelModalOpen(true)}
-                      className={buttonVariants({
-                        variant: 'dashboard-destructive-solid',
-                        size: 'dashboard',
-                      })}
+                      className="w-full lg:w-auto inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/70 bg-rose-500/5 dark:bg-rose-500/10 transition-colors cursor-pointer active:scale-95"
                     >
-                      <Trash2 className="w-5 h-5 modern:w-4 modern:h-4" />
+                      <Trash2 className="w-4 h-4 shrink-0" />
                       <span>إلغاء المرتجع</span>
                     </button>
                   )}
@@ -291,9 +285,11 @@ export default function InvoiceReturnsShow({
             </div>
           )}
 
-          {/* Metadata Bar */}
+          {/* Metadata & Financial Summary (matches Invoices/Show.tsx) */}
           <SpatialCard hideHeader>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex flex-col gap-5 modern:gap-4">
+              {/* Metadata Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-4 pb-5 sm:pb-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-borderSubtle">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-control bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
                   <User className="w-5 h-5" />
@@ -357,83 +353,93 @@ export default function InvoiceReturnsShow({
                 </div>
               </div>
             </div>
-          </SpatialCard>
+              {/* Financial Totals Grid — unified 2x2 / 4x1 KPI strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-slate-50/70 dark:bg-white/[0.03] modern:bg-transparent dark:modern:bg-transparent">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                    إجمالي المرتجع
+                  </span>
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-amber-600 dark:text-amber-400 modern:text-warning leading-none">
+                    {formatMoney(ret.total)}{' '}
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
 
-          {/* Totals Summary Strip */}
-          <SpatialCard hideHeader>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">إجمالي المرتجع</span>
-                <span className="text-xl sm:text-2xl font-number font-black text-warning">
-                  {formatMoney(ret.total)}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                </span>
-              </div>
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                    المسترد
+                  </span>
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-info leading-none">
+                    {formatMoney(ret.recovered_amount)}{' '}
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
 
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">المسترد</span>
-                <span className="text-xl sm:text-2xl font-number font-black text-info">
-                  {formatMoney(ret.recovered_amount)}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                </span>
-              </div>
+                <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                    المتبقي للاسترداد
+                  </span>
+                  <span
+                    className={cn(
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
+                      due > 0 ? 'text-destructive' : 'text-muted-foreground'
+                    )}
+                  >
+                    {formatMoney(ret.due_recovery)}{' '}
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
 
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">المتبقي للاسترداد</span>
-                <span
-                  className={cn(
-                    'text-xl sm:text-2xl font-number font-black',
-                    due > 0 ? 'text-destructive' : 'text-muted-foreground'
-                  )}
-                >
-                  {formatMoney(ret.due_recovery)}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                </span>
-              </div>
-
-              <div className={SUMMARY_BOX_CLS}>
-                <span className="text-xs font-bold text-muted-foreground">دين العميل الحالي</span>
-                <span
-                  className={cn(
-                    'text-xl sm:text-2xl font-number font-black',
-                    customerDebt > 0
-                      ? 'text-warning'
-                      : customerDebt < 0
-                        ? 'text-info'
-                        : 'text-muted-foreground'
-                  )}
-                >
-                  {formatMoney(customerDebt)}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                </span>
+                <div className="p-3.5 sm:p-4">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                    إجمالي الديون
+                  </span>
+                  <span
+                    className={cn(
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
+                      customerDebt > 0
+                        ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
+                        : customerDebt < 0
+                          ? 'text-info'
+                          : 'text-muted-foreground'
+                    )}
+                  >
+                    {formatMoney(customerDebt)}{' '}
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  </span>
+                </div>
               </div>
             </div>
           </SpatialCard>
 
           {/* Segmented Tabs */}
-          <div className="flex gap-2 p-1.5 rounded-card legacy:bg-black/5 dark:legacy:bg-white/5 modern:bg-surface-subtle border border-borderSubtle overflow-x-auto">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setActiveTab(t.key)}
-                className={cn(
-                  'flex-1 min-w-max px-5 py-2.5 rounded-control font-black text-sm sm:text-base transition-all whitespace-nowrap font-number cursor-pointer',
-                  activeTab === t.key
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-card/60'
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 sm:flex gap-1.5 p-1.5 rounded-control modern:rounded-none bg-surface-subtle modern:bg-transparent border border-borderSubtle">
+            {tabs.map((t) => {
+              const isActive = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveTab(t.key)}
+                  className={cn(
+                    'sm:flex-1 px-3 py-2 rounded-control modern:rounded-none font-bold text-xs sm:text-sm transition-all whitespace-nowrap border cursor-pointer font-number',
+                    isActive
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm modern:shadow-none'
+                      : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card modern:hover:bg-white/[0.04]'
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Tab: Items */}
           {activeTab === 'items' && (
             <SpatialCard
+              headerDot={false}
               title={`المنتجات المرتجعة (${ret.items.length})`}
-              icon={<Package className="w-5 h-5 text-primary" />}
+              icon={<Package className="w-5 h-5 modern:w-4 modern:h-4" />}
             >
               <ReturnItemsList items={ret.items} />
             </SpatialCard>
@@ -442,8 +448,9 @@ export default function InvoiceReturnsShow({
           {/* Tab: Settlements */}
           {activeTab === 'settlements' && (
             <SpatialCard
+              headerDot={false}
               title={`التسويات المسجلة (${ret.settlements.length})`}
-              icon={<RefreshCw className="w-5 h-5 text-info" />}
+              icon={<RefreshCw className="w-5 h-5 modern:w-4 modern:h-4 text-info" />}
               action={
                 canSettle && (
                   <button
