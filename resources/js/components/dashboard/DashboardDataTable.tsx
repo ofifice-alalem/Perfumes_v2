@@ -27,10 +27,10 @@ export function DashboardDataTable({
   }
 
   return (
-    <div className="overflow-x-auto legacy:bg-transparent modern:rounded-control modern:border modern:border-borderSubtle modern:bg-card">
+    <div className="overflow-x-auto legacy:bg-transparent modern:rounded-none modern:border-0 modern:bg-transparent">
       <table className={cn('w-full text-start border-collapse', minWidthClass)}>
         <thead>
-          <tr className="border-b legacy:border-black/10 dark:legacy:border-white/10 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:border-borderSubtle modern:bg-surface-subtle text-muted-foreground text-base font-black uppercase modern:text-sm modern:tracking-normal">
+          <tr className="border-b legacy:border-black/10 dark:legacy:border-white/10 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:border-borderSubtle modern:bg-transparent text-muted-foreground text-base font-black uppercase modern:text-xs modern:tracking-[0.06em]">
             {headerRow}
           </tr>
         </thead>
@@ -39,7 +39,7 @@ export function DashboardDataTable({
         </tbody>
         {footerRow && (
           <tfoot>
-            <tr className="border-t-2 legacy:border-black/10 dark:legacy:border-white/10 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:border-borderSubtle modern:bg-surface-subtle font-black text-lg modern:text-[15px]">
+            <tr className="border-t-2 legacy:border-black/10 dark:legacy:border-white/10 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:border-borderSubtle modern:bg-transparent font-black text-lg modern:text-[15px]">
               {footerRow}
             </tr>
           </tfoot>

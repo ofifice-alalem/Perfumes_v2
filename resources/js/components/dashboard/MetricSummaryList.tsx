@@ -26,7 +26,7 @@ export interface MetricSummaryListProps {
  */
 export function MetricSummaryList({ rows }: MetricSummaryListProps) {
   return (
-    <div className="flex flex-col divide-y divide-borderSubtle modern:p-3 modern:rounded-control modern:border modern:border-borderSubtle modern:bg-surface-subtle">
+    <div className="flex flex-col divide-y divide-borderSubtle modern:bg-transparent">
       {rows.map((row) => {
         const toneClass = rowToneClasses[row.tone ?? 'default'];
         return (

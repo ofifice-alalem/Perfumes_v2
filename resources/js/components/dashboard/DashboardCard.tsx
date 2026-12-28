@@ -44,7 +44,7 @@ export function DashboardCard({
   return (
     <section className={cn('dashboard-card overflow-hidden flex flex-col', className)}>
       {hasHeader && (
-        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-6 lg:pb-4 modern:px-3.5 modern:py-3 modern:border-b modern:border-borderSubtle modern:bg-surface-elevated">
+        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-6 lg:pb-4 modern:px-4 modern:py-3 modern:border-b modern:border-borderSubtle modern:bg-transparent">
           <div className="flex items-center gap-3 modern:gap-2 min-w-0">
             {icon && (
               <div
@@ -81,7 +81,7 @@ export function DashboardCard({
       </div>
 
       {footer && (
-        <footer className="px-4 py-3 border-t border-borderSubtle bg-surface-subtle/60 flex items-center justify-between text-xs font-bold text-muted-foreground modern:px-3.5 modern:py-2.5 modern:text-xs">
+        <footer className="px-4 py-3 border-t border-borderSubtle bg-surface-subtle/60 flex items-center justify-between text-xs font-bold text-muted-foreground modern:bg-transparent modern:px-4 modern:py-2.5 modern:text-xs">
           {footer}
         </footer>
       )}

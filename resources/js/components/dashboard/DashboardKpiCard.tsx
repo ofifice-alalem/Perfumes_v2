@@ -82,20 +82,22 @@ export function DashboardKpiCard({
   return (
     <article
       className={cn(
-        'dashboard-card p-6 sm:p-7 flex flex-col justify-between gap-5 group hover:-translate-y-1 modern:p-4 modern:gap-3.5 modern:hover:translate-y-0',
+        'dashboard-card p-3.5 sm:p-6 flex flex-col justify-between gap-2.5 sm:gap-5 group hover:-translate-y-1',
+        // Modern theme: flat editorial KPI style matching /ai-assistant
+        'modern:p-3.5 modern:sm:p-4 modern:gap-2 modern:rounded-none modern:shadow-none modern:hover:translate-y-0 modern:border-borderSubtle modern:bg-card/85',
         styles.accentBorder,
         styles.cardHover
       )}
     >
       {/* Header: Title + Tonal Icon */}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-extrabold text-muted-foreground tracking-wide truncate modern:text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs sm:text-sm font-extrabold text-muted-foreground tracking-wide truncate modern:text-[11px] modern:sm:text-xs modern:font-bold">
           {label}
         </span>
 
         <div
           className={cn(
-            'w-11 h-11 rounded-control border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 modern:w-9 modern:h-9 modern:group-hover:scale-100',
+            'w-8 h-8 sm:w-11 sm:h-11 rounded-control border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 modern:hidden',
             styles.iconBox
           )}
         >
@@ -104,35 +106,40 @@ export function DashboardKpiCard({
       </div>
 
       {/* Primary Metric Value */}
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
         <span
           className={cn(
-            'text-3xl sm:text-4xl font-black font-number tracking-tight leading-none modern:text-3xl',
+            'text-xl sm:text-3xl lg:text-4xl font-black font-number tracking-tight leading-none modern:text-2xl modern:sm:text-3xl',
             styles.value
           )}
         >
           {value}
         </span>
-        <span className="text-sm font-bold text-muted-foreground modern:text-xs">
+        <span className="text-[11px] sm:text-sm font-bold text-muted-foreground modern:text-[11px]">
           {unit}
         </span>
+        {showProgressPct && (
+          <span className={cn('hidden modern:inline-block ms-auto text-[11px] font-black font-number', styles.pctText)}>
+            {clampedPct}%
+          </span>
+        )}
       </div>
 
       {/* Progress Track */}
-      <div className="flex items-center gap-2.5 pt-1">
+      <div className="flex items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1 modern:pt-0">
         <div
           className={cn(
-            'flex-1 h-2.5 rounded-badge border overflow-hidden modern:h-2',
+            'flex-1 h-2 sm:h-2.5 rounded-badge border overflow-hidden modern:h-[3px] modern:border-0 modern:rounded-none modern:bg-borderSubtle/60',
             styles.track
           )}
         >
           <div
-            className={cn('h-full rounded-badge transition-all duration-700', styles.bar)}
+            className={cn('h-full rounded-badge transition-all duration-700 modern:rounded-none', styles.bar)}
             style={{ width: `${clampedPct}%` }}
           />
         </div>
         {showProgressPct && (
-          <span className={cn('text-[11px] font-black font-number shrink-0', styles.pctText)}>
+          <span className={cn('text-[10px] sm:text-[11px] font-black font-number shrink-0 modern:hidden', styles.pctText)}>
             {clampedPct}%
           </span>
         )}

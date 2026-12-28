@@ -100,10 +100,10 @@ export default function Dashboard() {
     <AppShell pageTitle="لوحة التحكم">
       <div className="flex flex-col gap-6 pb-20 modern:gap-4 modern:pb-12">
         {/* Top Header Banner */}
-        <DashboardCard bodyClassName="p-6 sm:p-8 modern:p-5">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 modern:gap-4">
-            <div className="flex items-center gap-5 modern:gap-4">
-              <div className="w-16 h-16 rounded-control bg-surface-subtle border border-borderSubtle flex items-center justify-center p-2 shrink-0 overflow-hidden modern:w-14 modern:h-14">
+        <DashboardCard bodyClassName="p-4 sm:p-8 modern:p-4 modern:sm:p-5">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5 sm:gap-6 modern:gap-3">
+            <div className="flex items-center gap-3 sm:gap-5 modern:gap-3">
+              <div className="w-11 h-11 sm:w-16 sm:h-16 rounded-control bg-surface-subtle border border-borderSubtle flex items-center justify-center p-1.5 sm:p-2 shrink-0 overflow-hidden modern:w-10 modern:h-10 modern:sm:w-14 modern:sm:h-14">
                 <img
                   src={companyLogoSrc}
                   alt={storeBranding?.name || 'شعار الشركة'}
@@ -111,42 +111,94 @@ export default function Dashboard() {
                 />
               </div>
               <div>
-                <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight modern:text-lg modern:sm:text-xl">
+                <h1 className="text-lg sm:text-3xl font-black text-foreground tracking-tight modern:text-base modern:sm:text-xl">
                   لوحة التحكم الرئيسية
                 </h1>
-                <p className="text-sm sm:text-base font-bold text-muted-foreground mt-1 modern:text-xs">
+                <p className="hidden sm:block text-sm sm:text-base font-bold text-muted-foreground mt-1 modern:text-xs">
                   ملخص حركة المبيعات، التدفقات النقدية، المشتريات والديون اليوم والشهر الحالي
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto flex-wrap modern:gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 w-full md:w-auto">
               <Link
                 href="/invoices/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'flex-1 sm:flex-none'
+                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs gap-1.5 modern:rounded-none modern:shadow-none modern:bg-primary modern:hover:bg-primary/90 modern:text-primary-foreground'
                 )}
               >
-                <PlusCircle className="w-5 h-5 modern:w-4 modern:h-4" />
+                <PlusCircle className="w-3.5 h-3.5" />
                 <span>فاتورة بيع جديدة</span>
               </Link>
               <Link
                 href="/reports/sales"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-                  'flex-1 sm:flex-none'
+                  'flex-1 sm:flex-none !h-8 !px-2.5 !text-[11px] sm:!h-9 sm:!px-4 sm:!text-xs gap-1.5 modern:rounded-none modern:shadow-none modern:bg-transparent modern:border modern:border-borderSubtle modern:hover:border-[#0270ab] modern:hover:text-[#0270ab]'
                 )}
               >
-                <FileText className="w-5 h-5 text-primary modern:w-4 modern:h-4" />
+                <FileText className="w-3.5 h-3.5 text-primary modern:text-[#0270ab]" />
                 <span>تقرير المبيعات</span>
               </Link>
             </div>
           </div>
         </DashboardCard>
 
-        {/* Today Telemetry Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 modern:gap-3.5">
+        {/* Today Telemetry Metrics:
+            - Modern theme: exact MIRAGE editorial single flat strip with hairline dividers & right accent bar (2x2 on mobile, 4x1 on desktop)
+            - Legacy theme: classic 4 DashboardKpiCards (2x2 on mobile, 4x1 on desktop) */}
+        <div className="hidden modern:grid grid-cols-2 lg:grid-cols-4 bg-transparent border border-black/15 dark:border-white/15 border-s-[3px] border-s-[#0270ab] dark:border-s-[#2ab4f5]">
+          <div className="p-3.5 sm:p-5 border-b lg:border-b-0 border-e border-black/10 dark:border-white/10">
+            <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+              إجمالي البيع اليوم
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl sm:text-2xl font-extrabold font-number text-[#0270ab] dark:text-[#2ab4f5] leading-none">
+                {fmt(today.sales)}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{CURRENCY_LABEL}</span>
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-5 border-b lg:border-b-0 lg:border-e border-black/10 dark:border-white/10">
+            <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+              تم استلامه اليوم
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl sm:text-2xl font-extrabold font-number text-[#e1116e] dark:text-[#ff167b] leading-none">
+                {fmt(today.received)}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{CURRENCY_LABEL}</span>
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-5 border-e border-black/10 dark:border-white/10">
+            <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+              دين اليوم الآجل
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl sm:text-2xl font-extrabold font-number text-amber-600 dark:text-amber-400 leading-none">
+                {fmt(today.due)}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{CURRENCY_LABEL}</span>
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-5">
+            <div className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+              فواتير اليوم
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl sm:text-2xl font-extrabold font-number text-slate-900 dark:text-slate-100 leading-none">
+                {today.count}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">فاتورة</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid modern:hidden grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
           <DashboardKpiCard
             label="إجمالي البيع اليوم"
             value={fmt(today.sales)}
@@ -362,97 +414,257 @@ export default function Dashboard() {
               </span>
             }
           >
-            <DashboardDataTable
-              minWidthClass="min-w-[650px]"
-              headerRow={
-                <>
-                  <th className="p-4 modern:p-2.5">اليوم والتاريخ</th>
-                  <th className="p-4 text-center modern:p-2.5">إجمالي البيع</th>
-                  <th className="p-4 text-center modern:p-2.5">المستلم المحصل</th>
-                  <th className="p-4 text-center modern:p-2.5">الدين الآجل</th>
-                  <th className="p-4 text-center modern:p-2.5">المرتجع</th>
-                  <th className="p-4 text-center modern:p-2.5">عدد الفواتير</th>
-                </>
-              }
-              footerRow={
-                <>
-                  <td className="p-5 text-foreground modern:p-3">الإجمالي الكلي للشهر</td>
-                  <td className="p-5 text-center font-number text-foreground whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.sales, 0))} {CURRENCY_LABEL}
-                  </td>
-                  <td className="p-5 text-center font-number text-success whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.received, 0))} {CURRENCY_LABEL}
-                  </td>
-                  <td className="p-5 text-center font-number text-warning whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.due, 0))} {CURRENCY_LABEL}
-                  </td>
-                  <td className="p-5 text-center font-number text-destructive whitespace-nowrap modern:p-3">
-                    {fmt(daily_stats.reduce((s, r) => s + r.returns, 0))} {CURRENCY_LABEL}
-                  </td>
-                  <td className="p-5 text-center font-number text-primary whitespace-nowrap modern:p-3">
+            {/* Mobile view: adapts between legacy rounded glass cards & modern flat KPI strips */}
+            <div className="md:hidden flex flex-col gap-3.5 px-1 py-2">
+              {/* Month totals summary */}
+              <div className="rounded-2xl border border-primary/25 bg-primary/10 dark:bg-primary/15 backdrop-blur-xl overflow-hidden modern:rounded-none modern:border-black/15 dark:modern:border-white/15 modern:border-s-[3px] modern:border-s-[#0270ab] dark:modern:border-s-[#2ab4f5] modern:bg-transparent modern:backdrop-blur-none">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-primary/15 modern:px-3 modern:py-2 modern:border-black/10 dark:modern:border-white/10">
+                  <span className="text-sm font-black text-foreground modern:text-xs">الإجمالي الكلي للشهر</span>
+                  <span className="px-3 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 font-number font-black text-xs modern:p-0 modern:rounded-none modern:bg-transparent modern:border-0 modern:text-[#0270ab] dark:modern:text-[#2ab4f5] modern:font-extrabold">
                     {daily_stats.reduce((s, r) => s + r.count, 0)} فاتورة
-                  </td>
-                </>
-              }
-            >
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 p-4 modern:gap-0 modern:p-0">
+                  <div className="rounded-xl bg-white/50 dark:bg-white/[0.05] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                    <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                      إجمالي البيع
+                    </div>
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="text-lg font-black font-number text-foreground leading-none modern:text-base modern:font-extrabold modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                        {fmt(daily_stats.reduce((s, r) => s + r.sales, 0))}
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white/50 dark:bg-white/[0.05] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-black/10 dark:modern:border-white/10">
+                    <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                      المستلم المحصل
+                    </div>
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="text-lg font-black font-number text-success leading-none modern:text-base modern:font-extrabold modern:text-[#e1116e] dark:modern:text-[#ff167b]">
+                        {fmt(daily_stats.reduce((s, r) => s + r.received, 0))}
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white/50 dark:bg-white/[0.05] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                    <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                      الدين الآجل
+                    </div>
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="text-lg font-black font-number text-warning leading-none modern:text-base modern:font-extrabold modern:text-amber-600 dark:modern:text-amber-400">
+                        {fmt(daily_stats.reduce((s, r) => s + r.due, 0))}
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white/50 dark:bg-white/[0.05] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent">
+                    <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                      المرتجع
+                    </div>
+                    <div className="flex items-baseline gap-1 flex-wrap">
+                      <span className="text-lg font-black font-number text-destructive leading-none modern:text-base modern:font-extrabold">
+                        {fmt(daily_stats.reduce((s, r) => s + r.returns, 0))}
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {[...daily_stats].reverse().map((row) => {
                 const isToday = row.day === latestDay;
                 const hasData = row.count > 0;
                 return (
-                  <tr
+                  <div
                     key={row.date}
                     className={cn(
-                      'transition-colors hover:bg-primary/5',
-                      isToday && 'bg-primary/10 border-s-4 border-primary modern:border-s-[3px]'
+                      'rounded-2xl border border-black/10 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] backdrop-blur-xl overflow-hidden modern:rounded-none modern:border-black/15 dark:modern:border-white/15 modern:bg-transparent dark:modern:bg-transparent modern:backdrop-blur-none',
+                      isToday && 'border-primary/40 bg-primary/10 dark:bg-primary/15 modern:border-s-[3px] modern:border-s-primary'
                     )}
                   >
-                    <td className="p-4 modern:p-2.5">
-                      <div className="flex items-center gap-3 modern:gap-2">
+                    <div
+                      className={cn(
+                        'flex items-center justify-between gap-2 px-4 py-3 modern:px-3 modern:py-2',
+                        hasData && 'border-b border-black/5 dark:border-white/10 modern:border-black/10 dark:modern:border-white/10'
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 modern:gap-2">
                         <span
                           className={cn(
-                            'w-10 h-10 rounded-control flex items-center justify-center font-number font-black text-lg modern:w-6 modern:h-6 modern:text-xs',
-                            isToday ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                            'w-8 h-8 rounded-xl flex items-center justify-center font-number font-black text-xs shrink-0 modern:w-6 modern:h-6 modern:rounded-none modern:font-extrabold modern:text-[11px]',
+                            isToday
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground'
                           )}
                         >
                           {row.day}
                         </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-foreground text-lg modern:text-xs modern:font-bold">
-                            {row.date}
+                        <span className="font-black text-foreground text-sm font-number modern:text-xs modern:font-bold">{row.date}</span>
+                        {isToday && (
+                          <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary text-[10px] font-black modern:p-0 modern:rounded-none modern:bg-transparent modern:text-primary">
+                            اليوم
                           </span>
-                          {isToday && (
-                            <span className="text-xs font-black text-primary modern:text-[10px]">
-                              [اليوم]
-                            </span>
-                          )}
-                        </div>
+                        )}
                       </div>
-                    </td>
-                    <td className="p-4 text-center font-number font-black text-foreground whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.sales)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
-                    </td>
-                    <td className="p-4 text-center font-number font-black text-success whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.received)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
-                    </td>
-                    <td className="p-4 text-center font-number font-black text-warning whitespace-nowrap modern:p-2.5">
-                      {hasData ? `${fmt(row.due)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
-                    </td>
-                    <td className="p-4 text-center font-number font-black text-destructive whitespace-nowrap modern:p-2.5">
-                      {row.returns > 0 ? `${fmt(row.returns)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
-                    </td>
-                    <td className="p-4 text-center whitespace-nowrap modern:p-2.5">
                       {hasData ? (
-                        <span className="px-4 py-1.5 rounded-badge bg-primary/15 text-primary font-number font-black text-base border border-primary/30 modern:px-2 modern:py-0.5 modern:text-xs">
-                          {row.count}
+                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs modern:p-0 modern:rounded-none modern:bg-transparent modern:border-0 modern:text-foreground modern:font-extrabold">
+                          {row.count} <span className="text-[10px] font-normal text-muted-foreground">فاتورة</span>
                         </span>
                       ) : (
-                        <span className="text-muted-foreground/40">—</span>
+                        <span className="text-[11px] text-muted-foreground/60">لا توجد حركة</span>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+
+                    {hasData && (
+                      <div className="grid grid-cols-2 gap-3 p-4 modern:gap-0 modern:p-0">
+                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                            إجمالي البيع
+                          </div>
+                          <div className="flex items-baseline gap-1 flex-wrap">
+                            <span className="text-lg font-black font-number text-foreground leading-none modern:text-base modern:font-extrabold modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                              {fmt(row.sales)}
+                            </span>
+                            <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                            المستلم المحصل
+                          </div>
+                          <div className="flex items-baseline gap-1 flex-wrap">
+                            <span className="text-lg font-black font-number text-success leading-none modern:text-base modern:font-extrabold modern:text-[#e1116e] dark:modern:text-[#ff167b]">
+                              {fmt(row.received)}
+                            </span>
+                            <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                            الدين الآجل
+                          </div>
+                          <div className="flex items-baseline gap-1 flex-wrap">
+                            <span className="text-lg font-black font-number text-warning leading-none modern:text-base modern:font-extrabold modern:text-amber-600 dark:modern:text-amber-400">
+                              {fmt(row.due)}
+                            </span>
+                            <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent">
+                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                            المرتجع
+                          </div>
+                          <div className="flex items-baseline gap-1 flex-wrap">
+                            <span className="text-lg font-black font-number text-destructive leading-none modern:text-base modern:font-extrabold">
+                              {row.returns > 0 ? fmt(row.returns) : '—'}
+                            </span>
+                            {row.returns > 0 && (
+                              <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
-            </DashboardDataTable>
+            </div>
+
+            {/* Desktop view: full table */}
+            <div className="hidden md:block">
+              <DashboardDataTable
+                minWidthClass="min-w-[650px]"
+                headerRow={
+                  <>
+                    <th className="p-4 modern:p-2.5">اليوم والتاريخ</th>
+                    <th className="p-4 text-center modern:p-2.5">إجمالي البيع</th>
+                    <th className="p-4 text-center modern:p-2.5">المستلم المحصل</th>
+                    <th className="p-4 text-center modern:p-2.5">الدين الآجل</th>
+                    <th className="p-4 text-center modern:p-2.5">المرتجع</th>
+                    <th className="p-4 text-center modern:p-2.5">عدد الفواتير</th>
+                  </>
+                }
+                footerRow={
+                  <>
+                    <td className="p-5 text-foreground modern:p-3">الإجمالي الكلي للشهر</td>
+                    <td className="p-5 text-center font-number text-foreground whitespace-nowrap modern:p-3">
+                      {fmt(daily_stats.reduce((s, r) => s + r.sales, 0))} {CURRENCY_LABEL}
+                    </td>
+                    <td className="p-5 text-center font-number text-success whitespace-nowrap modern:p-3">
+                      {fmt(daily_stats.reduce((s, r) => s + r.received, 0))} {CURRENCY_LABEL}
+                    </td>
+                    <td className="p-5 text-center font-number text-warning whitespace-nowrap modern:p-3">
+                      {fmt(daily_stats.reduce((s, r) => s + r.due, 0))} {CURRENCY_LABEL}
+                    </td>
+                    <td className="p-5 text-center font-number text-destructive whitespace-nowrap modern:p-3">
+                      {fmt(daily_stats.reduce((s, r) => s + r.returns, 0))} {CURRENCY_LABEL}
+                    </td>
+                    <td className="p-5 text-center font-number text-primary whitespace-nowrap modern:p-3">
+                      {daily_stats.reduce((s, r) => s + r.count, 0)} فاتورة
+                    </td>
+                  </>
+                }
+              >
+                {[...daily_stats].reverse().map((row) => {
+                  const isToday = row.day === latestDay;
+                  const hasData = row.count > 0;
+                  return (
+                    <tr
+                      key={row.date}
+                      className={cn(
+                        'transition-colors hover:bg-primary/5',
+                        isToday && 'bg-primary/10 border-s-4 border-primary modern:border-s-[3px]'
+                      )}
+                    >
+                      <td className="p-4 modern:p-2.5">
+                        <div className="flex items-center gap-3 modern:gap-2">
+                          <span
+                            className={cn(
+                              'w-10 h-10 rounded-control flex items-center justify-center font-number font-black text-lg modern:w-6 modern:h-6 modern:text-xs',
+                              isToday ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                            )}
+                          >
+                            {row.day}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-foreground text-lg modern:text-xs modern:font-bold">
+                              {row.date}
+                            </span>
+                            {isToday && (
+                              <span className="text-xs font-black text-primary modern:text-[10px]">
+                                [اليوم]
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-4 text-center font-number font-black text-foreground whitespace-nowrap modern:p-2.5">
+                        {hasData ? `${fmt(row.sales)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                      <td className="p-4 text-center font-number font-black text-success whitespace-nowrap modern:p-2.5">
+                        {hasData ? `${fmt(row.received)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                      <td className="p-4 text-center font-number font-black text-warning whitespace-nowrap modern:p-2.5">
+                        {hasData ? `${fmt(row.due)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                      <td className="p-4 text-center font-number font-black text-destructive whitespace-nowrap modern:p-2.5">
+                        {row.returns > 0 ? `${fmt(row.returns)} ${CURRENCY_LABEL}` : <span className="text-muted-foreground/40">—</span>}
+                      </td>
+                      <td className="p-4 text-center whitespace-nowrap modern:p-2.5">
+                        {hasData ? (
+                          <span className="px-4 py-1.5 rounded-badge bg-primary/15 text-primary font-number font-black text-base border border-primary/30 modern:px-2 modern:py-0.5 modern:text-xs">
+                            {row.count}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground/40">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DashboardDataTable>
+            </div>
           </DashboardCard>
         )}
       </div>
