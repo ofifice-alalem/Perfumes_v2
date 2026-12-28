@@ -146,6 +146,7 @@ Route::middleware('auth')->group(function () {
         // AI Sales Assistant
         Route::get('ai-assistant', [AiAssistantController::class, 'index'])->name('ai-assistant.index');
         Route::post('ai-assistant/ask', [AiAssistantController::class, 'ask'])->name('ai-assistant.ask');
+        Route::post('ai-assistant/transcribe', [AiAssistantController::class, 'transcribe'])->name('ai-assistant.transcribe');
         Route::get('ai-assistant/audio/{filename}', [AiAssistantController::class, 'audio'])->name('ai-assistant.audio');
         Route::get('reports/product-movement', [ReportController::class, 'productMovement'])->name('reports.product-movement');
         Route::get('reports/product-movement/load-more', [ReportController::class, 'productMovementLoadMore'])->name('reports.product-movement.load-more');

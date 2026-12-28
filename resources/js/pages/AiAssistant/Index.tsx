@@ -1162,6 +1162,10 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
   const typingTimerRef = useRef<number | null>(null);
 
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const abortMediaUploadRef = useRef(false);
   const userStoppedMicRef = useRef(true);
   const voiceBaseTextRef = useRef('');
   const statusTimerRef = useRef<number | null>(null);
@@ -1200,7 +1204,22 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
 
   const stopVoiceCapture = (abortNow = false) => {
     userStoppedMicRef.current = true;
-    if (abortNow) voiceBaseTextRef.current = '';
+    if (abortNow) {
+      voiceBaseTextRef.current = '';
+      abortMediaUploadRef.current = true;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
         if (abortNow) recognitionRef.current.abort();
@@ -1290,24 +1309,131 @@ export default function AiAssistantIndex({ assistantConfigured, aiAccess }: Page
     };
   }, []);
 
-  const toggleVoice = () => {
-    const recognition = recognitionRef.current;
-    if (!recognition) {
-      showVoiceStatus('هذا المتصفح لا يدعم الإدخال الصوتي المباشر (جرّب Chrome أو Edge).', 4500);
+  const transcribeRecordedBlob = async (blob: Blob, baseText: string) => {
+    showVoiceStatus('● جاري تحويل الصوت إلى نص محلياً...');
+    try {
+      const formData = new FormData();
+      const ext = blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'mp4' : 'webm';
+      formData.append('audio', blob, `recording.${ext}`);
+
+      const resp = await fetch('/ai-assistant/transcribe', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': getCsrfToken(),
+        },
+        body: formData,
+      });
+      const payload = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showVoiceStatus(payload.message || 'تعذّر تحويل الصوت إلى نص.', 4000);
+        return;
+      }
+      const text = String(payload.text ?? '').trim();
+      if (!text) {
+        showVoiceStatus('لم يتم التقاط كلام واضح، حاول مجدداً.', 3000);
+        return;
+      }
+      const combined = [baseText, text].filter(Boolean).join(' ');
+      setInput(combined);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+        textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
+        textareaRef.current.focus();
+      }
+      setVoiceStatus('');
+    } catch {
+      showVoiceStatus('تعذّر الاتصال بمحرك الصوت المحلي.', 4000);
+    }
+  };
+
+  const startMediaRecorderVoice = async () => {
+    if (
+      typeof window === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      showVoiceStatus('الميكروفون غير متاح أو غير مسموح في هذا التطبيق.', 4500);
       return;
     }
-    if (!userStoppedMicRef.current) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      abortMediaUploadRef.current = false;
+      voiceBaseTextRef.current = input.trim();
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
+          ? 'audio/ogg;codecs=opus'
+          : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.addEventListener('dataavailable', (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      });
+
+      recorder.addEventListener('stop', () => {
+        const shouldAbort = abortMediaUploadRef.current;
+        const chunks = audioChunksRef.current;
+        const baseText = voiceBaseTextRef.current;
+        const blobType = recorder.mimeType || 'audio/webm';
+
+        audioChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        setIsListening(false);
+
+        if (shouldAbort || chunks.length === 0) {
+          setVoiceStatus('');
+          return;
+        }
+        void transcribeRecordedBlob(new Blob(chunks, { type: blobType }), baseText);
+      });
+
+      recorder.start();
+      setIsListening(true);
+      showVoiceStatus('● جاري التسجيل محلياً... اضغط على الميكروفون للإيقاف والتحويل');
+    } catch {
+      showVoiceStatus('تعذّر الوصول إلى الميكروفون. تأكد من منح الإذن للتطبيق.', 4500);
+    }
+  };
+
+  const toggleVoice = async () => {
+    // If already recording (either MediaRecorder or SpeechRecognition), stop now.
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       stopVoiceCapture(false);
-    } else {
+      return;
+    }
+    if (!userStoppedMicRef.current && recognitionRef.current) {
+      stopVoiceCapture(false);
+      return;
+    }
+
+    // 1) Primary: Web Speech API when available & online (0 MB RAM, instant in Chrome/Edge)
+    const recognition = recognitionRef.current;
+    if (recognition && navigator.onLine !== false) {
       voiceBaseTextRef.current = input.trim();
       userStoppedMicRef.current = false;
       try {
         recognition.start();
+        return;
       } catch {
         userStoppedMicRef.current = true;
-        showVoiceStatus('تعذر بدء التسجيل، حاول مجدداً.', 3000);
+        // Fall through to local MediaRecorder + faster-whisper
       }
     }
+
+    // 2) Fallback: MediaRecorder -> local offline faster-whisper (/ai-assistant/transcribe)
+    // Works automatically in Electron, Firefox, or when offline / SpeechRecognition fails.
+    await startMediaRecorderVoice();
   };
 
   const startSyncedThinkingText = (clip: string, audio?: HTMLAudioElement) => {

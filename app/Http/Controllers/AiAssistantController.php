@@ -6,6 +6,7 @@ use App\Services\AiAssistant\SalesAssistantService;
 use App\Services\Subscription\SubscriptionStateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -108,5 +109,53 @@ class AiAssistantController extends Controller
         return response()->file($path, [
             'Content-Type' => 'audio/mpeg',
         ]);
+    }
+
+    public function transcribe(Request $request): JsonResponse
+    {
+        $access = $this->subscriptionState->evaluateAiAssistantAccess();
+        if (!$access['allowed']) {
+            return response()->json([
+                'status' => 'error',
+                'reason' => $access['reason'],
+                'message' => $access['message'],
+            ], 403);
+        }
+
+        $request->validate([
+            'audio' => ['required', 'file', 'max:15360'],
+        ]);
+
+        $baseUrl = rtrim((string) config('services.ai_assistant.url', ''), '/');
+        if ($baseUrl === '') {
+            return response()->json([
+                'message' => 'محرك المساعد الذكي غير مضبوط.',
+            ], 503);
+        }
+
+        $file = $request->file('audio');
+        try {
+            $resp = Http::timeout(90)
+                ->attach(
+                    'audio',
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName() ?: 'recording.webm'
+                )
+                ->post("{$baseUrl}/transcribe");
+
+            if (!$resp->successful()) {
+                return response()->json([
+                    'message' => 'تعذّر تحويل الصوت إلى نص حالياً.',
+                ], 502);
+            }
+
+            return response()->json([
+                'text' => (string) ($resp->json('text') ?? ''),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'تعذّر الاتصال بمحرك الصوت المحلي.',
+            ], 503);
+        }
     }
 }

@@ -27,6 +27,12 @@ COPY ai-assistant/requirements.txt /app/requirements.txt
 RUN python3 -m venv /app/.venv \
     && /app/.venv/bin/pip install --no-cache-dir -r /app/requirements.txt
 
+# Pre-download faster-whisper 'base' (~140MB) so offline voice STT works out of the box.
+ENV WHISPER_MODEL=base \
+    WHISPER_CACHE_DIR=/models/whisper
+RUN mkdir -p /models/whisper \
+    && /app/.venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/models/whisper')"
+
 COPY ai-assistant/app /app/app
 COPY ai-assistant/prompts /app/prompts
 

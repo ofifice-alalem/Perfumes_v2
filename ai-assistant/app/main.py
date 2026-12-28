@@ -1,6 +1,7 @@
 import logging
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -11,6 +12,7 @@ from app.config import BASE_DIR, get_active_model, get_ollama_host
 from app.core.base import ClarificationNeeded
 from app.core.registry import list_domains, list_tools
 from app.router import chat_with_data, extract_intent
+from app.stt import transcribe_audio_bytes
 
 
 logging.basicConfig(
@@ -135,4 +137,28 @@ async def chat_endpoint(request: ChatRequest):
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred while processing the request.",
+        )
+
+
+@app.post("/transcribe")
+async def transcribe_endpoint(audio: UploadFile = File(...)):
+    try:
+        raw = await audio.read()
+        if not raw:
+            return {"text": ""}
+
+        filename = (audio.filename or "recording.webm").lower()
+        suffix = ".webm"
+        for ext in (".wav", ".ogg", ".mp3", ".m4a", ".mp4", ".webm"):
+            if filename.endswith(ext):
+                suffix = ext
+                break
+
+        text = await run_in_threadpool(transcribe_audio_bytes, raw, suffix)
+        return {"text": text}
+    except Exception:
+        logger.exception("Unhandled error while transcribing audio")
+        raise HTTPException(
+            status_code=500,
+            detail="An internal error occurred while transcribing audio.",
         )
