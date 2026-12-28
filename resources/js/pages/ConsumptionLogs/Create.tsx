@@ -612,36 +612,39 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
           </div>
         </div>
 
-        {/* ══ Mobile POS Layout (matching PosMobileView style) ══ */}
-        <div className="flex flex-col gap-4 pb-32 lg:hidden dir-rtl">
-          <div className="flex items-center justify-between gap-2 bg-card p-3 rounded-card border border-borderSubtle">
+        {/* ══ Mobile POS Layout ══ */}
+        <div className="flex flex-col gap-3.5 pb-28 lg:hidden dir-rtl">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15">
             <Link
               href={backUrl}
-              className="text-sm font-black text-primary flex items-center gap-1"
+              className="text-xs font-bold text-primary flex items-center gap-1"
             >
               <ChevronRight className="w-4 h-4" />
               <span>رجوع</span>
             </Link>
-            <h1 className="text-base font-black text-foreground">تسجيل استهلاك جديد</h1>
-            <span className="text-xs font-number font-black bg-primary/12 text-primary px-2 py-0.5 rounded-badge">
+            <h1 className="text-sm font-black text-foreground">تسجيل استهلاك جديد</h1>
+            <span className="text-[11px] font-number font-black bg-primary/12 text-primary px-2 py-0.5 rounded-badge modern:rounded-none">
               {cart.length} مواد
             </span>
           </div>
 
           {activeError && (
-            <div className="px-4 py-3 rounded-control bg-destructive/15 border border-destructive/30 text-destructive font-bold text-sm">
+            <div className="px-3.5 py-2.5 rounded-xl modern:rounded-none bg-destructive/15 border border-destructive/30 text-destructive font-bold text-xs">
               {activeError}
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          {/* Clean Segmented Tabs */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl modern:rounded-none bg-black/[0.03] dark:bg-white/[0.04] modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
             <button
               type="button"
               onClick={() => setMobileTab('selector')}
-              className={buttonVariants({
-                variant: mobileTab === 'selector' ? 'dashboard-primary' : 'dashboard-secondary',
-                size: 'dashboard',
-              })}
+              className={cn(
+                'h-9 rounded-lg modern:rounded-none text-xs font-bold transition-colors cursor-pointer',
+                mobileTab === 'selector'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
               اختيار المواد
             </button>
@@ -649,73 +652,119 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
               type="button"
               onClick={() => setMobileTab('cart')}
               className={cn(
-                buttonVariants({
-                  variant: mobileTab === 'cart' ? 'dashboard-primary' : 'dashboard-secondary',
-                  size: 'dashboard',
-                }),
-                'font-number'
+                'h-9 rounded-lg modern:rounded-none text-xs font-bold font-number transition-colors cursor-pointer flex items-center justify-center gap-1.5',
+                mobileTab === 'cart'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              القائمة ({cart.length})
+              <span>القائمة</span>
+              {cart.length > 0 && (
+                <span
+                  className={cn(
+                    'px-1.5 py-0.5 rounded-full modern:rounded-none text-[10px] font-black leading-none',
+                    mobileTab === 'cart'
+                      ? 'bg-white/25 text-primary-foreground'
+                      : 'bg-primary text-primary-foreground'
+                  )}
+                >
+                  {cart.length}
+                </span>
+              )}
             </button>
           </div>
 
           {mobileTab === 'selector' ? (
-            <div className="flex flex-col gap-4 bg-card p-4 rounded-card border border-borderSubtle">
-              <ModernSelect
-                key={productKey}
-                label="المادة التشغيلية"
-                placeholder="اختر المادة التشغيلية..."
-                options={productOptions}
-                defaultValue={selectedProduct?.name ?? ''}
-                onSelect={(val) => {
-                  setValidationError(null);
-                  const p = products.find((pr) => pr.name === val);
-                  setSelProduct(p ? String(p.id) : '');
-                  setSelQty(p && Number(p.stock) >= 1 ? '1' : '');
-                }}
-              />
+            <div className="flex flex-col gap-3 p-3.5 rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-muted-foreground">
+                    المادة التشغيلية
+                  </label>
+                  {selectedProduct && (
+                    <button
+                      type="button"
+                      onClick={resetSelection}
+                      className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-0.5"
+                    >
+                      <X className="w-3 h-3" /> إلغاء
+                    </button>
+                  )}
+                </div>
+                <ModernSelect
+                  compact
+                  key={productKey}
+                  label=""
+                  placeholder="اختر المادة التشغيلية..."
+                  options={productOptions}
+                  defaultValue={selectedProduct?.name ?? ''}
+                  onSelect={(val) => {
+                    setValidationError(null);
+                    const p = products.find((pr) => pr.name === val);
+                    setSelProduct(p ? String(p.id) : '');
+                    setSelQty(p && Number(p.stock) >= 1 ? '1' : '');
+                  }}
+                />
+              </div>
 
               {selectedProduct && (
                 <>
-                  <div className="px-3.5 py-2.5 rounded-control bg-success/12 border border-success/30 text-success text-sm font-bold flex items-center justify-between">
-                    <span>المتاح في المخزون</span>
-                    <span className="font-number font-black">
-                      {formatQuantity(remainingStock)}
-                      {selectedUnitLabel ? ` ${selectedUnitLabel}` : ''}
-                    </span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-muted-foreground mb-1">
+                        الكمية {selectedUnitLabel ? `(${selectedUnitLabel})` : ''}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openPad(
+                            `الكمية${selectedUnitLabel ? ` (${selectedUnitLabel})` : ''}`,
+                            selQty,
+                            handleQtyChange,
+                            remainingStock
+                          )
+                        }
+                        className="spatial-input h-11 w-full rounded-xl modern:rounded-none text-lg font-number font-black text-center text-foreground"
+                      >
+                        {selQty || '0'}
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-muted-foreground mb-1">
+                        المتاح في المخزون
+                      </label>
+                      <div className="h-11 rounded-xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] modern:bg-transparent flex items-center justify-center font-number font-black text-base text-emerald-600 dark:text-emerald-400">
+                        {formatQuantity(remainingStock)}
+                        {selectedUnitLabel && (
+                          <span className="text-[11px] font-bold text-muted-foreground mr-1">
+                            {selectedUnitLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openPad(
-                        `الكمية${selectedUnitLabel ? ` (${selectedUnitLabel})` : ''}`,
-                        selQty,
-                        handleQtyChange,
-                        remainingStock
-                      )
-                    }
-                    className="spatial-input h-16 rounded-control text-2xl font-number font-black text-center text-foreground"
-                  >
-                    {selQty || '0'} {selectedUnitLabel}
-                  </button>
-
-                  <input
-                    type="text"
-                    value={selItemNotes}
-                    onChange={(e) => setSelItemNotes(e.target.value)}
-                    placeholder="ملاحظات الصنف (اختياري)..."
-                    className="spatial-input h-12 rounded-control px-4 text-sm font-bold"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-bold text-muted-foreground mb-1">
+                      ملاحظات الصنف (اختياري)
+                    </label>
+                    <input
+                      type="text"
+                      value={selItemNotes}
+                      onChange={(e) => setSelItemNotes(e.target.value)}
+                      placeholder="ملاحظة عن الاستخدام..."
+                      className="spatial-input h-10 w-full rounded-xl modern:rounded-none px-3 text-xs font-bold"
+                    />
+                  </div>
 
                   <button
                     type="button"
                     onClick={addToCart}
                     disabled={!canAdd}
-                    className="spatial-button h-14 rounded-control font-black text-base flex items-center justify-center gap-2 disabled:opacity-40"
+                    className="spatial-button h-11 rounded-xl modern:rounded-none font-black text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 active:scale-95"
                   >
-                    <Plus className="w-5 h-5" />
+                    <Plus className="w-4 h-4" />
                     <span>إضافة للقائمة</span>
                   </button>
                 </>
@@ -723,71 +772,84 @@ export default function ConsumptionLogsCreate({ products = [], flash, errors }: 
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="ملاحظات عامة على عملية الاستهلاك..."
-                className="spatial-input h-12 rounded-control px-4 text-sm font-bold"
-              />
-
               {cart.length === 0 ? (
-                <div className="p-8 rounded-card bg-card border border-borderSubtle text-center text-muted-foreground font-bold text-sm">
+                <div className="p-8 rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 text-center text-muted-foreground font-bold text-xs">
                   القائمة فارغة
                 </div>
               ) : (
-                cart.map((item) => {
-                  const unitLabel = formatQuantityUnitLabel(item.quantity, item.unit);
-                  return (
-                    <div
-                      key={item.product_id}
-                      className="p-4 rounded-card bg-card border border-borderSubtle flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-black text-foreground truncate">
-                          {item.product_name}
+                <div className="flex flex-col gap-2.5">
+                  {cart.map((item) => {
+                    const unitLabel = formatQuantityUnitLabel(item.quantity, item.unit);
+                    return (
+                      <div
+                        key={item.product_id}
+                        className="rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 overflow-hidden flex flex-col"
+                      >
+                        <div className="px-3.5 py-3 flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-black text-foreground text-sm truncate">
+                              {item.product_name}
+                            </div>
+                            <div className="text-[11px] font-bold text-muted-foreground mt-0.5">
+                              {item.category_name}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(item.product_id)}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
+                            title="حذف من القائمة"
+                            aria-label="حذف من القائمة"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        <div className="text-xs font-bold text-muted-foreground">
-                          {item.category_name}
+
+                        <div className="px-3.5 py-2 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-2 text-xs">
+                          <span className="text-muted-foreground font-bold truncate">
+                            {item.notes || 'بدون ملاحظة'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openPad(
+                                item.product_name,
+                                item.quantity,
+                                (newVal) => updateCartItemQty(item.product_id, newVal, item.stock),
+                                item.stock
+                              )
+                            }
+                            className="px-2.5 py-1 rounded-md modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 font-number font-black text-foreground shrink-0"
+                          >
+                            {formatQuantity(item.quantity)} {unitLabel}
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openPad(
-                              item.product_name,
-                              item.quantity,
-                              (newVal) => updateCartItemQty(item.product_id, newVal, item.stock),
-                              item.stock
-                            )
-                          }
-                          className="px-3 h-10 rounded-control bg-surface-subtle border border-borderSubtle font-number font-black text-sm text-foreground"
-                        >
-                          {formatQuantity(item.quantity)} {unitLabel}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeFromCart(item.product_id)}
-                          className="w-9 h-9 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
-                          title="حذف من القائمة"
-                          aria-label="حذف من القائمة"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1">
+                  ملاحظات عامة (اختياري)
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="ملاحظات عامة على عملية الاستهلاك..."
+                  className="spatial-input h-10 w-full rounded-xl modern:rounded-none px-3 text-xs font-bold"
+                />
+              </div>
 
               <button
                 type="button"
                 onClick={submit}
                 disabled={cart.length === 0 || processing}
-                className="spatial-button h-14 rounded-control font-black text-base flex items-center justify-center gap-2 disabled:opacity-40 mt-2"
+                className="spatial-button h-11 rounded-xl modern:rounded-none font-black text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 active:scale-95"
               >
-                <Check className="w-5 h-5" />
+                <Check className="w-4 h-4" />
                 <span>
                   {processing ? 'جاري الحفظ...' : `تأكيد تسجيل الاستهلاك (${cart.length})`}
                 </span>

@@ -169,102 +169,92 @@ export default function ConsumptionLogsIndex({
             </div>
           )}
 
-          {/* Unified KPI Overview (12-col Grid) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 modern:gap-3">
-            {/* Financial Overview (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col">
+          {/* Editorial Graphic-Design KPI Overview (8 / 4 Split) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Financial Summary (8 cols) */}
+            <div className="lg:col-span-8 flex flex-col">
               <SpatialCard
                 headerDot={false}
                 className="h-full"
-                title="الملخص العام للتشغيلي"
+                title="الملخص المالي للتشغيلي"
                 icon={<Wallet className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
               >
-                <div className="flex flex-col gap-4 modern:gap-3.5 justify-between h-full">
-                  {/* Total Operational Value Hero */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-control bg-primary/8 border border-primary/25">
+                <div className="flex flex-col gap-5 h-full justify-between">
+                  {/* Top Row: Primary Total + Quiet Records Count */}
+                  <div className="flex items-end justify-between gap-4">
                     <div className="flex flex-col gap-1">
-                      <span className="text-xs sm:text-sm font-black text-primary">
-                        القيمة الإجمالية للتشغيلي
+                      <span className="text-xs font-bold text-muted-foreground">
+                        القيمة الإجمالية
                       </span>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-3xl sm:text-4xl modern:text-3xl font-number font-black text-foreground">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-3xl sm:text-4xl font-number font-black tracking-tight text-foreground leading-none">
                           {formatMoney(summary.totalOperationalValue)}
                         </span>
-                        <span className="text-sm font-bold text-primary">{CURRENCY_LABEL}</span>
+                        <span className="text-xs font-bold text-muted-foreground">
+                          {CURRENCY_LABEL}
+                        </span>
                       </div>
                     </div>
-                    <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 border-t sm:border-t-0 sm:border-r border-primary/20 pt-3 sm:pt-0 sm:pr-5">
-                      <span className="text-xs font-bold text-muted-foreground">عمليات الاستهلاك</span>
-                      <span className="text-xl sm:text-2xl font-number font-black text-foreground">
-                        {summary.recordsCount}{' '}
-                        <span className="text-xs font-bold text-muted-foreground">عملية</span>
+
+                    <div className="text-end shrink-0">
+                      <span className="block text-xs font-bold text-muted-foreground mb-1">
+                        العمليات
+                      </span>
+                      <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
+                        {summary.recordsCount}
                       </span>
                     </div>
                   </div>
 
-                  {/* Consumed vs Remaining Cards with Visual Percentage Progress */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 modern:gap-3">
-                    <div className="p-4 rounded-control bg-destructive/8 border border-destructive/25 flex flex-col justify-between gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-8 h-8 rounded-badge bg-destructive/15 text-destructive border border-destructive/25 flex items-center justify-center shrink-0">
-                            <TrendingDown className="w-4 h-4" />
-                          </span>
-                          <span className="text-xs sm:text-sm font-black text-foreground truncate">
-                            القيمة المستهلكة
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-badge bg-destructive text-destructive-foreground font-number text-xs sm:text-sm font-black shrink-0 shadow-xs">
+                  {/* Single Clean Segmented Ratio Bar */}
+                  <div className="flex flex-col gap-2">
+                    <div className="w-full h-2.5 rounded-full modern:rounded-none bg-slate-200 dark:bg-white/[0.1] overflow-hidden flex">
+                      <div
+                        className="h-full bg-slate-800 dark:bg-white/90 modern:bg-primary transition-all duration-500"
+                        style={{ width: `${Math.min(100, Math.max(0, Number(consumedPct)))}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Bottom Ledger: Consumed vs Remaining separated by single hairline */}
+                  <div className="grid grid-cols-2 pt-4 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                    <div className="pe-3 sm:pe-4 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-foreground">
+                          <span className="w-2.5 h-2.5 rounded-full modern:rounded-none bg-slate-800 dark:bg-white/90 modern:bg-primary shrink-0" />
+                          <span>المستهلكة</span>
+                        </span>
+                        <span className="font-number text-xs sm:text-sm font-black text-foreground bg-black/[0.06] dark:bg-white/[0.1] px-2 py-0.5 rounded-md modern:rounded-none">
                           {consumedPct}%
                         </span>
                       </div>
-
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-destructive">
+                        <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
                           {formatMoney(summary.totalConsumedValue)}
                         </span>
                         <span className="text-xs font-bold text-muted-foreground">
                           {CURRENCY_LABEL}
                         </span>
                       </div>
-
-                      <div className="w-full h-2 legacy:rounded-full modern:rounded-badge bg-destructive/15 overflow-hidden">
-                        <div
-                          className="h-full legacy:rounded-full modern:rounded-badge bg-destructive transition-all duration-500"
-                          style={{ width: `${Math.min(100, Math.max(0, Number(consumedPct)))}%` }}
-                        />
-                      </div>
                     </div>
 
-                    <div className="p-4 rounded-control bg-success/8 border border-success/25 flex flex-col justify-between gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-8 h-8 rounded-badge bg-success/15 text-success border border-success/25 flex items-center justify-center shrink-0">
-                            <Wallet className="w-4 h-4" />
-                          </span>
-                          <span className="text-xs sm:text-sm font-black text-foreground truncate">
-                            القيمة المتبقية
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-badge bg-success text-success-foreground font-number text-xs sm:text-sm font-black shrink-0 shadow-xs">
+                    <div className="ps-3 sm:ps-4 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-foreground">
+                          <span className="w-2.5 h-2.5 rounded-full modern:rounded-none bg-slate-300 dark:bg-white/30 shrink-0" />
+                          <span>المتبقية</span>
+                        </span>
+                        <span className="font-number text-xs sm:text-sm font-black text-foreground bg-black/[0.06] dark:bg-white/[0.1] px-2 py-0.5 rounded-md modern:rounded-none">
                           {remainingPct}%
                         </span>
                       </div>
-
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-success">
+                        <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
                           {formatMoney(summary.remainingOperationalValue)}
                         </span>
                         <span className="text-xs font-bold text-muted-foreground">
                           {CURRENCY_LABEL}
                         </span>
-                      </div>
-
-                      <div className="w-full h-2 legacy:rounded-full modern:rounded-badge bg-success/15 overflow-hidden">
-                        <div
-                          className="h-full legacy:rounded-full modern:rounded-badge bg-success transition-all duration-500"
-                          style={{ width: `${Math.min(100, Math.max(0, Number(remainingPct)))}%` }}
-                        />
                       </div>
                     </div>
                   </div>
@@ -272,62 +262,51 @@ export default function ConsumptionLogsIndex({
               </SpatialCard>
             </div>
 
-            {/* Consumed Quantities by Unit (5 cols) */}
-            <div className="lg:col-span-5 flex flex-col">
+            {/* Quantities by Unit Ledger (4 cols) */}
+            <div className="lg:col-span-4 flex flex-col">
               <SpatialCard
                 headerDot={false}
                 className="h-full"
-                title="الكميات المستهلكة حسب وحدة القياس"
-                icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-warning" />}
+                title="الكميات حسب الوحدة"
+                icon={<Package className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
               >
-                <div className="flex flex-col gap-3 justify-center h-full">
-                  {summary.consumedByUnit && summary.consumedByUnit.length > 0 ? (
-                    summary.consumedByUnit.map((entry) => {
+                {summary.consumedByUnit && summary.consumedByUnit.length > 0 ? (
+                  <div className="grid grid-cols-3 lg:flex lg:flex-col lg:justify-center h-full divide-x divide-x-reverse lg:divide-x-0 lg:divide-y divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                    {summary.consumedByUnit.map((entry) => {
                       const unitLabel = formatQuantityUnitLabel(entry.quantity, entry.unit);
                       const hasConsumption = entry.quantity > 0;
                       return (
                         <div
                           key={entry.unit}
-                          className={cn(
-                            'p-4 modern:p-3.5 rounded-control border flex items-center justify-between gap-3 transition-colors',
-                            hasConsumption
-                              ? 'bg-warning/10 border-warning/30'
-                              : 'bg-surface-subtle border-borderSubtle'
-                          )}
+                          className="px-2 py-2 lg:px-0 lg:py-3.5 lg:first:pt-1 lg:last:pb-1 flex flex-col items-center text-center lg:flex-row lg:items-baseline lg:justify-between lg:text-start gap-1 lg:gap-3"
                         >
-                          <div className="min-w-0">
-                            <span className="block text-sm sm:text-base font-black text-foreground truncate">
-                              {getUnitDisplayName(entry.unit)}
-                            </span>
-                            <span className="block text-xs font-bold text-muted-foreground">
-                              إجمالي الاستهلاك
-                            </span>
-                          </div>
-
-                          <div className="flex items-baseline gap-1.5 shrink-0">
+                          <span className="text-[11px] lg:text-sm font-bold text-muted-foreground truncate max-w-full">
+                            {getUnitDisplayName(entry.unit)}
+                          </span>
+                          <div className="flex items-baseline gap-1 lg:gap-1.5 shrink-0">
                             <span
                               className={cn(
-                                'text-2xl sm:text-3xl modern:text-2xl font-number font-black',
-                                hasConsumption ? 'text-warning' : 'text-muted-foreground'
+                                'text-lg sm:text-xl lg:text-2xl font-number font-extrabold leading-none',
+                                hasConsumption ? 'text-foreground' : 'text-muted-foreground/60'
                               )}
                             >
                               {formatQuantity(entry.quantity)}
                             </span>
                             {unitLabel && (
-                              <span className="text-xs sm:text-sm font-bold text-muted-foreground">
+                              <span className="text-[10px] lg:text-[11px] font-bold text-muted-foreground">
                                 {unitLabel}
                               </span>
                             )}
                           </div>
                         </div>
                       );
-                    })
-                  ) : (
-                    <p className="text-sm font-bold text-muted-foreground text-center py-6">
-                      لا توجد وحدات قياس مسجلة حالياً
-                    </p>
-                  )}
-                </div>
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm font-bold text-muted-foreground text-center py-6">
+                    لا توجد وحدات قياس مسجلة حالياً
+                  </p>
+                )}
               </SpatialCard>
             </div>
           </div>
