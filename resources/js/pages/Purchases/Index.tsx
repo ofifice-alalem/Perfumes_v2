@@ -184,7 +184,7 @@ export default function PurchasesIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     فواتير الشراء
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  <p className="hidden sm:block text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
                     سجل وإدارة فواتير الشراء ومتابعة حسابات الموردين
                   </p>
                 </div>
@@ -194,10 +194,10 @@ export default function PurchasesIndex({
                 href="/purchases/create"
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>فاتورة شراء جديدة</span>
               </Link>
             </div>
@@ -215,8 +215,8 @@ export default function PurchasesIndex({
           )}
 
           {/* Header Action Bar: Tabs & Filter Button */}
-          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-3 modern:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => switchTab('active')}
@@ -225,10 +225,10 @@ export default function PurchasesIndex({
                     variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                الفواتير النشطة ({activeCount})
+                النشطة ({activeCount})
               </button>
               <button
                 type="button"
@@ -238,21 +238,24 @@ export default function PurchasesIndex({
                     variant: activeTab === 'deleted' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                الفواتير الملغاة ({deletedCount})
+                الملغاة ({deletedCount})
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
+            <div className="flex items-center gap-2">
               {hasFilter && (
                 <button
                   type="button"
                   onClick={resetFilter}
-                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                    '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                  )}
                 >
-                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <RotateCcw className="w-4 h-4" />
                   <span>إعادة تعيين</span>
                 </button>
               )}
@@ -261,18 +264,16 @@ export default function PurchasesIndex({
                 type="button"
                 onClick={() => setFilterDrawerOpen(true)}
                 className={cn(
-                  'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base modern:text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                  'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
                   hasFilter
                     ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
-                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
                 )}
               >
-                <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </span>
+                <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
                 <span>تصفية المشتريات</span>
                 {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                  <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                     {activeFilterCount}
                   </span>
                 )}
@@ -282,12 +283,13 @@ export default function PurchasesIndex({
 
           {/* Purchases Table / Cards */}
           <SpatialCard
+            headerDot={false}
             title={
               activeTab === 'active'
                 ? `الفواتير النشطة (${purchases.total})`
                 : `الفواتير الملغاة (${purchases.total})`
             }
-            icon={<ShoppingCart className="w-5 h-5 text-primary" />}
+            icon={<ShoppingCart className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             {displayPurchases.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">

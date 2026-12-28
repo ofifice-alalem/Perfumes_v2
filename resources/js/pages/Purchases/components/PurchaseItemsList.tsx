@@ -81,8 +81,8 @@ export function PurchaseItemsList({ items }: PurchaseItemsListProps) {
         </DashboardDataTable>
       </div>
 
-      {/* Mobile Cards */}
-      <div className="flex flex-col gap-3 lg:hidden">
+      {/* Mobile Cards: clean unified KPI-style card */}
+      <div className="flex flex-col gap-3 py-1 lg:hidden">
         {items.map((item) => {
           const unitLabel = formatQuantityUnitLabel(
             item.quantity,
@@ -91,23 +91,23 @@ export function PurchaseItemsList({ items }: PurchaseItemsListProps) {
           return (
             <div
               key={item.id}
-              className="flex flex-col gap-2.5 p-4 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle"
+              className="rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 px-4 py-3.5 flex flex-col gap-2.5"
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-black text-foreground text-base truncate">
+              <div className="flex items-start justify-between gap-3">
+                <span className="font-black text-foreground text-sm sm:text-base truncate">
                   {item.product.name}
                 </span>
-                <span className="font-number font-black text-foreground text-lg whitespace-nowrap">
+                <span className="font-number font-extrabold text-primary modern:text-[#0270ab] dark:modern:text-[#2ab4f5] text-base shrink-0 leading-none">
                   {formatMoney(item.line_total)}{' '}
-                  <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                  <span className="text-[10px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                 </span>
               </div>
-              <div className="flex items-center gap-3 flex-wrap text-xs">
-                <span className="font-number font-bold text-foreground">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 pt-2">
+                <span className="font-number text-foreground">
                   الكمية: {formatQuantity(item.quantity)}
                   {unitLabel ? ` ${unitLabel}` : ''}
                 </span>
-                <span className="font-number font-bold text-muted-foreground">
+                <span className="font-number shrink-0">
                   سعر الوحدة: {formatMoney(item.unit_cost)} {CURRENCY_LABEL}
                 </span>
               </div>
