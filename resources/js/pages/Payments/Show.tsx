@@ -67,7 +67,7 @@ const INVOICE_STATUS_META: Record<string, { label: string; cls: string }> = {
 };
 
 const ROW_SURFACE_CLS =
-  'flex items-center justify-between gap-3 p-4 modern:p-3.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle border modern:border-borderSubtle';
+  'flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-control modern:rounded-none legacy:bg-black/[0.025] dark:legacy:bg-white/[0.04] legacy:border-slate-300/75 dark:legacy:border-white/[0.12] modern:bg-transparent border modern:border-black/15 dark:modern:border-white/15';
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -106,51 +106,40 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
       <div className="flex flex-col gap-5 modern:gap-4 pb-32 lg:pb-8">
         {/* Header Section */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+            <div className="flex items-center gap-2.5 w-full lg:w-auto pb-2 lg:pb-0">
               <Link
                 href={backUrl}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                  'flex-1 lg:flex-none !h-9 !px-3 gap-1.5 justify-center lg:w-9 lg:px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
                 )}
                 title="رجوع"
                 aria-label="رجوع"
               >
-                <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span className="lg:hidden text-xs font-bold">رجوع</span>
               </Link>
 
-              <div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
-                    تفاصيل دفعة الزبون
-                  </h1>
-                  <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-base modern:text-sm">
-                    #{payment.id}
-                  </span>
-                  {isSoftDeleted && (
-                    <span className="text-sm font-black px-3 py-1 rounded-badge bg-destructive/15 text-destructive border border-destructive/30">
-                      ملغية / محذوفة
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
-                  {payment.customer?.name ?? 'زبون نقدي'}
-                </p>
-              </div>
+              <span className="h-9 px-3.5 inline-flex items-center rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none shrink-0">
+                #{payment.id}
+              </span>
+
+              {isSoftDeleted && (
+                <span className="h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none bg-destructive/15 text-destructive border border-destructive/30 shrink-0">
+                  ملغية
+                </span>
+              )}
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
               {payment.invoice && (
                 <Link
                   href={`/invoices/${payment.invoice.id}`}
-                  className={cn(
-                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                    'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm font-number'
-                  )}
+                  className="inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-slate-100/80 dark:bg-white/[0.06] modern:bg-transparent dark:modern:bg-transparent text-slate-800 dark:text-slate-100 border border-slate-300/80 dark:border-white/[0.14] modern:border-black/15 dark:modern:border-white/20 hover:border-primary/60 hover:text-primary transition-colors font-number"
                 >
-                  <FileText className="w-4 h-4" />
-                  <span>عرض الفاتورة #{invoiceDisplayNumber}</span>
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span className="truncate">الفاتورة #{invoiceDisplayNumber}</span>
                 </Link>
               )}
 
@@ -163,12 +152,9 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
                     trigger={
                       <button
                         type="button"
-                        className={cn(
-                          buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
-                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
-                        )}
+                        className="w-full inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-emerald-500/10 modern:bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-colors cursor-pointer active:scale-95"
                       >
-                        <RotateCcw className="w-4 h-4" />
+                        <RotateCcw className="w-4 h-4 shrink-0" />
                         <span>استعادة</span>
                       </button>
                     }
