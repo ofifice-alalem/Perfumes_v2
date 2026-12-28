@@ -7,7 +7,7 @@ export function formatMoney(value: string | number, fractionDigits = 2): string 
   const num = typeof value === 'number' ? value : parseFloat(value);
   if (isNaN(num)) return '0';
   return num.toLocaleString('en-US', {
-    minimumFractionDigits: fractionDigits,
+    minimumFractionDigits: 0,
     maximumFractionDigits: fractionDigits,
   });
 }

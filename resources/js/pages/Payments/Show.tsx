@@ -149,6 +149,7 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
                     title="استعادة الدفعة"
                     description="هل أنت متأكد من استعادة هذه الدفعة؟ سيتم تحديث رصيد العميل تلقائياً."
                     onConfirm={() => router.post(`/payments/${payment.id}/restore`)}
+                    wrapperClassName={!payment.invoice ? 'col-span-2 sm:col-span-1' : 'w-full sm:w-auto'}
                     trigger={
                       <button
                         type="button"
@@ -166,15 +167,13 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
                     badge={`#${payment.id}`}
                     description="هل أنت متأكد من حذف هذه الدفعة؟ سيتم إعادة احتساب رصيد العميل والفاتورة المرتبطة تلقائياً."
                     onConfirm={() => router.delete(`/payments/${payment.id}`)}
+                    wrapperClassName={!payment.invoice ? 'col-span-2 sm:col-span-1' : 'w-full sm:w-auto'}
                     trigger={
                       <button
                         type="button"
-                        className={cn(
-                          buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard' }),
-                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm modern:shadow-sm'
-                        )}
+                        className="w-full inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/70 bg-rose-500/5 dark:bg-rose-500/10 transition-colors cursor-pointer active:scale-95"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4 shrink-0" />
                         <span>حذف الدفعة</span>
                       </button>
                     }
@@ -196,62 +195,44 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
           </div>
         )}
 
-        {/* Summary KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3">
-          <div className="p-5 modern:p-4 rounded-card bg-success/10 border border-success/30 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs modern:text-sm font-black text-success uppercase tracking-wider modern:tracking-normal">
-                مبلغ الدفعة
-              </span>
-              <Wallet className="w-5 h-5 text-success" />
-            </div>
-            <span className="text-2xl sm:text-3xl modern:text-2xl font-number font-black text-success">
+        {/* Summary KPI Strip — unified 2x2 / 4x1 */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-white/90 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent">
+          <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+            <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+              مبلغ الدفعة
+            </span>
+            <span className="text-lg sm:text-2xl font-number font-extrabold text-emerald-600 dark:text-emerald-400 modern:text-success leading-none">
               {formatMoney(payment.amount)}{' '}
-              <span className="text-sm font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+              <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
             </span>
           </div>
 
-          <SpatialCard hideHeader>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
-                  وسيلة الدفع
-                </span>
-                <CreditCard className="w-5 h-5 text-primary" />
-              </div>
-              <span className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
-                {payment.payment_method?.name ?? '—'}
-              </span>
-            </div>
-          </SpatialCard>
+          <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+            <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+              وسيلة الدفع
+            </span>
+            <span className="text-base sm:text-xl font-black text-foreground leading-none">
+              {payment.payment_method?.name ?? '—'}
+            </span>
+          </div>
 
-          <SpatialCard hideHeader>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
-                  الموظف
-                </span>
-                <User className="w-5 h-5 text-info" />
-              </div>
-              <span className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
-                {payment.user?.name ?? '—'}
-              </span>
-            </div>
-          </SpatialCard>
+          <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+            <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+              الموظف
+            </span>
+            <span className="text-base sm:text-xl font-black text-foreground leading-none truncate block">
+              {payment.user?.name ?? '—'}
+            </span>
+          </div>
 
-          <SpatialCard hideHeader>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs modern:text-sm font-bold text-muted-foreground">
-                  تاريخ السداد
-                </span>
-                <Calendar className="w-5 h-5 text-warning" />
-              </div>
-              <span className="text-base sm:text-lg modern:text-base font-number font-black text-foreground dir-ltr text-right">
-                {formatDateTime(payment.created_at)}
-              </span>
-            </div>
-          </SpatialCard>
+          <div className="p-3.5 sm:p-4">
+            <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+              تاريخ السداد
+            </span>
+            <span className="text-xs sm:text-base font-number font-extrabold text-foreground dir-ltr inline-block leading-snug">
+              {formatDateTime(payment.created_at)}
+            </span>
+          </div>
         </div>
 
         {/* Details Section */}
@@ -283,7 +264,7 @@ export default function PaymentsShow({ payment, canManagePayments = false, flash
                     </InfoRow>
                   )}
 
-                  <InfoRow label="إجمالي ديون العميل الحالية">
+                  <InfoRow label="إجمالي الديون">
                     <span
                       className={cn(
                         'text-lg sm:text-xl modern:text-lg font-number font-black',
