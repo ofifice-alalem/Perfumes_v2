@@ -213,39 +213,37 @@ export default function PurchaseReturnsShow({
           {/* Header Top Bar */}
           <SpatialCard hideHeader>
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4">
-              <div className="flex items-center justify-between lg:justify-start gap-2.5 flex-wrap pb-2 lg:pb-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3.5 py-1.5 rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none">
-                    #{ret.id}
-                  </span>
-                  {isCancelled ? (
-                    <span className="text-xs sm:text-sm font-black px-3 py-1.5 rounded-badge modern:rounded-none bg-destructive/15 border border-destructive/30 text-destructive">
-                      ملغي
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        'text-xs sm:text-sm font-black px-3 py-1.5 rounded-badge modern:rounded-none',
-                        recoveryClass[ret.recovery_status]
-                      )}
-                    >
-                      {recoveryLabel[ret.recovery_status]}
-                    </span>
-                  )}
-                </div>
-
+              <div className="flex items-center gap-2.5 w-full lg:w-auto pb-2 lg:pb-0">
                 <Link
                   href={backUrl}
                   className={cn(
                     buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                    'flex-1 lg:flex-none justify-center !h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+                    'flex-1 lg:flex-none !h-9 !px-3 gap-1.5 justify-center lg:w-9 lg:px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
                   )}
                   title="رجوع لمرتجعات الشراء"
                   aria-label="رجوع لمرتجعات الشراء"
                 >
-                  <ArrowRight className="w-4 h-4" />
-                  <span>رجوع</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                  <span className="lg:hidden text-xs font-bold">رجوع</span>
                 </Link>
+
+                <span className="h-9 px-3.5 inline-flex items-center rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none shrink-0">
+                  #{ret.id}
+                </span>
+                {isCancelled ? (
+                  <span className="h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none bg-destructive/15 border border-destructive/30 text-destructive shrink-0">
+                    ملغي
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      'h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none shrink-0',
+                      recoveryClass[ret.recovery_status]
+                    )}
+                  >
+                    {recoveryLabel[ret.recovery_status]}
+                  </span>
+                )}
               </div>
 
               {canManageReturns && (

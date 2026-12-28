@@ -45,14 +45,17 @@ class PurchaseReturnController extends Controller
         $isCash     = $supplierId === 1;
 
         if ($isCash) {
-            $products = Product::orderBy('name')->get(['id', 'name', 'stock']);
+            $products = Product::with(['category:id,name,unit'])
+                ->orderBy('name')
+                ->get(['id', 'name', 'stock', 'category_id', 'qrcode']);
         } else {
             // Only products purchased from this supplier
-            $products = Product::whereHas('purchaseItems', function ($q) use ($supplierId) {
-                $q->whereHas('purchase', fn($q) => $q->where('supplier_id', $supplierId));
-            })
-            ->orderBy('name')
-            ->get(['id', 'name', 'stock']);
+            $products = Product::with(['category:id,name,unit'])
+                ->whereHas('purchaseItems', function ($q) use ($supplierId) {
+                    $q->whereHas('purchase', fn($q) => $q->where('supplier_id', $supplierId));
+                })
+                ->orderBy('name')
+                ->get(['id', 'name', 'stock', 'category_id', 'qrcode']);
         }
 
         return Inertia::render('PurchaseReturns/Create', [
