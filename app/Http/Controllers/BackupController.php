@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\PermissionRegistrar;
@@ -14,6 +16,17 @@ use ZipArchive;
 
 class BackupController extends Controller
 {
+    /**
+     * جداول الاشتراك والأجهزة لا تُنسخ بياناتها في النسخة الاحتياطية،
+     * وتُفرَّغ بعد الاستعادة حتى تُجلب وتُتحقّق مباشرةً من منظومة الاشتراكات السحابية.
+     */
+    private const SUBSCRIPTION_TABLES = [
+        'remote_subscriptions',
+        'executed_commands',
+        'lan_devices',
+        'lan_device_role',
+    ];
+
     private string $backupDir;
 
     public function __construct()
@@ -98,6 +111,11 @@ class BackupController extends Controller
                 $createSql = array_values($createRow)[1];
                 fwrite($handle, "DROP TABLE IF EXISTS `{$table}`;\n");
                 fwrite($handle, $createSql . ";\n\n");
+
+                if (in_array($table, self::SUBSCRIPTION_TABLES, true)) {
+                    fwrite($handle, "-- Data intentionally excluded for subscription table: {$table}\n\n");
+                    continue;
+                }
 
                 $count = (int) $pdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
                 if ($count > 0) {
@@ -189,6 +207,18 @@ class BackupController extends Controller
             }
 
             $this->restoreLargeSQL($sqlFile);
+
+            // ترقية أي نسخة احتياطية قديمة تلقائياً إلى أحدث بنية جداول
+            Artisan::call('migrate', ['--force' => true]);
+
+            // تفريغ جداول الاشتراك والأجهزة بعد الاستعادة لضمان جلبها من Cloud-Subscription فقط
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+            foreach (self::SUBSCRIPTION_TABLES as $subTable) {
+                if (Schema::hasTable($subTable)) {
+                    DB::table($subTable)->truncate();
+                }
+            }
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
             Cache::flush();
             app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -326,6 +356,14 @@ class BackupController extends Controller
     {
         $pdo = DB::connection()->getPdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+
+        // حذف كل الجداول الحالية أولاً لتجنّب بقاء جداول أحدث لا توجد في النسخة القديمة
+        $existingTables = $pdo
+            ->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+            ->fetchAll(\PDO::FETCH_COLUMN);
+        foreach ($existingTables as $table) {
+            $pdo->exec("DROP TABLE IF EXISTS `{$table}`");
+        }
 
         $handle = fopen($sqlFile, 'r');
         if (!$handle) {
