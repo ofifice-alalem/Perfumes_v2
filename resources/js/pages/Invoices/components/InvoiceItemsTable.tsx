@@ -144,34 +144,34 @@ export function InvoiceItemsTable({
         </DashboardDataTable>
       </div>
 
-      {/* Mobile Cards */}
-      <div className="flex flex-col gap-3.5 lg:hidden">
+      {/* Mobile Cards: unified clean layout across themes */}
+      <div className="flex flex-col gap-3 py-1 lg:hidden">
         {groupedItems.map((g) => (
           <div
             key={g.key}
-            className="rounded-card border border-borderSubtle bg-card overflow-hidden p-4 flex flex-col gap-3"
+            className="rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 px-4 py-3.5 flex flex-col gap-2.5"
           >
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-black text-foreground text-base truncate">{g.name}</span>
-              <span className="font-number font-black text-primary text-lg shrink-0">
+            <div className="flex items-start justify-between gap-3">
+              <span className="font-black text-foreground text-sm sm:text-base truncate">{g.name}</span>
+              <span className="font-number font-extrabold text-primary modern:text-[#0270ab] dark:modern:text-[#2ab4f5] text-base shrink-0 leading-none">
                 {formatAmount(g.total)}{' '}
-                <span className="text-xs font-bold text-muted-foreground">{currencyLabel}</span>
+                <span className="text-[10px] font-bold text-muted-foreground">{currencyLabel}</span>
               </span>
             </div>
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="font-bold text-foreground bg-surface-subtle border border-borderSubtle px-2.5 py-1 rounded-badge">
-                {SALE_TYPE_LABEL[g.sale_type] ?? g.sale_type}
-              </span>
-              {g.size_label && (
-                <span className="font-black text-primary bg-primary/10 border border-primary/25 px-2.5 py-1 rounded-badge">
-                  {g.size_label}
-                </span>
-              )}
-              <span className="px-2.5 py-1 rounded-badge font-number font-black bg-surface-elevated border border-borderSubtle text-foreground">
-                العدد: {g.displayCount}
-              </span>
-              <span className="font-number font-bold text-muted-foreground ms-auto">
-                السعر: {formatAmount(g.unit_price)} {currencyLabel}
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground border-t border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 pt-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span>{SALE_TYPE_LABEL[g.sale_type] ?? g.sale_type}</span>
+                {g.size_label && (
+                  <>
+                    <span>·</span>
+                    <span className="text-foreground">{g.size_label}</span>
+                  </>
+                )}
+                <span>·</span>
+                <span className="font-number text-foreground">العدد: {g.displayCount}</span>
+              </div>
+              <span className="font-number shrink-0">
+                {formatAmount(g.unit_price)} {currencyLabel}
               </span>
             </div>
           </div>

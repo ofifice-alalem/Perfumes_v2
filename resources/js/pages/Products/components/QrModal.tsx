@@ -1525,17 +1525,6 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                     <div className="flex items-center gap-2.5 w-full sm:w-auto">
                         <button
                             type="button"
-                            onClick={handlePrint}
-                            className={cn(
-                                buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                                'flex-1 sm:flex-initial cursor-pointer'
-                            )}
-                            title="فتح نافذة طباعة المتصفح التقليدية"
-                        >
-                            <span>{isBulk ? `طباعة المتصفح (${items.length})` : 'طباعة المتصفح'}</span>
-                        </button>
-                        <button
-                            type="button"
                             onClick={handleNodePrint}
                             disabled={printingNode}
                             className={cn(

@@ -94,7 +94,7 @@ export function InvoiceTransactionList({
                 {rec.user?.name ?? '—'}
               </td>
               <td className="p-4 modern:px-4 modern:py-3.5 text-center whitespace-nowrap">
-                <span className="px-3 py-1.5 modern:px-2.5 modern:py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-sm font-number font-black text-foreground">
+                <span className="px-3 py-1.5 rounded-badge bg-surface-subtle border border-borderSubtle modern:p-0 modern:rounded-none modern:bg-transparent modern:border-0 text-sm font-number font-black text-foreground modern:text-muted-foreground">
                   {formatShortDate(rec.created_at)}
                 </span>
               </td>
@@ -107,10 +107,7 @@ export function InvoiceTransactionList({
                     trigger={
                       <button
                         type="button"
-                        className={cn(
-                          buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard-sm' }),
-                          'modern:h-9 modern:px-3.5 modern:text-sm modern:font-bold modern:shadow-sm'
-                        )}
+                        className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-sm font-bold rounded-control modern:rounded-none border border-destructive/25 text-destructive/90 hover:text-destructive hover:bg-destructive/10 hover:border-destructive/50 bg-transparent transition-colors cursor-pointer active:scale-95"
                       >
                         <Trash2 className="w-4 h-4" />
                         <span>{deleteButtonLabel}</span>
@@ -124,33 +121,33 @@ export function InvoiceTransactionList({
         </DashboardDataTable>
       </div>
 
-      {/* Mobile Cards */}
-      <div className="flex flex-col gap-3.5 lg:hidden">
+      {/* Mobile Cards: unified clean layout across themes */}
+      <div className="flex flex-col gap-3 py-1 lg:hidden">
         {records.map((rec) => (
           <div
             key={rec.id}
-            className="rounded-card border border-borderSubtle bg-card overflow-hidden"
+            className="rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 overflow-hidden"
           >
-            <div className="px-4 py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between">
-              <span className="font-black text-base text-foreground">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-2">
+              <span className="font-black text-sm text-foreground truncate">
                 {rec.payment_method.name}
               </span>
-              <span className={cn('font-number font-black text-lg', amountColorClass)}>
+              <span className={cn('font-number font-extrabold text-base shrink-0', amountColorClass)}>
                 {formatAmount(rec.amount)}{' '}
-                <span className="text-xs font-bold text-muted-foreground">{currencyLabel}</span>
+                <span className="text-[10px] font-bold text-muted-foreground">{currencyLabel}</span>
               </span>
             </div>
 
-            <div className="flex flex-col divide-y divide-borderSubtle px-4 text-sm">
-              <div className="flex items-center justify-between py-2.5">
+            <div className="flex flex-col divide-y divide-slate-100 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10 px-4 text-xs">
+              <div className="flex items-center justify-between py-2.5 gap-2">
                 <span className="font-bold text-muted-foreground">ملاحظة</span>
-                <span className="font-bold text-foreground">{rec.notes ?? '—'}</span>
+                <span className="font-bold text-foreground truncate">{rec.notes ?? '—'}</span>
               </div>
-              <div className="flex items-center justify-between py-2.5">
+              <div className="flex items-center justify-between py-2.5 gap-2">
                 <span className="font-bold text-muted-foreground">الموظف</span>
-                <span className="font-bold text-foreground">{rec.user?.name ?? '—'}</span>
+                <span className="font-bold text-foreground truncate">{rec.user?.name ?? '—'}</span>
               </div>
-              <div className="flex items-center justify-between py-2.5">
+              <div className="flex items-center justify-between py-2.5 gap-2">
                 <span className="font-bold text-muted-foreground">التاريخ</span>
                 <span className="font-number font-bold text-foreground">
                   {formatShortDate(rec.created_at)}
@@ -159,7 +156,7 @@ export function InvoiceTransactionList({
             </div>
 
             {canDelete && (
-              <div className="px-4 py-3 border-t border-borderSubtle bg-surface-subtle">
+              <div className="px-4 py-3 border-t border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
                 <DeleteModal
                   onConfirm={() =>
                     router.delete(`${deleteEndpointPrefix}/${rec.id}`, { preserveScroll: true })
@@ -167,12 +164,9 @@ export function InvoiceTransactionList({
                   trigger={
                     <button
                       type="button"
-                      className={cn(
-                        buttonVariants({ variant: 'dashboard-destructive-solid', size: 'dashboard' }),
-                        'w-full justify-center modern:h-10 modern:text-sm modern:shadow-sm'
-                      )}
+                      className="w-full h-9 inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-control modern:rounded-none border border-destructive/25 text-destructive/90 hover:text-destructive hover:bg-destructive/10 hover:border-destructive/50 bg-transparent transition-colors cursor-pointer active:scale-95"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                       <span>{deleteButtonLabel}</span>
                     </button>
                   }

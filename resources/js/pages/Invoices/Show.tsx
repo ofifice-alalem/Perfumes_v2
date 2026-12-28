@@ -304,79 +304,61 @@ export default function InvoicesShow({
   return (
     <>
       <AppShell pageTitle={`فاتورة #${invoice.invoice_number || invoice.id}`}>
-        <div className="flex flex-col gap-5 modern:gap-4 pb-32 lg:pb-8">
+        <div className="flex flex-col gap-4 modern:gap-3.5 pb-28 lg:pb-8">
           {/* Header Top Bar */}
           <SpatialCard hideHeader>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+              <div className="flex items-center gap-2.5 w-full lg:w-auto pb-2 lg:pb-0">
                 <Link
                   href={backUrl}
                   className={cn(
                     buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                    'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                    'flex-1 lg:flex-none !h-9 !px-3 gap-1.5 justify-center lg:w-9 lg:px-0 shrink-0 modern:rounded-none modern:shadow-none modern:bg-transparent'
                   )}
                   title="رجوع"
                   aria-label="رجوع"
                 >
-                  <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                  <span className="lg:hidden text-xs font-bold">رجوع</span>
                 </Link>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="px-4 py-1.5 modern:px-3.5 modern:py-1.5 rounded-control bg-primary text-primary-foreground font-number font-black text-lg sm:text-xl modern:text-lg shadow-sm">
-                    #{invoice.invoice_number || invoice.id}
-                  </span>
-                  <span
-                    className={cn(
-                      'text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge border',
-                      statusClass[invoice.payment_status]
-                    )}
-                  >
-                    {statusLabel[invoice.payment_status]}
-                  </span>
-                  {isCancelled && (
-                    <span className="text-sm sm:text-base modern:text-sm font-black px-3.5 py-1.5 modern:px-3 modern:py-1 rounded-badge bg-destructive/15 border border-destructive/30 text-destructive">
-                      ملغية
-                    </span>
+                <span className="h-9 px-3.5 inline-flex items-center rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-base sm:text-lg shadow-sm modern:shadow-none shrink-0">
+                  #{invoice.invoice_number || invoice.id}
+                </span>
+
+                <span
+                  className={cn(
+                    'h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none border shrink-0',
+                    statusClass[invoice.payment_status]
                   )}
-                </div>
+                >
+                  {statusLabel[invoice.payment_status]}
+                </span>
+                {isCancelled && (
+                  <span className="h-9 px-3 inline-flex items-center text-xs sm:text-sm font-black rounded-badge modern:rounded-none bg-destructive/15 border border-destructive/30 text-destructive shrink-0">
+                    ملغية
+                  </span>
+                )}
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleNodeDirectPrint}
                   disabled={printingNode}
-                  className={cn(
-                    buttonVariants({ variant: 'dashboard-success-solid', size: 'dashboard' }),
-                    'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
-                  )}
+                  className="inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-primary hover:bg-primary/90 text-primary-foreground border border-primary transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
                 >
-                  <Zap className="w-5 h-5 modern:w-4 modern:h-4" />
-                  <span>{printingNode ? 'جاري الطباعة...' : 'طباعة فورية (Node)'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDirectPrint}
-                  className={cn(
-                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                    'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
-                  )}
-                >
-                  <Printer className="w-5 h-5 modern:w-4 modern:h-4" />
-                  <span>طباعة المتصفح</span>
+                  <Printer className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{printingNode ? 'جاري الطباعة...' : 'طباعة'}</span>
                 </button>
 
                 {!isCancelled && (
                   <Link
                     href={`/invoices/${invoice.id}/edit`}
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-                      'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
-                    )}
+                    className="inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-slate-100/80 dark:bg-white/[0.06] modern:bg-transparent dark:modern:bg-transparent text-slate-800 dark:text-slate-100 border border-slate-300/80 dark:border-white/[0.14] modern:border-black/15 dark:modern:border-white/20 hover:border-primary/60 hover:text-primary transition-colors cursor-pointer active:scale-95"
                   >
-                    <Edit className="w-5 h-5 modern:w-4 modern:h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>تعديل</span>
                   </Link>
                 )}
@@ -386,15 +368,13 @@ export default function InvoicesShow({
                     title="استعادة الفاتورة"
                     description="هل أنت متأكد من استعادة هذه الفاتورة؟ سيتم استعادة الدفعات والتسويات المرتبطة بها."
                     onConfirm={() => router.post(`/invoices/${invoice.id}/restore`)}
+                    wrapperClassName="w-full sm:w-auto"
                     trigger={
                       <button
                         type="button"
-                        className={cn(
-                          buttonVariants({ variant: 'dashboard-success', size: 'dashboard' }),
-                          'flex-1 sm:flex-none justify-center modern:h-11 modern:px-4 modern:text-sm'
-                        )}
+                        className="w-full inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-bold rounded-control modern:rounded-none bg-emerald-500/10 modern:bg-transparent text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-colors cursor-pointer active:scale-95"
                       >
-                        <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                        <RotateCcw className="w-4 h-4 shrink-0" />
                         <span>استعادة</span>
                       </button>
                     }
@@ -450,59 +430,59 @@ export default function InvoicesShow({
                 </div>
               </div>
 
-              {/* Financial Totals Grid */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 modern:gap-3">
-                <div className="p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+              {/* Financial Totals Grid — unified 2x2 / 4x1 KPI strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-200/80 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-slate-50/70 dark:bg-white/[0.03] modern:bg-transparent dark:modern:bg-transparent">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     الإجمالي
                   </span>
-                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-foreground">
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
                     {fmt(invoice.total)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className="p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المدفوع
                   </span>
-                  <span className="text-xl sm:text-2xl modern:text-xl font-number font-black text-success">
+                  <span className="text-lg sm:text-2xl font-number font-extrabold text-emerald-600 dark:text-emerald-400 modern:text-success leading-none">
                     {fmt(invoice.paid_amount)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className="p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4 border-e border-slate-200/70 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     المتبقي
                   </span>
                   <span
                     className={cn(
-                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
-                      due > 0 ? 'text-warning' : 'text-muted-foreground'
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
+                      due > 0 ? 'text-amber-600 dark:text-amber-400 modern:text-warning' : 'text-muted-foreground'
                     )}
                   >
                     {fmt(invoice.due_amount)}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
 
-                <div className="p-4 modern:p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-1">
-                  <span className="text-xs modern:text-sm font-bold text-muted-foreground">
+                <div className="p-3.5 sm:p-4">
+                  <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
                     دين العميل الحالي
                   </span>
                   <span
                     className={cn(
-                      'text-xl sm:text-2xl modern:text-xl font-number font-black',
+                      'text-lg sm:text-2xl font-number font-extrabold leading-none',
                       customerDebt > 0
-                        ? 'text-warning'
+                        ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
                         : customerDebt < 0
                           ? 'text-info'
                           : 'text-muted-foreground'
                     )}
                   >
                     {fmt(invoice.customer?.total_debt ?? '0')}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                   </span>
                 </div>
               </div>
@@ -523,7 +503,7 @@ export default function InvoicesShow({
           )}
 
           {/* Segmented Tabs */}
-          <div className="flex flex-wrap gap-2 p-1.5 rounded-control bg-surface-subtle border border-borderSubtle">
+          <div className="grid grid-cols-2 sm:flex gap-1.5 p-1.5 rounded-control modern:rounded-none bg-surface-subtle modern:bg-transparent border border-borderSubtle">
             {tabs.map((t) => {
               const isActive = activeTab === t.key;
               return (
@@ -532,10 +512,10 @@ export default function InvoicesShow({
                   type="button"
                   onClick={() => setActiveTab(t.key)}
                   className={cn(
-                    'flex-1 min-w-[130px] px-5 py-2.5 modern:py-2 rounded-control font-black modern:font-bold text-sm sm:text-base modern:text-sm transition-all whitespace-nowrap border cursor-pointer',
+                    'sm:flex-1 px-3 py-2 rounded-control modern:rounded-none font-bold text-xs sm:text-sm transition-all whitespace-nowrap border cursor-pointer',
                     isActive
-                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                      : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm modern:shadow-none'
+                      : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card modern:hover:bg-white/[0.04]'
                   )}
                 >
                   {t.label}
