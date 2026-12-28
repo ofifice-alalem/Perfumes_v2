@@ -6,7 +6,7 @@ import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { buttonVariants } from '@/components/ui/button';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 import {
   Plus,
@@ -374,7 +374,7 @@ export default function InvoicesIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards: unified predictable layout across both themes (legacy rounded vs modern flat 0px) */}
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
                 <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {displayInvoices.map((inv) => {
                     const dueNum = parseFloat(inv.due_amount) || 0;
@@ -388,81 +388,42 @@ export default function InvoicesIndex({
                           : 'آجلة';
 
                     return (
-                      <div
+                      <MobileRecordCard
                         key={inv.id}
-                        className={cn(
-                          'rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] dark:shadow-none overflow-hidden',
-                          'modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 modern:shadow-none',
-                          dueNum > 0 && 'border-s-[3px] border-s-warning',
-                          inv.deleted_at && 'opacity-60'
-                        )}
-                      >
-                        {/* Top row: Customer & Seller + Date & Status */}
-                        <div className="px-4 py-3.5 border-b border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-sm text-foreground truncate">
-                                {inv.customer?.name ?? 'زبون نقدي'}
-                              </span>
-                              <span className="text-[10px] font-bold text-muted-foreground shrink-0">
-                                {statusLabel}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-number font-bold text-muted-foreground">
-                              <span>#{inv.invoice_number || inv.id}</span>
-                              {inv.user?.name && (
-                                <>
-                                  <span>·</span>
-                                  <span className="truncate text-foreground/75">{inv.user.name}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          <span className="text-xs font-number font-extrabold text-foreground/85 shrink-0 pt-0.5">
-                            {fmtDate(inv.created_at)}
-                          </span>
-                        </div>
-
-                        {/* Middle row: unified 3-column KPI strip */}
-                        <div className="grid grid-cols-3">
-                          <div className="px-4 py-3.5 border-e border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
-                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">الفاتورة</span>
-                            <span className="font-number font-extrabold text-sm text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
-                              {fmt(inv.total)}
-                            </span>
-                          </div>
-                          <div className="px-4 py-3.5 border-e border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
-                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">المدفوع</span>
-                            <span className="font-number font-extrabold text-sm text-emerald-600 dark:text-emerald-400 modern:text-success leading-none">
-                              {fmt(inv.paid_amount)}
-                            </span>
-                          </div>
-                          <div className="px-4 py-3.5">
-                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">المتبقي</span>
-                            <span
-                              className={cn(
-                                'font-number font-extrabold text-sm leading-none',
-                                dueNum > 0
-                                  ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
-                                  : 'text-muted-foreground/60'
-                              )}
-                            >
-                              {fmt(inv.due_amount)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Bottom row: quiet action buttons */}
-                        <div className="px-4 py-3 border-t border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                        title={inv.customer?.name ?? 'زبون نقدي'}
+                        statusLabel={statusLabel}
+                        subtitle={
+                          <>
+                            <span>#{inv.invoice_number || inv.id}</span>
+                            {inv.user?.name && (
+                              <>
+                                <span>·</span>
+                                <span className="truncate text-foreground/75">{inv.user.name}</span>
+                              </>
+                            )}
+                          </>
+                        }
+                        date={fmtDate(inv.created_at)}
+                        accentBorder={dueNum > 0 ? 'warning' : 'none'}
+                        isMuted={Boolean(inv.deleted_at)}
+                        metrics={[
+                          { label: 'الفاتورة', value: fmt(inv.total), tone: 'default' },
+                          { label: 'المدفوع', value: fmt(inv.paid_amount), tone: 'success' },
+                          {
+                            label: 'المتبقي',
+                            value: fmt(inv.due_amount),
+                            tone: dueNum > 0 ? 'warning' : 'muted',
+                          },
+                        ]}
+                        actions={
                           <InvoiceActionButtons
                             invoice={inv}
                             canManageInvoices={canManageInvoices}
                             layout="card"
                             onRequestCancel={() => setCancelTarget(inv)}
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     );
                   })}
                 </div>

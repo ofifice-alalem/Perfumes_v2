@@ -18,3 +18,13 @@ export type { DashboardDataTableProps } from './DashboardDataTable';
 
 export { LowStockAlertList } from './LowStockAlertList';
 export type { LowStockAlertListProps, LowStockItem } from './LowStockAlertList';
+
+export { MobileRecordCard } from './MobileRecordCard';
+export type {
+  MobileRecordCardProps,
+  MobileRecordMetric,
+  RecordMetricTone,
+} from './MobileRecordCard';
+
+export { recordActionButtonClass } from './RecordActionButton';
+export type { RecordActionTone, RecordActionLayout } from './RecordActionButton';

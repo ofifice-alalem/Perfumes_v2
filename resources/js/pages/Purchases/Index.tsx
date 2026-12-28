@@ -6,7 +6,7 @@ import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -79,7 +79,7 @@ const statusClass: Record<Purchase['payment_status'], string> = {
 };
 
 const FILTER_BOX_CLS =
-  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5';
+  'p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5';
 
 const FILTER_HEADING_CLS =
   'text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3';
@@ -395,92 +395,37 @@ export default function PurchasesIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {displayPurchases.map((p) => {
-                    const due = parseFloat(p.due_amount);
+                    const due = parseFloat(p.due_amount) || 0;
                     return (
-                      <div
+                      <MobileRecordCard
                         key={p.id}
-                        className={cn(
-                          'rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm',
-                          p.deleted_at && 'opacity-70'
-                        )}
-                      >
-                        <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-black text-lg modern:text-base text-foreground">
-                              {p.supplier?.name ?? 'مورد غير معروف'}
-                            </span>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-number font-bold text-muted-foreground">
-                                #{p.id}
-                              </span>
-                              <span className="text-xs font-number font-bold text-muted-foreground dir-ltr">
-                                {formatShortDate(p.created_at)}
-                              </span>
-                            </div>
-                          </div>
-                          {p.deleted_at ? (
-                            <span className="px-2.5 py-1 rounded-badge text-xs font-black bg-destructive/12 text-destructive border border-destructive/25 shrink-0">
-                              ملغي
-                            </span>
-                          ) : (
-                            <span
-                              className={cn(
-                                'px-2.5 py-1 rounded-badge text-xs font-black shrink-0',
-                                statusClass[p.payment_status]
-                              )}
-                            >
-                              {statusLabel[p.payment_status]}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-3 px-5 py-4 modern:px-4 modern:py-3.5">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">الإجمالي</span>
-                            <span className="font-number font-black text-base text-foreground">
-                              {formatMoney(p.total)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">المدفوع</span>
-                            <span className="font-number font-black text-base text-success">
-                              {formatMoney(p.paid_amount)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">المتبقي</span>
-                            <span
-                              className={cn(
-                                'font-number font-black text-base',
-                                due > 0 ? 'text-warning' : 'text-muted-foreground'
-                              )}
-                            >
-                              {formatMoney(p.due_amount)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                        title={p.supplier?.name ?? 'مورد غير معروف'}
+                        statusLabel={p.deleted_at ? 'ملغي' : statusLabel[p.payment_status]}
+                        subtitle={<span>#{p.id}</span>}
+                        date={formatShortDate(p.created_at)}
+                        accentBorder={due > 0 ? 'warning' : 'none'}
+                        isMuted={Boolean(p.deleted_at)}
+                        metrics={[
+                          { label: 'الإجمالي', value: formatMoney(p.total), tone: 'default' },
+                          { label: 'المدفوع', value: formatMoney(p.paid_amount), tone: 'success' },
+                          {
+                            label: 'المتبقي',
+                            value: formatMoney(p.due_amount),
+                            tone: due > 0 ? 'warning' : 'muted',
+                          },
+                        ]}
+                        actions={
                           <PurchaseActionButtons
                             purchase={p}
                             canManagePurchases={canManagePurchases}
                             onCancel={() => setCancelTarget(p)}
                             layout="card"
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     );
                   })}
                 </div>

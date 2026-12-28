@@ -6,7 +6,7 @@ import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -371,81 +371,57 @@ export default function PaymentsIndex({
                     </DashboardDataTable>
                   </div>
 
-                  {/* Mobile Cards */}
-                  <div className="flex flex-col gap-4 lg:hidden">
+                  {/* Mobile Cards: powered by shared MobileRecordCard */}
+                  <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                     {displayPayments.map((pay) => (
-                      <div
+                      <MobileRecordCard
                         key={pay.id}
-                        className={cn(
-                          'rounded-card border border-borderSubtle bg-card overflow-hidden',
-                          pay.deleted_at && 'opacity-60'
-                        )}
-                      >
-                        <div className="px-5 py-4 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between">
-                          <div>
-                            <span className="font-black text-base text-foreground block">
-                              {pay.customer?.name ?? '—'}
-                            </span>
-                            <span className="text-xs font-number font-bold text-muted-foreground">
-                              #{pay.id}
-                            </span>
-                          </div>
-                          {pay.deleted_at && (
-                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/25">
-                              محذوف
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col divide-y divide-borderSubtle px-5 text-sm">
-                          {pay.invoice && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="font-bold text-muted-foreground">الفاتورة</span>
-                              <Link
-                                href={`/invoices/${pay.invoice.id}`}
-                                className="font-number font-black text-primary hover:underline text-base"
-                              >
-                                #{pay.invoice.id}
-                              </Link>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">المبلغ</span>
-                            <span className="font-number font-black text-base text-success">
-                              {formatMoney(pay.amount)}{' '}
-                              <span className="text-xs font-normal text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          {pay.notes && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="font-bold text-muted-foreground">ملاحظة</span>
-                              <span className="font-bold text-foreground">{pay.notes}</span>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">طريقة الدفع</span>
-                            <span className="font-bold text-foreground">
-                              {pay.payment_method.name}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">التاريخ</span>
-                            <span className="font-number font-bold text-foreground">
-                              {formatShortDate(pay.created_at)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="px-5 py-3.5 border-t border-borderSubtle bg-surface-subtle">
+                        title={pay.customer?.name ?? '—'}
+                        statusLabel={pay.deleted_at ? 'محذوف' : undefined}
+                        subtitle={
+                          <>
+                            <span>#{pay.id}</span>
+                            <span>·</span>
+                            <span>{pay.payment_method.name}</span>
+                          </>
+                        }
+                        date={formatShortDate(pay.created_at)}
+                        isMuted={Boolean(pay.deleted_at)}
+                        metrics={[
+                          {
+                            label: 'المبلغ',
+                            value: formatMoney(pay.amount),
+                            unit: CURRENCY_LABEL,
+                            tone: 'success',
+                          },
+                          ...(pay.invoice
+                            ? [
+                                {
+                                  label: 'الفاتورة',
+                                  value: (
+                                    <Link
+                                      href={`/invoices/${pay.invoice.id}`}
+                                      className="text-primary hover:underline"
+                                    >
+                                      #{pay.invoice.id}
+                                    </Link>
+                                  ),
+                                  tone: 'primary' as const,
+                                },
+                              ]
+                            : []),
+                        ]}
+                        details={
+                          pay.notes ? [{ label: 'ملاحظة', value: pay.notes }] : []
+                        }
+                        actions={
                           <PaymentActionButtons
                             payment={pay}
                             canManagePayments={canManagePayments}
                             layout="card"
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     ))}
                   </div>
 
@@ -474,7 +450,7 @@ export default function PaymentsIndex({
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* الصف 1 - يمين: العميل وطريقة الدفع */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
                 <User className="w-4 h-4" />
@@ -520,7 +496,7 @@ export default function PaymentsIndex({
           </div>
 
           {/* الصف 1 - يسار: ربط المنتج */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-info/15 text-info flex items-center justify-center shrink-0 border border-info/25">
                 <Package className="w-4 h-4" />
@@ -545,7 +521,7 @@ export default function PaymentsIndex({
           </div>
 
           {/* الصف 2 - يمين: نطاق المبالغ */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/25">
                 <Banknote className="w-4 h-4" />
@@ -565,7 +541,7 @@ export default function PaymentsIndex({
           </div>
 
           {/* الصف 2 - يسار: نطاق التواريخ */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
                 <CalendarDays className="w-4 h-4" />
