@@ -12,6 +12,7 @@ interface TopNavProps {
   visualTheme?: VisualTheme;
   onToggleVisualTheme?: () => void;
   showVisualThemeSwitcher?: boolean;
+  onOpenSidebar?: () => void;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -28,6 +29,7 @@ export function TopNav({
   visualTheme,
   onToggleVisualTheme,
   showVisualThemeSwitcher = false,
+  onOpenSidebar,
 }: TopNavProps) {
   const { auth, globalPaymentMethods = [] } = usePage().props as any;
   const userName: string = auth?.user?.name || 'مستخدم';
@@ -82,8 +84,8 @@ export function TopNav({
     globalPaymentMethods.find((m: any) => String(m.id) === defaultPaymentId)?.name || 'بطاقة';
 
   return (
-    <header className="flex justify-between items-center mb-2.5 lg:mb-3 shrink-0 modern:bg-card modern:border-b modern:border-borderSubtle modern:px-4 modern:py-2.5 modern:-mx-3 modern:-mt-3 modern:md:-mx-4 modern:md:-mt-4 modern:lg:-mx-4 modern:lg:-mt-3 modern:mb-4">
-      <div className="hidden sm:block">
+    <header className="flex justify-between items-center gap-2 mb-3 lg:mb-3 shrink-0 modern:bg-transparent modern:border-b modern:border-borderSubtle modern:px-3 modern:lg:px-4 modern:py-2 modern:-mx-3 modern:-mt-3 modern:md:-mx-4 modern:md:-mt-4 modern:lg:-mx-4 modern:lg:-mt-3 modern:mb-4">
+      <div className="hidden lg:block">
         {pageTitle && (
           <p className="text-sm font-bold text-muted-foreground tracking-widest uppercase modern:text-xs modern:font-extrabold modern:text-foreground modern:tracking-normal">
             {pageTitle}
@@ -91,18 +93,32 @@ export function TopNav({
         )}
       </div>
 
-      <div className="flex items-center gap-3 md:gap-4 w-full sm:w-auto justify-between sm:justify-end modern:gap-2">
-        {/* Default Payment Selector Button */}
-        <button
-          type="button"
-          onClick={() => setShowPaymentModal(true)}
-          className="flex items-center gap-2 h-10 lg:h-11 px-4 sm:px-5 rounded-control border-2 border-primary/30 bg-card text-foreground hover:border-primary/60 transition-all font-black text-xs lg:text-sm shrink-0 shadow-md active:scale-95 cursor-pointer modern:h-9 modern:px-3.5 modern:border modern:border-borderSubtle modern:bg-surface-elevated modern:shadow-none modern:text-xs modern:font-bold"
-          title="طريقة الدفع الافتراضية"
-        >
-          <Wallet className="w-4 h-4 sm:w-5 sm:h-5 modern:w-4 modern:h-4 text-primary shrink-0" />
-          <span className="text-muted-foreground font-bold hidden sm:inline">الدفع الافتراضي:</span>
-          <span className="font-black text-primary">{selectedPaymentName}</span>
-        </button>
+      <div className="flex items-center gap-1.5 md:gap-3 w-full lg:w-auto justify-between lg:justify-end modern:gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {onOpenSidebar && (
+            <button
+              type="button"
+              onClick={onOpenSidebar}
+              aria-label="فتح القائمة"
+              className="lg:hidden w-9 h-9 shrink-0 flex items-center justify-center transition-all cursor-pointer active:scale-95 rounded-control bg-primary/12 text-primary border border-primary/25 hover:bg-primary hover:text-primary-foreground shadow-sm modern:rounded-none modern:bg-transparent modern:text-foreground modern:border-borderSubtle modern:shadow-none modern:hover:border-primary modern:hover:text-primary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          )}
+          {/* Default Payment Selector Button */}
+          <button
+            type="button"
+            onClick={() => setShowPaymentModal(true)}
+            className="flex items-center gap-1.5 sm:gap-2 h-9 lg:h-11 px-2.5 sm:px-4 rounded-control border border-primary/30 bg-card text-foreground hover:border-primary/60 transition-all font-black text-xs lg:text-sm shrink-0 shadow-sm active:scale-95 cursor-pointer modern:h-9 modern:px-2.5 modern:sm:px-3 modern:border modern:border-borderSubtle modern:bg-transparent modern:hover:border-primary modern:shadow-none modern:text-xs modern:font-bold"
+            title="طريقة الدفع الافتراضية"
+          >
+            <Wallet className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-muted-foreground font-bold hidden sm:inline">الدفع الافتراضي:</span>
+            <span className="font-black text-primary truncate max-w-[92px] sm:max-w-none">{selectedPaymentName}</span>
+          </button>
+        </div>
 
         {/* Payment Selection Modal */}
         {showPaymentModal &&
@@ -177,30 +193,30 @@ export function TopNav({
             document.body
           )}
 
-        <div className="flex items-center gap-2 sm:gap-3 modern:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-3 modern:gap-1.5">
           {showVisualThemeSwitcher && onToggleVisualTheme && (
             <button
               type="button"
               onClick={onToggleVisualTheme}
-              className="h-10 modern:h-9 px-3 rounded-control border border-borderSubtle bg-card modern:bg-surface-elevated text-foreground hover:border-primary/40 flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer shrink-0"
+              className="h-9 px-2.5 sm:px-3 rounded-control border border-borderSubtle bg-card modern:bg-transparent text-foreground hover:border-primary/50 flex items-center gap-1.5 text-[11px] sm:text-xs font-bold transition-all cursor-pointer shrink-0"
               title="تبديل الثيم البصري (حديث / كلاسيكي)"
             >
-              <Layers className="w-4 h-4 text-primary" />
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
               <span>{visualTheme === 'modern' ? 'حديث' : 'كلاسيكي'}</span>
             </button>
           )}
-          <ZoomControl className="flex" />
+          <ZoomControl className="hidden lg:flex" />
 
           <button
             type="button"
             onClick={onToggleTheme}
-            className="w-12 h-12 lg:w-14 lg:h-14 rounded-badge modern:w-9 modern:h-9 modern:rounded-control modern:border modern:border-borderSubtle modern:bg-surface-elevated modern:hover:border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all hover:scale-105 modern:hover:scale-100 active:scale-95 shrink-0"
+            className="w-9 h-9 lg:w-12 lg:h-12 rounded-badge modern:w-9 modern:h-9 modern:rounded-control modern:border modern:border-borderSubtle modern:bg-transparent modern:hover:border-primary/50 bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all hover:scale-105 modern:hover:scale-100 active:scale-95 shrink-0"
             title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}
           >
             {isDark ? (
-              <Sun className="w-5 h-5 lg:w-6 lg:h-6 modern:w-4 modern:h-4 text-warning" />
+              <Sun className="w-4 h-4 lg:w-5 lg:h-5 text-warning" />
             ) : (
-              <Moon className="w-5 h-5 lg:w-6 lg:h-6 modern:w-4 modern:h-4 text-primary" />
+              <Moon className="w-4 h-4 lg:w-5 lg:h-5 text-primary" />
             )}
           </button>
 
@@ -209,13 +225,13 @@ export function TopNav({
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className={`h-12 lg:h-14 px-2.5 rounded-badge modern:h-9 modern:px-2.5 modern:rounded-control border border-primary/25 modern:border-borderSubtle bg-primary/10 modern:bg-surface-elevated hover:border-primary/50 flex items-center gap-2 cursor-pointer transition-all shrink-0 ${
+              className={`h-9 w-9 md:w-auto lg:h-12 md:px-2.5 rounded-badge modern:h-9 modern:w-9 md:modern:w-auto md:modern:px-2.5 modern:rounded-control border border-primary/25 modern:border-borderSubtle bg-primary/10 modern:bg-transparent hover:border-primary/50 flex items-center justify-center gap-2 cursor-pointer transition-all shrink-0 ${
                 dropdownOpen ? 'border-primary ring-2 ring-primary/20' : ''
               }`}
               title="حساب المستخدم"
             >
-              <span className="w-8 h-8 rounded-badge modern:w-6 modern:h-6 bg-primary text-primary-foreground font-black text-sm modern:text-xs flex items-center justify-center shrink-0">
-                {initial}
+              <span className="w-7 h-7 rounded-badge modern:w-6 modern:h-6 bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <UserIcon className="w-4 h-4 modern:w-3.5 modern:h-3.5" />
               </span>
               <span className="hidden md:inline text-xs font-extrabold text-foreground max-w-[110px] truncate">
                 {userName}

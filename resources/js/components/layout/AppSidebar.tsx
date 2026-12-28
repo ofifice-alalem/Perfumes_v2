@@ -122,7 +122,7 @@ function getNavLinkClass(
     ? 'w-full px-3 py-2.5 gap-3 rounded-control'
     : 'w-10 h-10 justify-center mx-auto p-0 rounded-control';
   const stateClass = isActive
-    ? 'bg-primary text-primary-foreground font-extrabold shadow-sm'
+    ? 'bg-primary text-primary-foreground font-extrabold shadow-sm modern:shadow-none'
     : inactiveClass;
   return `flex items-center transition-all duration-150 ${layoutClass} ${stateClass}`;
 }
@@ -185,7 +185,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
       transition-all duration-300 overflow-hidden
       border-l border-borderSubtle
       flex flex-col py-8 modern:py-4
-      bg-card/90 lg:bg-card/40 modern:bg-card modern:lg:bg-card
+      bg-gradient-to-b from-[#eef2f6]/92 to-[#dce4ee]/90 dark:from-[#262b38]/92 dark:to-[#161922]/94 lg:bg-none lg:bg-card/40 dark:lg:bg-card/40 sidebar-drawer-glow
       backdrop-blur-2xl modern:backdrop-blur-none
       relative z-overlay shrink-0 self-stretch
     `}
@@ -219,7 +219,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
         <button
           type="button"
           onClick={onToggle}
-          className="w-10 h-10 modern:w-9 modern:h-9 shrink-0 rounded-control border border-borderSubtle bg-surface-elevated flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all focus:outline-none cursor-pointer"
+          className="w-10 h-10 modern:w-9 modern:h-9 shrink-0 rounded-control border border-borderSubtle bg-surface-elevated modern:bg-transparent flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all focus:outline-none cursor-pointer"
           title={isOpen ? 'طي القائمة الجانبية' : 'توسيع القائمة الجانبية'}
         >
           {isOpen ? (
@@ -233,7 +233,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
       {/* User Info */}
       {isOpen && (
         <div className="px-5 modern:px-4 mb-3">
-          <div className="flex flex-col px-3.5 py-2.5 rounded-control bg-surface-subtle border border-borderSubtle">
+          <div className="flex flex-col px-3.5 py-2.5 rounded-control bg-surface-subtle modern:bg-transparent border border-borderSubtle">
             <span className="font-black text-foreground text-sm modern:text-xs truncate">
               {props.auth?.user?.name ?? ''}
             </span>
@@ -257,7 +257,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-control border transition-all duration-200 cursor-pointer group ${
                 isSimpleMode
                   ? 'bg-primary/12 border-primary/45 text-foreground'
-                  : 'bg-surface-elevated border-borderSubtle text-foreground hover:border-primary/50 hover:bg-primary/5 shadow-xs'
+                  : 'bg-surface-elevated modern:bg-transparent border-borderSubtle text-foreground hover:border-primary/50 hover:bg-primary/5 shadow-xs modern:shadow-none'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -355,7 +355,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 className={getNavLinkClass(
                   isOpen,
                   url === '/',
-                  'bg-surface-subtle border border-borderSubtle text-foreground hover:border-primary/40 hover:bg-surface-elevated font-bold'
+                  'bg-surface-subtle sidebar-section-glow border border-borderSubtle text-foreground hover:border-primary/40 hover:bg-surface-elevated font-bold'
                 )}
               >
                 <LayoutDashboard
@@ -376,7 +376,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     key={section.title}
                     className={
                       isOpen
-                        ? 'rounded-control border border-borderSubtle bg-surface-subtle/70 p-2 flex flex-col gap-1'
+                        ? 'rounded-control border border-borderSubtle bg-surface-subtle/70 sidebar-section-glow p-2 flex flex-col gap-1'
                         : 'flex flex-col gap-1.5 pt-1.5 border-t border-borderSubtle'
                     }
                   >

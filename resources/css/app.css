@@ -470,6 +470,36 @@
     background: hsl(var(--card));
     border-color: hsl(var(--border-subtle));
   }
+
+  [data-visual-theme="modern"] .sidebar-section-glow {
+    background-color: transparent !important;
+    background-image: linear-gradient(
+      145deg,
+      rgba(2, 132, 199, 0.055) 0%,
+      rgba(255, 255, 255, 0.18) 55%,
+      rgba(225, 17, 110, 0.03) 100%
+    ) !important;
+  }
+  [data-visual-theme="modern"].dark .sidebar-section-glow {
+    background-color: transparent !important;
+    background-image: linear-gradient(
+      145deg,
+      rgba(30, 90, 150, 0.14) 0%,
+      rgba(12, 23, 41, 0.12) 55%,
+      rgba(10, 18, 32, 0.06) 100%
+    ) !important;
+  }
+  [data-visual-theme="modern"] .sidebar-drawer-glow {
+    background-color: hsl(var(--background)) !important;
+    background-image: var(--canvas-glow) !important;
+    background-repeat: no-repeat;
+  }
+  @media (min-width: 1024px) {
+    [data-visual-theme="modern"] .sidebar-drawer-glow {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+  }
 }
 
 @keyframes appPageEnter {

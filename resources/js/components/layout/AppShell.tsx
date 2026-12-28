@@ -168,17 +168,6 @@ export function AppShell({ children, pageTitle, hideTopNav = false, noPadding = 
         >
 
           {!hideTopNav && (
-            <div className={`lg:hidden flex items-center ${noPadding ? 'px-3 py-2 border-b border-border bg-card' : 'mb-6 modern:mb-4'}`}>
-              <button onClick={() => setIsSidebarOpen(true)} className="w-10 h-10 rounded-control bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
-              </button>
-              <span className="ms-3 font-black text-foreground text-base">
-                {(page.props as any)?.storeBranding?.name || 'منظومة السحابة'}
-              </span>
-            </div>
-          )}
-
-          {!hideTopNav && (
             <TopNav
               isDark={isDark}
               onToggleTheme={toggleTheme}
@@ -186,6 +175,7 @@ export function AppShell({ children, pageTitle, hideTopNav = false, noPadding = 
               visualTheme={visualTheme}
               onToggleVisualTheme={toggleVisualTheme}
               showVisualThemeSwitcher={isThemeSwitcherEnabled}
+              onOpenSidebar={() => setIsSidebarOpen(true)}
             />
           )}
 
