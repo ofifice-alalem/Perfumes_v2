@@ -327,9 +327,9 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                     dir="rtl"
                 >
                     {/* ══ RIGHT/MAIN PANEL: SUPPLIER + PRODUCT ENTRY + SUBMIT BAR ══ */}
-                    <div className="flex-1 flex flex-col overflow-hidden border-l border-borderSubtle bg-card/40">
+                    <div className="flex-1 flex flex-col overflow-hidden border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent">
                         {/* Top Bar */}
-                        <div className="flex items-center justify-between px-5 py-3 border-b border-borderSubtle bg-surface-subtle/60 shrink-0">
+                        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent shrink-0">
                             <div className="flex items-center gap-2.5 text-sm">
                                 <Link
                                     href="/purchases"
@@ -354,7 +354,7 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                         )}
 
                         {/* Supplier Bar */}
-                        <div className="flex items-center gap-3 px-5 py-3 border-b border-borderSubtle bg-surface-subtle/40 shrink-0">
+                        <div className="flex items-center gap-3 px-5 py-3 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent shrink-0">
                             <div className="w-9 h-9 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
                                 <Truck className="w-4 h-4" />
                             </div>
@@ -401,21 +401,19 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                                         type="button"
                                         onClick={clearSelectedProduct}
                                         title="إلغاء الاختيار وتفريغ الحقول"
-                                        className={cn(
-                                            buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                            'h-16 w-16 rounded-card shrink-0 cursor-pointer'
-                                        )}
+                                        className="h-12 px-4 rounded-control modern:rounded-none border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-black text-sm flex items-center justify-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all"
                                     >
-                                        <X className="w-6 h-6" />
+                                        <X className="w-4 h-4" />
+                                        <span>إلغاء</span>
                                     </button>
                                 )}
                             </div>
 
                             {selectedProduct && (
-                                <div className="flex flex-col gap-4 w-full pt-5">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-black text-foreground">
+                                <div className="flex flex-col gap-3 w-full pt-4">
+                                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end p-3.5 sm:p-4 rounded-2xl modern:rounded-none bg-surface-subtle modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
+                                        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                                            <label className="text-xs sm:text-sm font-black text-foreground">
                                                 الكمية ({selectedProduct.category?.unit ?? 'وحدة'})
                                             </label>
                                             <button
@@ -427,63 +425,51 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                                                         setSelQty
                                                     )
                                                 }
-                                                className="spatial-input h-16 rounded-card px-5 font-number text-2xl font-black text-center cursor-pointer hover:border-primary/50 transition-all border-2 active:scale-[0.99] shadow-xs"
+                                                className="spatial-input h-12 sm:h-14 rounded-control modern:rounded-none px-4 font-number text-xl sm:text-2xl font-black text-center cursor-pointer hover:border-primary/50 transition-all border active:scale-[0.99] shadow-none"
                                             >
                                                 {selQty || '0'}
                                             </button>
                                         </div>
 
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-black text-foreground">السعر الإجمالي</label>
+                                        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                                            <label className="text-xs sm:text-sm font-black text-foreground">السعر الإجمالي</label>
                                             <button
                                                 type="button"
                                                 onClick={() => openPad('السعر الإجمالي', selTotalPrice, setSelTotalPrice)}
-                                                className="spatial-input h-16 rounded-card px-5 font-number text-2xl font-black text-center cursor-pointer hover:border-primary/50 transition-all border-2 active:scale-[0.99] shadow-xs"
+                                                className="spatial-input h-12 sm:h-14 rounded-control modern:rounded-none px-4 font-number text-xl sm:text-2xl font-black text-center cursor-pointer hover:border-primary/50 transition-all border active:scale-[0.99] shadow-none"
                                             >
-                                                {selTotalPrice || '0.00'}
+                                                {selTotalPrice ? formatMoney(selTotalPrice) : '0'}
                                             </button>
                                         </div>
-                                    </div>
 
-                                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-                                        {unitCostPreview !== null && (
-                                            <div className="flex-1 flex items-center justify-between px-5 h-16 rounded-card bg-primary/10 border border-primary/25">
-                                                <span className="text-xs font-black text-foreground">سعر الوحدة</span>
-                                                <span className="font-number font-black text-primary text-xl">
-                                                    {unitCostPreview.toFixed(3)}{' '}
-                                                    <span className="text-xs font-bold text-muted-foreground">
-                                                        {CURRENCY_LABEL}
-                                                    </span>
-                                                </span>
-                                            </div>
-                                        )}
-
-                                        <div className="flex items-center gap-2.5">
-                                            <button
-                                                type="button"
-                                                onClick={clearSelectedProduct}
-                                                className={cn(
-                                                    buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                                                    'h-16 modern:h-16 px-6 rounded-card cursor-pointer gap-2 text-base font-black'
-                                                )}
-                                            >
-                                                <X className="w-5 h-5" />
-                                                <span>إلغاء</span>
-                                            </button>
+                                        <div className="flex flex-col gap-1.5 shrink-0 w-full sm:w-auto">
+                                            <span className="text-xs sm:text-sm font-black opacity-0 select-none hidden sm:block">إضافة</span>
                                             <button
                                                 type="button"
                                                 onClick={addToCart}
                                                 disabled={!canAdd}
                                                 className={cn(
                                                     buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                                                    'h-16 modern:h-16 min-w-[190px] flex-1 sm:flex-initial px-8 rounded-card cursor-pointer gap-2.5 text-lg font-black'
+                                                    'h-12 sm:h-14 modern:h-14 min-w-[150px] px-6 rounded-control modern:rounded-none cursor-pointer gap-2 text-base font-black shadow-none'
                                                 )}
                                             >
-                                                <Plus className="w-6 h-6" />
+                                                <Plus className="w-5 h-5" />
                                                 <span>إضافة للسلة</span>
                                             </button>
                                         </div>
                                     </div>
+
+                                    {unitCostPreview !== null && (
+                                        <div className="flex items-center justify-between px-4 sm:px-5 py-3 rounded-2xl modern:rounded-none bg-primary/10 modern:bg-transparent border border-primary/30 shadow-none">
+                                            <span className="text-sm sm:text-base font-black text-foreground">سعر الوحدة</span>
+                                            <span className="font-number font-black text-primary text-2xl sm:text-3xl">
+                                                {formatMoney(unitCostPreview)}{' '}
+                                                <span className="text-xs sm:text-sm font-bold text-primary">
+                                                    {CURRENCY_LABEL}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -546,8 +532,8 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                     </div>
 
                     {/* ══ LEFT PANEL: CART ITEMS + NOTES ══ */}
-                    <div className="w-full lg:w-[560px] xl:w-[600px] flex flex-col overflow-hidden bg-surface-subtle/50 shrink-0">
-                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-borderSubtle bg-card/60 shrink-0">
+                    <div className="w-full lg:w-[560px] xl:w-[600px] flex flex-col overflow-hidden bg-transparent shrink-0">
+                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-transparent shrink-0">
                             <div className="flex items-center gap-2">
                                 <ShoppingCart className="w-5 h-5 text-primary" />
                                 <span className="font-black text-foreground text-base">عناصر الفاتورة</span>
@@ -603,10 +589,7 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                                                     type="button"
                                                     onClick={() => removeFromCart(idx)}
                                                     title="حذف المنتج من الفاتورة"
-                                                    className={cn(
-                                                        buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                                        'w-10 h-10 rounded-control cursor-pointer shrink-0'
-                                                    )}
+                                                    className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
@@ -818,47 +801,47 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                                             <span className="text-xs">أضف منتجات من الأعلى</span>
                                         </div>
                                     ) : (
-                                        <div className="flex flex-col gap-2">
+                                        <div className="flex flex-col gap-2.5">
                                             {cart.map((item, idx) => (
                                                 <div
                                                     key={idx}
-                                                    className="flex flex-col gap-2 p-3 rounded-card bg-card border border-borderSubtle shadow-xs"
+                                                    className="rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 overflow-hidden flex flex-col"
                                                 >
-                                                    <div className="flex items-start justify-between gap-2">
+                                                    <div className="flex items-start justify-between gap-2 px-3.5 py-3">
                                                         <div className="flex-1 min-w-0">
                                                             <h3 className="font-black text-foreground text-sm truncate">
                                                                 {item.product_name}
                                                             </h3>
-                                                            <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">
+                                                            <p className="text-[11px] font-bold text-muted-foreground mt-0.5">
                                                                 {item.category_name}
                                                             </p>
                                                         </div>
                                                         <button
                                                             type="button"
                                                             onClick={() => removeFromCart(idx)}
-                                                            className={cn(
-                                                                buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                                                'w-8 h-8 rounded-control shrink-0 cursor-pointer'
-                                                            )}
+                                                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
                                                         >
                                                             <Trash2 className="w-3.5 h-3.5" />
                                                         </button>
                                                     </div>
-                                                    <div className="flex items-center gap-2 flex-wrap">
-                                                        <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle text-xs">
-                                                            <span className="font-bold text-muted-foreground">كمية:</span>
-                                                            <span className="font-number font-black text-foreground">
+                                                    <div className="grid grid-cols-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                                                        <div className="px-2.5 py-2 flex flex-col gap-0.5 items-center text-center">
+                                                            <span className="text-[10px] font-bold text-muted-foreground">الكمية</span>
+                                                            <span className="font-number font-black text-sm text-foreground">
                                                                 {item.quantity} {item.unit}
                                                             </span>
                                                         </div>
-                                                        <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle text-xs">
-                                                            <span className="font-bold text-muted-foreground">الوحدة:</span>
-                                                            <span className="font-number font-black text-foreground">{item.unit_cost}</span>
+                                                        <div className="px-2.5 py-2 flex flex-col gap-0.5 items-center text-center">
+                                                            <span className="text-[10px] font-bold text-muted-foreground">سعر الوحدة</span>
+                                                            <span className="font-number font-black text-sm text-foreground">
+                                                                {formatMoney(item.unit_cost)}
+                                                            </span>
                                                         </div>
-                                                        <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-primary/10 border border-primary/25 text-xs">
-                                                            <span className="font-bold text-primary">إجمالي:</span>
-                                                            <span className="font-number font-black text-primary">
-                                                                {formatMoney(item.line_total)}
+                                                        <div className="px-2.5 py-2 flex flex-col gap-0.5 items-center text-center">
+                                                            <span className="text-[10px] font-bold text-muted-foreground">الإجمالي</span>
+                                                            <span className="font-number font-extrabold text-sm text-primary modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                                                                {formatMoney(item.line_total)}{' '}
+                                                                <span className="text-[10px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
                                                             </span>
                                                         </div>
                                                     </div>
@@ -873,29 +856,29 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                         {/* Payment Tab */}
                         {activeTab === 'payment' && (
                             <div className="h-full flex flex-col overflow-hidden">
-                                <div className="px-3 py-3 border-b border-borderSubtle shrink-0 bg-surface-subtle/50">
-                                    <div className="flex flex-col gap-2 p-3 rounded-card bg-card border border-borderSubtle">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-black text-muted-foreground">الإجمالي</span>
-                                            <span className="font-number text-xl font-black text-primary">
-                                                {formatMoney(total)} {CURRENCY_LABEL}
+                                <div className="px-3 py-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 shrink-0 bg-transparent">
+                                    <div className="grid grid-cols-3 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-white/90 dark:bg-white/[0.04] modern:bg-transparent overflow-hidden text-center divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                                        <div className="p-2.5">
+                                            <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">الإجمالي</span>
+                                            <span className="font-number text-base font-extrabold text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                                                {formatMoney(total)}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-black text-success-text">المدفوع</span>
-                                            <span className="font-number text-lg font-black text-success">
-                                                {formatMoney(totalPaid)} {CURRENCY_LABEL}
+                                        <div className="p-2.5">
+                                            <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">المدفوع</span>
+                                            <span className="font-number text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                                                {formatMoney(totalPaid)}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between pt-2 border-t border-borderSubtle">
-                                            <span className="text-xs font-black text-muted-foreground">المتبقي</span>
+                                        <div className="p-2.5">
+                                            <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">المتبقي</span>
                                             <span
                                                 className={cn(
-                                                    'font-number text-xl font-black',
-                                                    remaining > 0.01 ? 'text-destructive' : 'text-muted-foreground'
+                                                    'font-number text-base font-extrabold',
+                                                    remaining > 0.01 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                                                 )}
                                             >
-                                                {formatMoney(remaining)} {CURRENCY_LABEL}
+                                                {formatMoney(remaining)}
                                             </span>
                                         </div>
                                     </div>
@@ -975,10 +958,7 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                                                         <button
                                                             type="button"
                                                             onClick={() => removePayment(idx)}
-                                                            className={cn(
-                                                                buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                                                'w-9 h-9 rounded-control shrink-0 cursor-pointer'
-                                                            )}
+                                                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 shrink-0 cursor-pointer active:scale-95"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
                                                         </button>
@@ -996,65 +976,37 @@ export default function PurchasesCreate({ suppliers, products, paymentMethods, f
                             <div className="h-full flex flex-col overflow-hidden">
                                 <div className="flex-1 overflow-y-auto px-3 py-3">
                                     <div className="flex flex-col gap-3">
-                                        <div className="p-3 rounded-card bg-card border border-borderSubtle">
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <Truck className="w-4 h-4 text-primary" />
-                                                <span className="text-xs font-black text-muted-foreground">المورد</span>
+                                        <div className="rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-slate-300/75 dark:border-white/[0.12] modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 overflow-hidden divide-y divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                                            <div className="flex items-center justify-between px-4 py-3 text-sm">
+                                                <span className="font-bold text-muted-foreground">المورد</span>
+                                                <span className="font-black text-foreground">{selectedSupplierName}</span>
                                             </div>
-                                            <span className="font-black text-foreground text-sm">{selectedSupplierName}</span>
-                                        </div>
-
-                                        <div className="p-3 rounded-card bg-card border border-borderSubtle">
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <ShoppingCart className="w-4 h-4 text-primary" />
-                                                <span className="text-xs font-black text-muted-foreground">المنتجات</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <span className="font-black text-foreground text-sm font-number">
-                                                    {cart.length} منتج
-                                                </span>
-                                                <span className="font-number text-base font-black text-primary">
+                                            <div className="flex items-center justify-between px-4 py-3 text-sm">
+                                                <span className="font-bold text-muted-foreground">المنتجات ({cart.length})</span>
+                                                <span className="font-number font-extrabold text-primary modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
                                                     {formatMoney(total)} {CURRENCY_LABEL}
                                                 </span>
                                             </div>
-                                        </div>
-
-                                        <div className="p-3 rounded-card bg-card border border-borderSubtle">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <CreditCard className="w-4 h-4 text-primary" />
-                                                <span className="text-xs font-black text-muted-foreground">الدفع</span>
-                                            </div>
-                                            <div className="flex flex-col gap-1.5">
-                                                {payments.map((p, idx) => (
-                                                    <div key={idx} className="flex items-center justify-between text-xs">
-                                                        <span className="text-muted-foreground font-bold">{p.method_name}</span>
-                                                        <span className="font-number font-black text-foreground">
-                                                            {formatMoney(p.amount)} {CURRENCY_LABEL}
-                                                        </span>
-                                                    </div>
-                                                ))}
-                                                <div className="flex items-center justify-between pt-2 border-t border-borderSubtle text-xs">
-                                                    <span className="font-black text-muted-foreground">المجموع</span>
-                                                    <span className="font-number text-base font-black text-success">
-                                                        {formatMoney(totalPaid)} {CURRENCY_LABEL}
+                                            {payments.map((p, idx) => (
+                                                <div key={idx} className="flex items-center justify-between px-4 py-2.5 text-xs">
+                                                    <span className="text-muted-foreground font-bold">{p.method_name}</span>
+                                                    <span className="font-number font-black text-foreground">
+                                                        {formatMoney(p.amount)} {CURRENCY_LABEL}
                                                     </span>
                                                 </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="p-3.5 rounded-card bg-primary/10 border border-primary/25">
-                                            <div className="flex items-center justify-between mb-1.5">
-                                                <span className="text-xs font-black text-muted-foreground">الإجمالي</span>
-                                                <span className="font-number text-xl font-black text-primary">
-                                                    {formatMoney(total)} {CURRENCY_LABEL}
+                                            ))}
+                                            <div className="flex items-center justify-between px-4 py-3 text-sm">
+                                                <span className="font-bold text-muted-foreground">المدفوع</span>
+                                                <span className="font-number font-extrabold text-emerald-600 dark:text-emerald-400">
+                                                    {formatMoney(totalPaid)} {CURRENCY_LABEL}
                                                 </span>
                                             </div>
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs font-black text-muted-foreground">المتبقي</span>
+                                            <div className="flex items-center justify-between px-4 py-3 text-sm">
+                                                <span className="font-bold text-muted-foreground">المتبقي</span>
                                                 <span
                                                     className={cn(
-                                                        'font-number text-lg font-black',
-                                                        remaining > 0.01 ? 'text-destructive' : 'text-success'
+                                                        'font-number font-extrabold',
+                                                        remaining > 0.01 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                                                     )}
                                                 >
                                                     {formatMoney(remaining)} {CURRENCY_LABEL}

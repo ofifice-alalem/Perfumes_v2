@@ -58,20 +58,20 @@ export function PurchasePaymentDrawer({
             dir="rtl"
         >
             <div
-                className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-card border-x border-t border-borderSubtle bg-card shadow-2xl animate-in slide-in-from-bottom duration-300"
+                className="flex max-h-[90vh] sm:max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-card modern:rounded-none border-x border-t border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-white/95 dark:bg-[#1c202c] modal-surface-glow shadow-2xl animate-in slide-in-from-bottom duration-300"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Drawer Header */}
-                <div className="flex items-center justify-between border-b border-borderSubtle bg-surface-subtle px-6 py-4 sm:px-8 sm:py-5">
-                    <div className="flex items-center gap-3.5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control border border-primary/25 bg-primary/15 text-primary shadow-xs">
-                            <Wallet className="h-6 w-6" />
+                <div className="flex items-center justify-between gap-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent px-4 py-3.5 sm:px-8 sm:py-5">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-control modern:rounded-none border border-primary/25 bg-primary/15 text-primary shadow-xs">
+                            <Wallet className="h-5 w-5 sm:h-6 sm:w-6" />
                         </div>
-                        <div className="flex flex-col">
-                            <h2 className="text-lg font-black text-foreground sm:text-xl">
+                        <div className="flex flex-col min-w-0">
+                            <h2 className="text-base font-black text-foreground sm:text-2xl truncate">
                                 إتمام تسوية فاتورة الشراء والسداد
                             </h2>
-                            <p className="text-xs font-bold text-muted-foreground sm:text-sm">
+                            <p className="text-xs font-bold text-muted-foreground sm:text-sm truncate">
                                 المورد: <span className="font-black text-primary">{selectedSupplierName}</span>
                             </p>
                         </div>
@@ -81,56 +81,46 @@ export function PurchasePaymentDrawer({
                         type="button"
                         onClick={onClose}
                         title="إغلاق"
-                        className={cn(
-                            buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                            'h-10 w-10 cursor-pointer rounded-full'
-                        )}
+                        className="w-10 h-10 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent text-muted-foreground hover:text-destructive hover:border-destructive/40 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     >
                         <X className="h-5 w-5" />
                     </button>
                 </div>
 
-                {/* Drawer Content */}
-                <div className="flex flex-col gap-5 overflow-y-auto p-5 sm:p-6">
-                    {/* Top Totals Strip */}
-                    <div className="grid grid-cols-1 gap-3 rounded-card border border-borderSubtle bg-surface-subtle p-3.5 sm:grid-cols-3 sm:gap-4 sm:p-4">
-                        <div className="flex flex-col items-center justify-center rounded-control border border-borderSubtle bg-card p-3.5 shadow-xs">
-                            <span className="mb-1 text-xs font-black text-muted-foreground">إجمالي الشراء</span>
-                            <span className="font-number text-2xl font-black text-foreground sm:text-3xl">
-                                {formatMoney(total)}{' '}
-                                <span className="text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
-                            </span>
-                        </div>
-
-                        <div className="flex flex-col items-center justify-center rounded-control border border-success/30 bg-success/10 p-3.5 shadow-xs">
-                            <span className="mb-1 text-xs font-black text-success-text">المدفوع للمورد</span>
-                            <span className="font-number text-2xl font-black text-success sm:text-3xl">
-                                {formatMoney(totalPaid)}{' '}
-                                <span className="text-xs font-bold">{CURRENCY_LABEL}</span>
-                            </span>
-                        </div>
-
-                        <div
-                            className={cn(
-                                'flex flex-col items-center justify-center rounded-control border p-3.5 shadow-xs',
-                                remaining > 0.01
-                                    ? 'border-destructive/30 bg-destructive/10'
-                                    : 'border-borderSubtle bg-card'
-                            )}
-                        >
-                            <span className="mb-1 text-xs font-black text-muted-foreground">المتبقي (آجل)</span>
-                            <span
-                                className={cn(
-                                    'font-number text-2xl font-black sm:text-3xl',
-                                    remaining > 0.01 ? 'text-destructive' : 'text-muted-foreground'
-                                )}
-                            >
-                                {formatMoney(remaining)}{' '}
-                                <span className="text-xs font-bold">{CURRENCY_LABEL}</span>
-                            </span>
-                        </div>
+                {/* Top Totals Strip */}
+                <div className="grid grid-cols-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent text-center divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                    <div className="px-3 py-3 sm:px-6 sm:py-3.5">
+                        <span className="block text-[10px] sm:text-xs font-black text-muted-foreground mb-0.5">إجمالي الشراء</span>
+                        <span className="font-number text-lg sm:text-2xl font-black text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                            {formatMoney(total)}{' '}
+                            <span className="text-[10px] sm:text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                        </span>
                     </div>
 
+                    <div className="px-3 py-3 sm:px-6 sm:py-3.5">
+                        <span className="block text-[10px] sm:text-xs font-black text-emerald-600 dark:text-emerald-400 mb-0.5">المدفوع للمورد</span>
+                        <span className="font-number text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                            {formatMoney(totalPaid)}{' '}
+                            <span className="text-[10px] sm:text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                        </span>
+                    </div>
+
+                    <div className="px-3 py-3 sm:px-6 sm:py-3.5">
+                        <span className="block text-[10px] sm:text-xs font-black text-muted-foreground mb-0.5">المتبقي (آجل)</span>
+                        <span
+                            className={cn(
+                                'font-number text-lg sm:text-2xl font-black',
+                                remaining > 0.01 ? 'text-destructive' : 'text-muted-foreground'
+                            )}
+                        >
+                            {formatMoney(remaining)}{' '}
+                            <span className="text-[10px] sm:text-xs font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                        </span>
+                    </div>
+                </div>
+
+                {/* Drawer Content */}
+                <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
                     {/* Middle Content */}
                     <div className="flex flex-col gap-6 lg:flex-row">
                         {/* Select Payment Method */}
@@ -148,10 +138,10 @@ export function PurchasePaymentDrawer({
                                             type="button"
                                             onClick={() => onSelectMethod(methodId)}
                                             className={cn(
-                                                'flex h-14 cursor-pointer items-center justify-center rounded-control border-2 px-3 text-sm font-black transition-all active:scale-95 sm:h-16 sm:text-base',
+                                                'flex h-14 cursor-pointer items-center justify-center rounded-control modern:rounded-none border-2 px-3 text-sm font-black transition-all active:scale-95 sm:h-16 sm:text-base',
                                                 isSelected
                                                     ? 'border-primary bg-primary text-primary-foreground shadow-md'
-                                                    : 'border-borderSubtle bg-surface-subtle text-foreground hover:border-primary/50'
+                                                    : 'border-borderSubtle bg-surface-subtle modern:bg-transparent text-foreground hover:border-primary/50'
                                             )}
                                         >
                                             {m.name}
@@ -164,9 +154,9 @@ export function PurchasePaymentDrawer({
                                 <button
                                     type="button"
                                     onClick={onOpenAmountPad}
-                                    className="spatial-input h-14 flex-1 cursor-pointer rounded-control border-2 px-4 text-center font-number text-xl font-black transition-all hover:border-primary/60 active:scale-95 sm:h-16 sm:text-2xl"
+                                    className="spatial-input h-14 flex-1 cursor-pointer rounded-control modern:rounded-none border-2 px-4 text-center font-number text-xl font-black transition-all hover:border-primary/60 active:scale-95 sm:h-16 sm:text-2xl"
                                 >
-                                    {selAmount || remaining.toFixed(2)}
+                                    {selAmount ? formatMoney(selAmount) : formatMoney(remaining)}
                                 </button>
                                 <button
                                     type="button"
@@ -174,7 +164,7 @@ export function PurchasePaymentDrawer({
                                     disabled={!canAddPayment}
                                     className={cn(
                                         buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                                        'h-14 sm:h-16 modern:h-14 sm:modern:h-16 shrink-0 cursor-pointer gap-2 px-6 text-base font-black sm:px-8 sm:text-lg'
+                                        'h-14 sm:h-16 modern:h-14 sm:modern:h-16 shrink-0 cursor-pointer gap-2 px-6 text-base font-black sm:px-8 sm:text-lg modern:rounded-none'
                                     )}
                                 >
                                     <Plus className="h-5 w-5" />
@@ -190,14 +180,14 @@ export function PurchasePaymentDrawer({
                                     الدفعات المسجلة
                                 </span>
                                 {payments.length > 0 && (
-                                    <span className="rounded-badge border border-success/30 bg-success/15 px-3 py-0.5 font-number text-xs font-black text-success-text">
+                                    <span className="rounded-badge modern:rounded-none border border-success/30 bg-success/15 px-3 py-0.5 font-number text-xs font-black text-success-text">
                                         {payments.length} دفعة
                                     </span>
                                 )}
                             </div>
 
                             {payments.length === 0 ? (
-                                <div className="flex min-h-[150px] flex-1 items-center justify-center rounded-card border-2 border-dashed border-borderSubtle bg-surface-subtle text-sm font-black text-muted-foreground sm:text-base">
+                                <div className="flex min-h-[150px] flex-1 items-center justify-center rounded-card modern:rounded-none border-2 border-dashed border-borderSubtle bg-surface-subtle modern:bg-transparent text-sm font-black text-muted-foreground sm:text-base">
                                     لم يتم إضافة أي دفعات بعد
                                 </div>
                             ) : (
@@ -205,14 +195,14 @@ export function PurchasePaymentDrawer({
                                     {payments.map((p, idx) => (
                                         <div
                                             key={idx}
-                                            className="flex min-h-[72px] items-center justify-between rounded-card border border-success/30 bg-success/10 px-4 py-3 shadow-xs"
+                                            className="flex min-h-[68px] items-center justify-between rounded-2xl modern:rounded-none border border-emerald-500/30 bg-emerald-500/10 modern:bg-transparent px-4 py-3"
                                         >
-                                            <div className="flex items-center gap-3.5">
-                                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-success/30 bg-success/15 text-success">
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control modern:rounded-none border border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                                                     <CreditCard className="h-5 w-5" />
                                                 </div>
                                                 <div className="flex flex-col">
-                                                    <span className="text-xs font-black text-success-text sm:text-sm">
+                                                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 sm:text-sm">
                                                         {p.method_name}
                                                     </span>
                                                     <span className="font-number text-lg font-black text-foreground sm:text-xl">
@@ -227,10 +217,7 @@ export function PurchasePaymentDrawer({
                                                 type="button"
                                                 onClick={() => onRemovePayment(idx)}
                                                 title="حذف الدفعة"
-                                                className={cn(
-                                                    buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                                    'h-10 w-10 shrink-0 cursor-pointer rounded-control'
-                                                )}
+                                                className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
@@ -243,14 +230,11 @@ export function PurchasePaymentDrawer({
                 </div>
 
                 {/* Footer Submit */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borderSubtle bg-surface-subtle px-6 py-4 sm:px-8 sm:py-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent px-4 py-3.5 sm:px-8 sm:py-5">
                     <button
                         type="button"
                         onClick={onClose}
-                        className={cn(
-                            buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                            'h-16 sm:h-20 modern:h-16 sm:modern:h-20 cursor-pointer px-6 font-black'
-                        )}
+                        className="h-16 sm:h-20 px-6 sm:px-8 rounded-card modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] text-foreground font-black text-sm sm:text-base shrink-0 cursor-pointer active:scale-95"
                     >
                         رجوع للتعديل
                     </button>
@@ -260,7 +244,7 @@ export function PurchasePaymentDrawer({
                         disabled={processing || cartLength === 0 || isCashBlocked}
                         className={cn(
                             buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                            'h-16 sm:h-20 modern:h-16 sm:modern:h-20 flex-1 cursor-pointer gap-2.5 text-lg font-black sm:text-xl'
+                            'h-16 sm:h-20 modern:h-16 sm:modern:h-20 flex-1 cursor-pointer gap-2.5 text-lg font-black sm:text-xl modern:rounded-none'
                         )}
                     >
                         <Check className="h-5 w-5" />
