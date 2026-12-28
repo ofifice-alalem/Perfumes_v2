@@ -46,7 +46,7 @@ class SupplierSettlementObserver
 
     private function syncSupplier(SupplierSettlement $settlement): void
     {
-        if (!$settlement->supplier_id || $settlement->supplier_id === 1) return;
+        if (!$settlement->supplier_id) return;
 
         PurchaseItemObserver::recalculateSupplier($settlement->supplier_id);
     }

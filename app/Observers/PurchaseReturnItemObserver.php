@@ -39,7 +39,7 @@ class PurchaseReturnItemObserver
     private function syncSupplier(PurchaseReturnItem $item): void
     {
         $return = \App\Models\PurchaseReturn::find($item->purchase_return_id);
-        if (!$return || !$return->supplier_id || $return->supplier_id === 1) return;
+        if (!$return || !$return->supplier_id) return;
 
         PurchaseItemObserver::recalculateSupplier($return->supplier_id);
     }

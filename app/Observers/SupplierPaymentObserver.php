@@ -59,7 +59,7 @@ class SupplierPaymentObserver
 
     private function syncSupplier(SupplierPayment $payment): void
     {
-        if (!$payment->supplier_id || $payment->supplier_id === 1) return;
+        if (!$payment->supplier_id) return;
 
         PurchaseItemObserver::recalculateSupplier($payment->supplier_id);
     }

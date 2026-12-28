@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Pencil, Power } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { recordActionButtonClass } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 import type { SupplierFormTarget } from './SupplierFormModal';
 
@@ -28,17 +28,13 @@ export function SupplierActionButtons({
 
   if (supplier.id === 1) {
     return (
-      <span className="inline-flex items-center px-3.5 py-1.5 rounded-badge bg-warning/15 text-warning border border-warning/30 text-xs font-black">
+      <span className="inline-flex items-center px-3 py-1 rounded-badge modern:rounded-none bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-xs font-black">
         افتراضي
       </span>
     );
   }
 
   const isCard = layout === 'card';
-  const sizeVariant = isCard ? 'dashboard' : 'dashboard-sm';
-
-  const tableActionCls =
-    'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:bg-surface-elevated modern:shadow-sm';
 
   function handleToggle() {
     if (toggling) return;
@@ -57,23 +53,15 @@ export function SupplierActionButtons({
     <div
       className={cn(
         'inline-flex items-center',
-        isCard ? 'gap-3 w-full flex' : 'justify-center gap-2 modern:gap-1.5'
+        isCard ? 'gap-2 w-full flex' : 'justify-center gap-1.5'
       )}
     >
       <button
         type="button"
         onClick={() => onEdit(supplier)}
-        className={cn(
-          buttonVariants({ variant: 'dashboard-soft', size: sizeVariant }),
-          !isCard &&
-            cn(
-              tableActionCls,
-              'modern:border-primary/30 modern:text-primary modern:hover:bg-primary modern:hover:text-primary-foreground modern:hover:border-primary'
-            ),
-          isCard && 'flex-1 justify-center modern:h-10 modern:text-sm'
-        )}
+        className={recordActionButtonClass('neutral', layout)}
       >
-        <Pencil className="w-4 h-4" />
+        <Pencil className="w-3.5 h-3.5 shrink-0" />
         <span>تعديل</span>
       </button>
 
@@ -81,28 +69,13 @@ export function SupplierActionButtons({
         type="button"
         disabled={toggling}
         onClick={handleToggle}
-        className={cn(
-          buttonVariants({
-            variant: supplier.is_active ? 'dashboard-destructive' : 'dashboard-success',
-            size: sizeVariant,
-          }),
-          !isCard &&
-            cn(
-              tableActionCls,
-              supplier.is_active
-                ? 'modern:border-warning/35 modern:text-warning modern:hover:bg-warning modern:hover:text-warning-foreground modern:hover:border-warning'
-                : 'modern:border-success/35 modern:text-success modern:hover:bg-success modern:hover:text-success-foreground modern:hover:border-success'
-            ),
-          isCard &&
-            cn(
-              'flex-1 justify-center modern:h-10 modern:text-sm',
-              supplier.is_active &&
-                'border-warning/35 bg-warning/12 text-warning hover:bg-warning hover:text-warning-foreground'
-            ),
+        className={recordActionButtonClass(
+          supplier.is_active ? 'destructive' : 'success',
+          layout,
           'disabled:opacity-50'
         )}
       >
-        <Power className="w-4 h-4" />
+        <Power className="w-3.5 h-3.5 shrink-0" />
         <span>{supplier.is_active ? 'إيقاف' : 'تنشيط'}</span>
       </button>
     </div>

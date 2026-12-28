@@ -60,7 +60,7 @@ class PurchaseItemObserver
     private function syncSupplier(PurchaseItem $item): void
     {
         $purchase = \App\Models\Purchase::find($item->purchase_id);
-        if (!$purchase || !$purchase->supplier_id || $purchase->supplier_id === 1) return;
+        if (!$purchase || !$purchase->supplier_id) return;
 
         self::recalculateSupplier($purchase->supplier_id);
     }
@@ -68,7 +68,7 @@ class PurchaseItemObserver
     public static function recalculateSupplier(int $supplierId): void
     {
         $supplier = \App\Models\Supplier::find($supplierId);
-        if (!$supplier || $supplier->id === 1) return;
+        if (!$supplier) return;
 
         $periodId = app(\App\Services\RolloverService::class)->getCurrentPeriodId();
         $periodScope = function ($query) use ($periodId) {
@@ -83,7 +83,9 @@ class PurchaseItemObserver
         $supplier->total_paid        = \App\Models\SupplierPayment::where('supplier_id', $supplierId)->where($periodScope)->sum('amount');
         $supplier->total_returns     = \App\Models\PurchaseReturn::where('supplier_id', $supplierId)->where($periodScope)->sum('total');
         $supplier->total_settlements = \App\Models\SupplierSettlement::where('supplier_id', $supplierId)->where($periodScope)->sum('amount');
-        $supplier->total_debt        = $supplier->opening_balance
+        $supplier->total_debt        = $supplierId === 1
+                                     ? 0
+                                     : $supplier->opening_balance
                                      + $supplier->total_purchases
                                      - $supplier->total_paid
                                      + $supplier->total_settlements
