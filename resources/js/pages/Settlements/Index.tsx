@@ -6,7 +6,7 @@ import { FilterDrawer } from '@/components/ui/FilterDrawer';
 import { NumberPadModal } from '@/components/ui/NumberPadModal';
 import { DateFilterInput } from '@/components/ui/DateFilterInput';
 import { AmountRangeInput } from '@/components/ui/AmountRangeInput';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney, formatShortDate } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -158,9 +158,6 @@ export default function SettlementsIndex({
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     تسويات العملاء
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
-                    سجل وإدارة تسويات رصيد العملاء عند الدائنية
-                  </p>
                 </div>
               </div>
 
@@ -169,10 +166,10 @@ export default function SettlementsIndex({
                 onClick={() => setShowCreate((prev) => !prev)}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>تسوية جديدة</span>
               </button>
             </div>
@@ -205,8 +202,8 @@ export default function SettlementsIndex({
           )}
 
           {/* Tabs & Filter Trigger Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-3 modern:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => switchTab('active')}
@@ -215,10 +212,10 @@ export default function SettlementsIndex({
                     variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                التسويات النشطة ({activeCount})
+                النشطة ({activeCount})
               </button>
               <button
                 type="button"
@@ -228,21 +225,24 @@ export default function SettlementsIndex({
                     variant: activeTab === 'deleted' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                التسويات المحذوفة ({deletedCount})
+                المحذوفة ({deletedCount})
               </button>
             </div>
 
-            <div className="flex items-center gap-3 modern:gap-2">
+            <div className="flex items-center gap-2">
               {hasFilter && (
                 <button
                   type="button"
                   onClick={resetFilter}
-                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                    '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                  )}
                 >
-                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <RotateCcw className="w-4 h-4" />
                   <span>إعادة تعيين</span>
                 </button>
               )}
@@ -251,18 +251,16 @@ export default function SettlementsIndex({
                 type="button"
                 onClick={() => setFilterOpen(true)}
                 className={cn(
-                  'h-14 px-5 modern:h-11 modern:px-4 rounded-control border legacy:border-2 font-black modern:font-bold text-base flex items-center gap-3 modern:gap-2.5 transition-all active:scale-95 cursor-pointer shadow-sm modern:shadow-none',
+                  'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
                   hasFilter
                     ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
-                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 modern:hover:bg-surface-elevated'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
                 )}
               >
-                <span className="w-8 h-8 modern:w-7 modern:h-7 rounded-badge bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </span>
+                <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
                 <span>تصفية التسويات</span>
                 {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                  <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
                     {activeFilterCount}
                   </span>
                 )}
@@ -369,92 +367,70 @@ export default function SettlementsIndex({
                     </DashboardDataTable>
                   </div>
 
-                  {/* Mobile Cards */}
-                  <div className="flex flex-col gap-4 lg:hidden">
+                  {/* Mobile Cards: powered by shared MobileRecordCard */}
+                  <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                     {displaySettlements.map((s) => (
-                      <div
+                      <MobileRecordCard
                         key={s.id}
-                        className={cn(
-                          'rounded-card border border-borderSubtle bg-card overflow-hidden',
-                          s.deleted_at && 'opacity-60'
-                        )}
-                      >
-                        <div className="px-5 py-4 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between">
-                          <div>
-                            <span className="font-black text-base text-foreground block">
-                              {s.customer?.name ?? '—'}
-                            </span>
-                            <span className="text-xs font-number font-bold text-muted-foreground">
-                              #{s.id}
-                            </span>
-                          </div>
-                          {s.deleted_at && (
-                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/25">
-                              محذوف
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col divide-y divide-borderSubtle px-5 text-sm">
-                          {s.invoice_return && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="font-bold text-muted-foreground">المرتجع</span>
-                              <Link
-                                href={`/invoice-returns/${s.invoice_return.id}`}
-                                className="font-number font-black text-warning hover:underline text-base"
-                              >
-                                #{s.invoice_return.id}
-                              </Link>
-                            </div>
-                          )}
-                          {!s.invoice_return && s.invoice && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="font-bold text-muted-foreground">الفاتورة</span>
-                              <Link
-                                href={`/invoices/${s.invoice.id}`}
-                                className="font-number font-black text-primary hover:underline text-base"
-                              >
-                                #{s.invoice.invoice_number || s.invoice.id}
-                              </Link>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">المبلغ</span>
-                            <span className="font-number font-black text-base text-info">
-                              {formatMoney(s.amount)}{' '}
-                              <span className="text-xs font-normal text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          {s.notes && (
-                            <div className="flex items-center justify-between py-3">
-                              <span className="font-bold text-muted-foreground">ملاحظة</span>
-                              <span className="font-bold text-foreground">{s.notes}</span>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">وسيلة التسوية</span>
-                            <span className="font-bold text-foreground">
-                              {s.payment_method.name}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between py-3">
-                            <span className="font-bold text-muted-foreground">التاريخ</span>
-                            <span className="font-number font-bold text-foreground">
-                              {formatShortDate(s.created_at)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="px-5 py-3.5 border-t border-borderSubtle bg-surface-subtle">
+                        title={s.customer?.name ?? '—'}
+                        statusLabel={s.deleted_at ? 'محذوف' : undefined}
+                        subtitle={
+                          <>
+                            <span>#{s.id}</span>
+                            <span>·</span>
+                            <span>{s.payment_method.name}</span>
+                          </>
+                        }
+                        date={formatShortDate(s.created_at)}
+                        isMuted={Boolean(s.deleted_at)}
+                        metrics={[
+                          {
+                            label: 'المبلغ',
+                            value: formatMoney(s.amount),
+                            unit: CURRENCY_LABEL,
+                            tone: 'info',
+                          },
+                          ...(s.invoice_return
+                            ? [
+                                {
+                                  label: 'المرتجع',
+                                  value: (
+                                    <Link
+                                      href={`/invoice-returns/${s.invoice_return.id}`}
+                                      className="text-warning hover:underline"
+                                    >
+                                      #{s.invoice_return.id}
+                                    </Link>
+                                  ),
+                                  tone: 'warning' as const,
+                                },
+                              ]
+                            : s.invoice
+                              ? [
+                                  {
+                                    label: 'الفاتورة',
+                                    value: (
+                                      <Link
+                                        href={`/invoices/${s.invoice.id}`}
+                                        className="text-primary hover:underline"
+                                      >
+                                        #{s.invoice.invoice_number || s.invoice.id}
+                                      </Link>
+                                    ),
+                                    tone: 'primary' as const,
+                                  },
+                                ]
+                              : []),
+                        ]}
+                        details={s.notes ? [{ label: 'ملاحظة', value: s.notes }] : []}
+                        actions={
                           <SettlementActionButtons
                             settlement={s}
                             canManageSettlements={canManageSettlements}
                             layout="card"
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     ))}
                   </div>
 
@@ -483,7 +459,7 @@ export default function SettlementsIndex({
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* الصف 1 - يمين: العميل */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-primary/15 text-primary flex items-center justify-center shrink-0 border border-primary/25">
                 <User className="w-4 h-4" />
@@ -507,7 +483,7 @@ export default function SettlementsIndex({
           </div>
 
           {/* الصف 1 - يسار: وسيلة التسوية */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-info/15 text-info flex items-center justify-center shrink-0 border border-info/25">
                 <CreditCard className="w-4 h-4" />
@@ -531,7 +507,7 @@ export default function SettlementsIndex({
           </div>
 
           {/* الصف 2 - يمين: نطاق المبالغ */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-success/15 text-success flex items-center justify-center shrink-0 border border-success/25">
                 <Banknote className="w-4 h-4" />
@@ -551,7 +527,7 @@ export default function SettlementsIndex({
           </div>
 
           {/* الصف 2 - يسار: نطاق التواريخ */}
-          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5">
+          <div className="p-4 rounded-card bg-black/[0.03] dark:bg-white/[0.04] border-2 border-black/10 dark:border-white/10 sidebar-section-glow modern:rounded-none modern:border modern:border-borderSubtle flex flex-col gap-3.5">
             <h4 className="text-base font-black flex items-center gap-2.5 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3">
               <span className="w-7 h-7 rounded-control bg-warning/15 text-warning flex items-center justify-center shrink-0 border border-warning/25">
                 <CalendarDays className="w-4 h-4" />

@@ -158,18 +158,15 @@ export function SettlementCreateCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-borderSubtle">
+      <div className="flex items-center gap-2.5 sm:gap-3 mt-4 pt-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
         {canSettle && (
           <button
             type="button"
             onClick={onSubmit}
             disabled={form.processing || !form.data.payment_method_id || !form.data.amount}
-            className={cn(
-              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'modern:h-11 modern:px-6 modern:text-base disabled:opacity-50'
-            )}
+            className="flex-[2] sm:flex-none h-11 px-6 rounded-control modern:rounded-none bg-primary hover:bg-primary/90 text-primary-foreground border border-primary font-black text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <Check className="w-5 h-5 modern:w-4 modern:h-4" />
+            <Check className="w-4 h-4 shrink-0" />
             <span>{form.processing ? 'جارٍ الحفظ...' : 'حفظ التسوية'}</span>
           </button>
         )}
@@ -177,12 +174,9 @@ export function SettlementCreateCard({
         <button
           type="button"
           onClick={onCancel}
-          className={cn(
-            buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-            'modern:h-11 modern:px-5 modern:text-base'
-          )}
+          className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-control modern:rounded-none bg-transparent border border-slate-300/80 dark:border-white/[0.14] modern:border-black/15 dark:modern:border-white/20 text-foreground hover:border-primary/50 hover:text-primary font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
         >
-          <X className="w-5 h-5 modern:w-4 modern:h-4" />
+          <X className="w-4 h-4 shrink-0" />
           <span>إلغاء</span>
         </button>
       </div>

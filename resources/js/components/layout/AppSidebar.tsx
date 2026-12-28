@@ -185,7 +185,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
       transition-all duration-300 overflow-hidden
       border-l border-borderSubtle
       flex flex-col py-8 modern:py-4
-      bg-gradient-to-b from-[#eef2f6]/92 to-[#dce4ee]/90 dark:from-[#262b38]/92 dark:to-[#161922]/94 lg:bg-none lg:bg-card/40 dark:lg:bg-card/40 sidebar-drawer-glow
+      bg-gradient-to-b from-[#f4f7fb] to-[#e4eaf3] dark:from-[#262b38] dark:to-[#161922] lg:bg-none lg:bg-card/40 dark:lg:bg-card/40 sidebar-drawer-glow
       backdrop-blur-2xl modern:backdrop-blur-none
       relative z-overlay shrink-0 self-stretch
     `}
