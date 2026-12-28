@@ -374,75 +374,97 @@ export default function InvoicesIndex({
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards: adapts between legacy rounded glass cards & modern flat KPI strips */}
-                <div className="flex flex-col gap-3 lg:hidden">
-                  {displayInvoices.map((inv) => (
-                    <div
-                      key={inv.id}
-                      className={cn(
-                        'rounded-2xl border border-black/10 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] backdrop-blur-xl overflow-hidden modern:rounded-none modern:border-black/15 dark:modern:border-white/15 modern:bg-transparent dark:modern:bg-transparent modern:backdrop-blur-none',
-                        parseFloat(inv.due_amount) > 0 && 'modern:border-s-[3px] modern:border-s-warning',
-                        inv.deleted_at && 'opacity-60'
-                      )}
-                    >
-                      <div className="px-3.5 py-2.5 border-b border-black/5 dark:border-white/10 modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-sm text-foreground truncate">
-                              {inv.customer?.name ?? 'زبون نقدي'}
-                            </span>
-                            {inv.deleted_at && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/25 modern:rounded-none shrink-0">
-                                ملغي
+                {/* Mobile Cards: unified predictable layout across both themes (legacy rounded vs modern flat 0px) */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
+                  {displayInvoices.map((inv) => {
+                    const dueNum = parseFloat(inv.due_amount) || 0;
+                    const paidNum = parseFloat(inv.paid_amount) || 0;
+                    const statusLabel = inv.deleted_at
+                      ? 'ملغية'
+                      : dueNum <= 0
+                        ? 'مدفوعة'
+                        : paidNum > 0
+                          ? 'دفع جزئي'
+                          : 'آجلة';
+
+                    return (
+                      <div
+                        key={inv.id}
+                        className={cn(
+                          'rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] dark:shadow-none overflow-hidden',
+                          'modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 modern:shadow-none',
+                          dueNum > 0 && 'border-s-[3px] border-s-warning',
+                          inv.deleted_at && 'opacity-60'
+                        )}
+                      >
+                        {/* Top row: Customer & Seller + Date & Status */}
+                        <div className="px-4 py-3.5 border-b border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-black text-sm text-foreground truncate">
+                                {inv.customer?.name ?? 'زبون نقدي'}
                               </span>
-                            )}
+                              <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                                {statusLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-number font-bold text-muted-foreground">
+                              <span>#{inv.invoice_number || inv.id}</span>
+                              {inv.user?.name && (
+                                <>
+                                  <span>·</span>
+                                  <span className="truncate text-foreground/75">{inv.user.name}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5 text-[11px] font-number font-bold text-muted-foreground">
-                            <span>#{inv.invoice_number || inv.id}</span>
-                            {inv.user?.name && (
-                              <>
-                                <span>·</span>
-                                <span className="truncate">{inv.user.name}</span>
-                              </>
-                            )}
+
+                          <span className="text-xs font-number font-extrabold text-foreground/85 shrink-0 pt-0.5">
+                            {fmtDate(inv.created_at)}
+                          </span>
+                        </div>
+
+                        {/* Middle row: unified 3-column KPI strip */}
+                        <div className="grid grid-cols-3">
+                          <div className="px-4 py-3.5 border-e border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">الفاتورة</span>
+                            <span className="font-number font-extrabold text-sm text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
+                              {fmt(inv.total)}
+                            </span>
+                          </div>
+                          <div className="px-4 py-3.5 border-e border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">المدفوع</span>
+                            <span className="font-number font-extrabold text-sm text-emerald-600 dark:text-emerald-400 modern:text-success leading-none">
+                              {fmt(inv.paid_amount)}
+                            </span>
+                          </div>
+                          <div className="px-4 py-3.5">
+                            <span className="block text-[10px] font-bold text-muted-foreground mb-1">المتبقي</span>
+                            <span
+                              className={cn(
+                                'font-number font-extrabold text-sm leading-none',
+                                dueNum > 0
+                                  ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
+                                  : 'text-muted-foreground/60'
+                              )}
+                            >
+                              {fmt(inv.due_amount)}
+                            </span>
                           </div>
                         </div>
-                        <span className="text-[11px] font-number font-bold text-muted-foreground shrink-0">
-                          {fmtDate(inv.created_at)}
-                        </span>
-                      </div>
 
-                      <div className="grid grid-cols-3 gap-2 p-3 modern:gap-0 modern:p-0">
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-2.5 text-center modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-e modern:border-black/10 dark:modern:border-white/10 modern:text-start">
-                          <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">الفاتورة</span>
-                          <span className="font-number font-extrabold text-sm text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
-                            {fmt(inv.total)}
-                          </span>
-                        </div>
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-2.5 text-center modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-e modern:border-black/10 dark:modern:border-white/10 modern:text-start">
-                          <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">المدفوع</span>
-                          <span className="font-number font-extrabold text-sm text-success leading-none">
-                            {fmt(inv.paid_amount)}
-                          </span>
-                        </div>
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-2.5 text-center modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:text-start">
-                          <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">المتبقي</span>
-                          <span className="font-number font-extrabold text-sm text-warning leading-none">
-                            {fmt(inv.due_amount)}
-                          </span>
+                        {/* Bottom row: quiet action buttons */}
+                        <div className="px-4 py-3 border-t border-slate-100 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                          <InvoiceActionButtons
+                            invoice={inv}
+                            canManageInvoices={canManageInvoices}
+                            layout="card"
+                            onRequestCancel={() => setCancelTarget(inv)}
+                          />
                         </div>
                       </div>
-
-                      <div className="px-3.5 py-2.5 border-t border-black/5 dark:border-white/10 modern:border-black/10 dark:modern:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] modern:bg-transparent dark:modern:bg-transparent">
-                        <InvoiceActionButtons
-                          invoice={inv}
-                          canManageInvoices={canManageInvoices}
-                          layout="card"
-                          onRequestCancel={() => setCancelTarget(inv)}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Pagination */}

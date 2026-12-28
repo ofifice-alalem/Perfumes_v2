@@ -479,14 +479,14 @@ export default function Dashboard() {
                   <div
                     key={row.date}
                     className={cn(
-                      'rounded-2xl border border-black/10 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] backdrop-blur-xl overflow-hidden modern:rounded-none modern:border-black/15 dark:modern:border-white/15 modern:bg-transparent dark:modern:bg-transparent modern:backdrop-blur-none',
-                      isToday && 'border-primary/40 bg-primary/10 dark:bg-primary/15 modern:border-s-[3px] modern:border-s-primary'
+                      'rounded-2xl border border-slate-300/70 dark:border-white/[0.14] bg-white/85 dark:bg-[#1a2238]/75 backdrop-blur-xl shadow-sm overflow-hidden modern:rounded-none modern:border-black/15 dark:modern:border-white/15 modern:bg-transparent dark:modern:bg-transparent modern:backdrop-blur-none modern:shadow-none',
+                      isToday && 'border-primary/50 bg-primary/[0.08] dark:bg-[#1d2e54]/85 modern:border-s-[3px] modern:border-s-primary'
                     )}
                   >
                     <div
                       className={cn(
-                        'flex items-center justify-between gap-2 px-4 py-3 modern:px-3 modern:py-2',
-                        hasData && 'border-b border-black/5 dark:border-white/10 modern:border-black/10 dark:modern:border-white/10'
+                        'flex items-center justify-between gap-2 px-4 py-3 bg-slate-100/70 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent modern:px-3 modern:py-2',
+                        hasData && 'border-b border-slate-200/80 dark:border-white/10 modern:border-black/10 dark:modern:border-white/10'
                       )}
                     >
                       <div className="flex items-center gap-2.5 modern:gap-2">
@@ -518,45 +518,45 @@ export default function Dashboard() {
 
                     {hasData && (
                       <div className="grid grid-cols-2 gap-3 p-4 modern:gap-0 modern:p-0">
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-e modern:border-black/10 dark:modern:border-white/10">
-                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                        <div className="rounded-xl bg-slate-100/90 dark:bg-white/[0.07] border border-slate-200/70 dark:border-white/10 p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-0 modern:border-b modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-300 mb-1 modern:text-[10px] modern:text-muted-foreground">
                             إجمالي البيع
                           </div>
                           <div className="flex items-baseline gap-1 flex-wrap">
-                            <span className="text-lg font-black font-number text-foreground leading-none modern:text-base modern:font-extrabold modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
+                            <span className="text-lg font-black font-number text-slate-900 dark:text-white leading-none modern:text-base modern:font-extrabold modern:text-[#0270ab] dark:modern:text-[#2ab4f5]">
                               {fmt(row.sales)}
                             </span>
                             <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
                           </div>
                         </div>
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-b modern:border-black/10 dark:modern:border-white/10">
-                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                        <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-400/20 p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-0 modern:border-b modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-emerald-700/80 dark:text-emerald-300/80 mb-1 modern:text-[10px] modern:text-muted-foreground">
                             المستلم المحصل
                           </div>
                           <div className="flex items-baseline gap-1 flex-wrap">
-                            <span className="text-lg font-black font-number text-success leading-none modern:text-base modern:font-extrabold modern:text-[#e1116e] dark:modern:text-[#ff167b]">
+                            <span className="text-lg font-black font-number text-emerald-700 dark:text-emerald-300 leading-none modern:text-base modern:font-extrabold modern:text-[#e1116e] dark:modern:text-[#ff167b]">
                               {fmt(row.received)}
                             </span>
                             <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
                           </div>
                         </div>
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-e modern:border-black/10 dark:modern:border-white/10">
-                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                        <div className="rounded-xl bg-amber-50/90 dark:bg-amber-500/15 border border-amber-200/70 dark:border-amber-400/20 p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-0 modern:border-e modern:border-black/10 dark:modern:border-white/10">
+                          <div className="text-[11px] font-bold text-amber-700/80 dark:text-amber-300/80 mb-1 modern:text-[10px] modern:text-muted-foreground">
                             الدين الآجل
                           </div>
                           <div className="flex items-baseline gap-1 flex-wrap">
-                            <span className="text-lg font-black font-number text-warning leading-none modern:text-base modern:font-extrabold modern:text-amber-600 dark:modern:text-amber-400">
+                            <span className="text-lg font-black font-number text-amber-700 dark:text-amber-300 leading-none modern:text-base modern:font-extrabold modern:text-amber-600 dark:modern:text-amber-400">
                               {fmt(row.due)}
                             </span>
                             <span className="text-[11px] font-bold text-muted-foreground modern:text-[10px] modern:font-normal">{CURRENCY_LABEL}</span>
                           </div>
                         </div>
-                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent">
-                          <div className="text-[11px] font-bold text-muted-foreground mb-1 modern:text-[10px]">
+                        <div className="rounded-xl bg-rose-50/90 dark:bg-rose-500/15 border border-rose-200/70 dark:border-rose-400/20 p-3 modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-0">
+                          <div className="text-[11px] font-bold text-rose-700/80 dark:text-rose-300/80 mb-1 modern:text-[10px] modern:text-muted-foreground">
                             المرتجع
                           </div>
                           <div className="flex items-baseline gap-1 flex-wrap">
-                            <span className="text-lg font-black font-number text-destructive leading-none modern:text-base modern:font-extrabold">
+                            <span className="text-lg font-black font-number text-rose-700 dark:text-rose-300 leading-none modern:text-base modern:font-extrabold modern:text-destructive">
                               {row.returns > 0 ? fmt(row.returns) : '—'}
                             </span>
                             {row.returns > 0 && (
