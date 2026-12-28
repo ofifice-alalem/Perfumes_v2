@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard, Pagination } from '@/components/ui/SpatialComponents';
 import { FilterDrawer } from '@/components/ui/FilterDrawer';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
 import { AdminKpiCard, AdminFlashAlert } from '@/components/admin';
 import { buttonVariants } from '@/components/ui/button';
 import { CURRENCY_LABEL, formatMoney } from '@/lib/formatters';
@@ -141,10 +141,10 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                 onClick={() => setFormModal({ open: true, customer: null })}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>عميل جديد</span>
               </button>
             </div>
@@ -152,49 +152,58 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
 
           <AdminFlashAlert flash={flash} />
 
-          {/* KPI Summary Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 modern:gap-3">
-            <AdminKpiCard
-              title="إجمالي العملاء"
-              value={kpi.total}
-              icon={<Users className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
-              subtitle="العملاء المسجلين بالنظام"
-            />
-            <AdminKpiCard
-              title="إجمالي المشتريات"
-              value={formatMoney(kpi.purchases)}
-              unit={CURRENCY_LABEL}
-              icon={<ShoppingBag className="w-5 h-5 modern:w-4 modern:h-4 text-info" />}
-              subtitle="المبيعات التراكمية"
-            />
-            <AdminKpiCard
-              title="إجمالي التحصيلات"
-              value={formatMoney(kpi.paid)}
-              unit={CURRENCY_LABEL}
-              icon={<ArrowDownLeft className="w-5 h-5 modern:w-4 modern:h-4 text-success" />}
-              highlightColor="text-success"
-              subtitle="المدفوعات المستلمة"
-            />
-            <AdminKpiCard
-              title="إجمالي الديون القائمة"
-              value={formatMoney(kpi.debt)}
-              unit={CURRENCY_LABEL}
-              icon={
-                <Wallet
-                  className={cn(
-                    'w-5 h-5 modern:w-4 modern:h-4',
-                    kpi.debt > 0 ? 'text-warning' : 'text-success'
-                  )}
-                />
-              }
-              highlightColor={kpi.debt > 0 ? 'text-warning' : 'text-success'}
-              subtitle={`${kpi.indebted_count} عميل مدين`}
-            />
+          {/* KPI Summary Strip — clean numbers without extra subtitles */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden bg-white/90 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent">
+            <div className="p-3.5 sm:p-4 border-b lg:border-b-0 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+              <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                إجمالي العملاء
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground leading-none">
+                {kpi.total}
+              </span>
+            </div>
+
+            <div className="p-3.5 sm:p-4 border-b lg:border-b-0 lg:border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+              <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                إجمالي المشتريات
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
+                {formatMoney(kpi.purchases)}{' '}
+                <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+              </span>
+            </div>
+
+            <div className="p-3.5 sm:p-4 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+              <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                إجمالي التحصيلات
+              </span>
+              <span className="text-lg sm:text-2xl font-number font-extrabold text-emerald-600 dark:text-emerald-400 modern:text-success leading-none">
+                {formatMoney(kpi.paid)}{' '}
+                <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+              </span>
+            </div>
+
+            <div className="p-3.5 sm:p-4">
+              <span className="block text-[11px] sm:text-xs font-bold text-muted-foreground mb-1">
+                إجمالي الديون
+              </span>
+              <span
+                className={cn(
+                  'text-lg sm:text-2xl font-number font-extrabold leading-none',
+                  kpi.debt > 0
+                    ? 'text-amber-600 dark:text-amber-400 modern:text-warning'
+                    : 'text-emerald-600 dark:text-emerald-400 modern:text-success'
+                )}
+              >
+                {formatMoney(kpi.debt)}{' '}
+                <span className="text-[11px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+              </span>
+            </div>
           </div>
 
           {/* Header Action Bar: Tabs & Filter Button */}
-          <div className="flex flex-wrap items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-3 modern:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => switchTab('active')}
@@ -203,10 +212,10 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                     variant: activeTab === 'active' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                العملاء النشطون ({activeCount})
+                النشطون ({activeCount})
               </button>
               <button
                 type="button"
@@ -216,48 +225,54 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                     variant: activeTab === 'inactive' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
-                العملاء الموقوفون ({inactiveCount})
+                الموقوفون ({inactiveCount})
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 modern:gap-2">
-              <button
-                type="button"
-                onClick={() => setFilterOpen(true)}
-                className={buttonVariants({
-                  variant: hasFilter ? 'dashboard-primary' : 'dashboard-secondary',
-                  size: 'dashboard',
-                })}
-              >
-                <SlidersHorizontal className="w-5 h-5 modern:w-4 modern:h-4" />
-                <span>تصفية العملاء</span>
-                {hasFilter && (
-                  <span className="px-2 py-0.5 rounded-badge bg-primary-foreground text-primary font-number text-xs font-black">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-
+            <div className="flex items-center gap-2">
               {hasFilter && (
                 <button
                   type="button"
                   onClick={resetFilter}
-                  className={buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' })}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                    '!h-9 !px-3 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm flex-1 sm:flex-none justify-center modern:rounded-none modern:shadow-none'
+                  )}
                 >
-                  <RotateCcw className="w-5 h-5 modern:w-4 modern:h-4" />
+                  <RotateCcw className="w-4 h-4" />
                   <span>إعادة تعيين</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                className={cn(
+                  'h-9 sm:h-10 px-3 sm:px-4 flex-1 sm:flex-none justify-center rounded-control border font-bold text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 cursor-pointer modern:rounded-none modern:shadow-none',
+                  hasFilter
+                    ? 'bg-primary/12 border-primary/45 text-primary hover:bg-primary/18'
+                    : 'legacy:bg-black/5 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-transparent modern:border-borderSubtle text-foreground hover:border-primary/50'
+                )}
+              >
+                <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
+                <span>تصفية العملاء</span>
+                {hasFilter && (
+                  <span className="px-1.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-[10px] font-black modern:rounded-none">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
           {/* Customers List */}
           <SpatialCard
+            headerDot={false}
             title={`${activeTab === 'active' ? 'العملاء النشطون' : 'العملاء الموقوفون'} (${customers.total})`}
-            icon={<Users className="w-5 h-5 text-primary" />}
+            icon={<Users className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             {displayCustomers.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
@@ -382,102 +397,52 @@ export default function CustomersIndex({ customers, counts, summary, flash }: Pr
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 modern:gap-3 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {displayCustomers.map((customer) => {
                     const debt = parseFloat(customer.total_debt) || 0;
                     return (
-                      <div
+                      <MobileRecordCard
                         key={customer.id}
-                        className="rounded-card border legacy:border-black/10 dark:legacy:border-white/12 modern:border-borderSubtle legacy:bg-black/[0.02] dark:legacy:bg-white/[0.03] modern:bg-card overflow-hidden shadow-sm"
-                      >
-                        <div className="px-5 py-4 modern:px-4 modern:py-3.5 bg-surface-subtle border-b border-borderSubtle flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className="font-black text-lg modern:text-base text-foreground block truncate">
-                              {customer.name}
-                            </span>
-                            {customer.phone && (
-                              <span className="text-sm font-number font-bold text-muted-foreground dir-ltr inline-block mt-0.5">
-                                {customer.phone}
-                              </span>
-                            )}
-                          </div>
-                          <span
-                            className={cn(
-                              'px-2.5 py-1 rounded-badge text-xs font-black border shrink-0',
-                              customer.is_active
-                                ? 'bg-success/15 text-success border-success/30'
-                                : 'bg-surface-elevated text-muted-foreground border-borderSubtle'
-                            )}
-                          >
-                            {customer.is_active ? 'نشط' : 'موقوف'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 px-5 py-4 modern:px-4 modern:py-3.5">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">
-                              المشتريات
-                            </span>
-                            <span className="font-number font-black text-base text-foreground">
-                              {formatMoney(customer.total_purchases)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">
-                              المدفوع
-                            </span>
-                            <span className="font-number font-black text-base text-success">
-                              {formatMoney(customer.total_paid)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">
-                              المرتجعات
-                            </span>
-                            <span className="font-number font-black text-base text-warning">
-                              {formatMoney(customer.total_returns)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-bold text-muted-foreground">
-                              الدين الحالي
-                            </span>
-                            <span
-                              className={cn(
-                                'font-number font-black text-base',
-                                debt > 0
-                                  ? 'text-warning'
-                                  : debt < 0
-                                    ? 'text-info'
-                                    : 'text-success'
-                              )}
-                            >
-                              {formatMoney(customer.total_debt)}{' '}
-                              <span className="text-xs text-muted-foreground">
-                                {CURRENCY_LABEL}
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="px-5 py-4 modern:px-4 modern:py-3 border-t border-borderSubtle bg-surface-subtle/50">
+                        title={customer.name}
+                        statusLabel={customer.is_active ? 'نشط' : 'موقوف'}
+                        subtitle={
+                          customer.phone ? (
+                            <span className="dir-ltr inline-block">{customer.phone}</span>
+                          ) : undefined
+                        }
+                        accentBorder={debt > 0 ? 'warning' : 'none'}
+                        isMuted={!customer.is_active}
+                        metrics={[
+                          {
+                            label: 'المشتريات',
+                            value: formatMoney(customer.total_purchases),
+                            tone: 'default',
+                          },
+                          {
+                            label: 'المدفوع',
+                            value: formatMoney(customer.total_paid),
+                            tone: 'success',
+                          },
+                          {
+                            label: 'المرتجعات',
+                            value: formatMoney(customer.total_returns),
+                            tone: 'warning',
+                          },
+                          {
+                            label: 'الدين الحالي',
+                            value: formatMoney(customer.total_debt),
+                            tone: debt > 0 ? 'warning' : debt < 0 ? 'info' : 'success',
+                          },
+                        ]}
+                        actions={
                           <CustomerActionButtons
                             customer={customer}
                             onEdit={(c) => setFormModal({ open: true, customer: c })}
                             layout="card"
                           />
-                        </div>
-                      </div>
+                        }
+                      />
                     );
                   })}
                 </div>
