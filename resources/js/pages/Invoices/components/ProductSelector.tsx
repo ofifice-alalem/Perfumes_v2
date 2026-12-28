@@ -343,7 +343,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
             {/* Row 3: Unit price field, Quantity & add button */}
             {showPriceField && (
-                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end p-3.5 sm:p-4 rounded-card bg-surface-subtle border border-borderSubtle">
+                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end p-3.5 sm:p-4 rounded-2xl modern:rounded-none bg-surface-subtle modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
                     {/* حقل سعر الوحدة مع الليبل فوقه */}
                     <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                         <div className="flex items-center justify-between">
@@ -351,7 +351,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                                 سعر الوحدة
                             </span>
                             {selMinPrice > 0 && (
-                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-badge bg-warning/15 text-warning border border-warning/35 font-number text-xs font-black">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge modern:rounded-none bg-warning/15 text-warning border border-warning/35 font-number text-xs font-black">
                                     <span>الحد الأدنى:</span>
                                     <span>{selMinPrice.toFixed(2)}</span>
                                     <span>{CURRENCY_LABEL}</span>
@@ -365,7 +365,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                                 selUnitPrice,
                                 v => setSelUnitPrice(v),
                             )}
-                            className={`h-16 rounded-control px-5 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer transition-all border-2 spatial-input active:scale-95 shadow-xs ${
+                            className={`h-12 sm:h-14 rounded-control modern:rounded-none px-4 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer transition-all border spatial-input active:scale-95 shadow-none ${
                                 selUnitPrice && +selUnitPrice < selMinPrice
                                     ? 'border-destructive/60 text-destructive bg-destructive/5'
                                     : 'hover:border-primary/40'
@@ -377,14 +377,14 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
                     {/* حقل العدد/الكمية مع الليبل فوقه */}
                     {selectedProduct && (isTier || selSaleType) && (
-                        <div className="flex flex-col gap-1.5 shrink-0 w-28 sm:w-32">
+                        <div className="flex flex-col gap-1.5 shrink-0 w-full sm:w-28">
                             <span className="text-xs sm:text-sm font-black text-foreground uppercase tracking-wider text-center">
                                 {needsQty ? 'الكمية' : 'العدد'}
                             </span>
                             <button
                                 type="button"
                                 onClick={() => openPad(needsQty ? 'الكمية' : 'العدد', selQty || '1', v => setSelQty(v), maxCount)}
-                                className="spatial-input h-16 rounded-control px-4 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer hover:border-primary/40 border-2 transition-all active:scale-95 shadow-xs"
+                                className="spatial-input h-12 sm:h-14 rounded-control modern:rounded-none px-4 font-number text-xl sm:text-2xl font-black w-full text-center cursor-pointer hover:border-primary/40 border transition-all active:scale-95 shadow-none"
                             >
                                 {selQty || '1'}
                             </button>
@@ -402,7 +402,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                             disabled={!canAdd || (!!selUnitPrice && +selUnitPrice < selMinPrice)}
                             className={cn(
                                 buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                                'h-16 modern:h-16 min-w-[140px] sm:min-w-[160px] px-6 rounded-control legacy:rounded-control text-lg font-black shrink-0 cursor-pointer gap-2'
+                                'h-12 sm:h-14 modern:h-14 min-w-[140px] sm:min-w-[150px] px-6 rounded-control modern:rounded-none text-base font-black shrink-0 cursor-pointer gap-2 shadow-none'
                             )}
                         >
                             <Plus className="w-5 h-5" />
@@ -414,7 +414,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
 
             {/* Row 4: Dedicated Item Total preview row */}
             {previewTotal !== null && previewQty !== null && previewQty > 0 && (
-                <div className="flex items-center justify-between px-5 py-3 rounded-card bg-primary/10 border border-primary/25 shadow-xs">
+                <div className="flex items-center justify-between px-4 sm:px-5 py-3 rounded-2xl modern:rounded-none bg-primary/10 modern:bg-transparent border border-primary/30 shadow-none">
                     <span className="text-sm sm:text-base font-black text-foreground uppercase tracking-wider">
                         الإجمالي
                     </span>

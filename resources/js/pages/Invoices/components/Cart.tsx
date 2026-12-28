@@ -77,7 +77,7 @@ export const Cart: React.FC<CartProps> = ({
     return (
         <div className="flex flex-col gap-2.5">
             {/* Desktop table header */}
-            <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-2 text-xs font-black text-muted-foreground bg-surface-subtle rounded-control border border-borderSubtle">
+            <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-2 text-xs font-black text-muted-foreground bg-surface-subtle modern:bg-transparent rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
                 <span className="text-center">عدد</span>
                 <span>المنتج</span>
                 <span className="text-center">حجم</span>
@@ -96,7 +96,7 @@ export const Cart: React.FC<CartProps> = ({
                 return (
                     <div key={idx}>
                         {/* Desktop view - Grid */}
-                        <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-3 rounded-card legacy:bg-white/90 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border modern:border-borderSubtle hover:border-primary/40 transition-all shadow-xs items-center">
+                        <div className="hidden lg:grid grid-cols-[60px_2fr_82px_82px_92px_52px] gap-2 px-3.5 py-3 rounded-card modern:rounded-none legacy:bg-white/90 dark:legacy:bg-white/[0.05] legacy:border legacy:border-slate-300/75 dark:legacy:border-white/15 modern:bg-transparent dark:modern:bg-transparent modern:border modern:border-black/15 dark:modern:border-white/15 hover:border-primary/40 transition-all shadow-xs modern:shadow-none items-center">
                             {/* count — clickable to edit */}
                             <div className="flex items-center justify-center">
                                 <button
@@ -162,37 +162,49 @@ export const Cart: React.FC<CartProps> = ({
                                     type="button"
                                     onClick={() => removeGroup(g.indices)}
                                     title="حذف العنصر"
-                                    className={cn(
-                                        buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
-                                        'w-10 h-10 rounded-control legacy:rounded-control cursor-pointer shrink-0 shadow-xs'
-                                    )}
+                                    className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/70 bg-rose-500/5 dark:bg-rose-500/10 transition-colors cursor-pointer shrink-0 active:scale-95"
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
 
-                        {/* Mobile view - Card */}
-                        <div className="lg:hidden flex flex-col gap-2.5 p-3.5 rounded-card bg-card border border-borderSubtle shadow-xs">
-                            <div className="flex items-center justify-between gap-3">
+                        {/* Mobile view - Clean KPI strip Card */}
+                        <div className="lg:hidden rounded-2xl modern:rounded-none bg-white/90 dark:bg-white/[0.05] modern:bg-transparent dark:modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden shadow-none">
+                            {/* Top row: Product name + type/size + delete button */}
+                            <div className="px-3.5 py-2.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-2.5">
                                 <div className="flex-1 min-w-0">
                                     <h3 className="font-black text-foreground text-sm truncate">{g.product_name}</h3>
-                                    <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">{saleTypeLabels[g.sale_type] ?? g.sale_type}</p>
+                                    <p className="text-[11px] font-bold text-muted-foreground mt-0.5 flex items-center gap-1.5 truncate">
+                                        <span>{saleTypeLabels[g.sale_type] ?? g.sale_type}</span>
+                                        {g.size_label && (
+                                            <>
+                                                <span>·</span>
+                                                <span className="font-number text-foreground/80">{g.size_label}</span>
+                                            </>
+                                        )}
+                                        {!g.size_label && g.sale_type === 'full_bottle' && (
+                                            <>
+                                                <span>·</span>
+                                                <span className="font-number text-foreground/80">
+                                                    {products.find(p => p.id === g.product_id)?.original_perfume_detail?.bottle_volume} مل
+                                                </span>
+                                            </>
+                                        )}
+                                    </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => removeGroup(g.indices)}
                                     title="حذف العنصر"
-                                    className={cn(
-                                        buttonVariants({ variant: 'dashboard-destructive-solid', size: 'icon' }),
-                                        'w-9 h-9 rounded-control legacy:rounded-control shrink-0 cursor-pointer shadow-xs'
-                                    )}
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/70 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
                                 >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                             </div>
 
-                            <div className="flex items-center gap-2 flex-wrap">
+                            {/* Bottom row: unified 3-column KPI strip (Qty | Price | Total) */}
+                            <div className="grid grid-cols-3">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -222,28 +234,28 @@ export const Cart: React.FC<CartProps> = ({
                                             });
                                         }, cartMax);
                                     }}
-                                    className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle hover:border-primary/50 transition-all active:scale-95 cursor-pointer"
+                                    className="px-3.5 py-2.5 text-start border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 hover:bg-primary/5 transition-colors cursor-pointer"
+                                    title="اضغط لتعديل العدد"
                                 >
-                                    <span className="text-[10px] font-bold text-muted-foreground">عدد:</span>
-                                    <span className="font-number font-black text-xs text-foreground">{displayCount}</span>
+                                    <span className="block text-[10px] font-bold text-muted-foreground mb-1">العدد</span>
+                                    <span className="font-number font-extrabold text-sm text-foreground underline decoration-dotted decoration-primary/50 underline-offset-4 leading-none">
+                                        {displayCount}
+                                    </span>
                                 </button>
 
-                                {g.size_label ? (
-                                    <span className="text-[11px] font-black text-primary bg-primary/15 border border-primary/25 px-2 py-0.5 rounded-badge font-number">{g.size_label}</span>
-                                ) : g.sale_type === 'full_bottle' ? (
-                                    <span className="text-[11px] font-black text-success bg-success/15 border border-success/25 px-2 py-0.5 rounded-badge font-number">
-                                        {products.find(p => p.id === g.product_id)?.original_perfume_detail?.bottle_volume} مل
+                                <div className="px-3.5 py-2.5 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                                    <span className="block text-[10px] font-bold text-muted-foreground mb-1">السعر</span>
+                                    <span className="font-number font-extrabold text-sm text-foreground leading-none">
+                                        {g.unit_price}
                                     </span>
-                                ) : null}
-
-                                <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-surface-subtle border border-borderSubtle">
-                                    <span className="text-[10px] font-bold text-muted-foreground">سعر:</span>
-                                    <span className="font-number font-bold text-xs text-foreground">{g.unit_price}</span>
                                 </div>
 
-                                <div className="flex items-center gap-1 px-2.5 h-8 rounded-control bg-primary/10 border border-primary/25">
-                                    <span className="text-[10px] font-bold text-primary">إجمالي:</span>
-                                    <span className="font-number font-black text-xs text-primary">{formatMoney(g.totalAmount)} {CURRENCY_LABEL}</span>
+                                <div className="px-3.5 py-2.5">
+                                    <span className="block text-[10px] font-bold text-muted-foreground mb-1">الإجمالي</span>
+                                    <span className="font-number font-extrabold text-sm text-[#0270ab] dark:text-[#2ab4f5] leading-none">
+                                        {formatMoney(g.totalAmount)}{' '}
+                                        <span className="text-[10px] font-bold text-muted-foreground">{CURRENCY_LABEL}</span>
+                                    </span>
                                 </div>
                             </div>
                         </div>

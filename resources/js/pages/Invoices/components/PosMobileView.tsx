@@ -133,41 +133,41 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
     const [activeTab, setActiveTab] = useState<'products' | 'payment' | 'confirm'>('products');
 
     return (
-        <div className="lg:hidden flex flex-col -m-4 h-[calc(100vh-80px)] overflow-hidden">
+        <div className="lg:hidden flex flex-col flex-1 min-h-0 -mx-3 -mb-6 md:-mx-4 md:-mb-8 overflow-hidden">
             {/* Top Bar - Customer Selection */}
-            <div className="flex flex-col border-b border-black/5 dark:border-white/5 bg-black/2 dark:bg-white/2 shrink-0">
-                <div className="flex items-center justify-between px-3 py-2 border-b border-black/5 dark:border-white/5">
+            <div className="flex flex-col border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 bg-transparent shrink-0">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-300/75 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
                     <Link
                         href={isEditMode ? `/invoices/${editInvoice!.id}` : '/invoices'}
-                        className="flex items-center gap-1 text-slate-400 dark:text-white/40 hover:text-primary transition-all font-bold text-xs"
+                        className="h-9 px-2.5 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent inline-flex items-center gap-1 text-foreground hover:text-primary hover:border-primary/50 transition-colors font-bold text-xs shrink-0"
                     >
-                        <ChevronLeft className="w-3.5 h-3.5" /> رجوع
+                        <ChevronLeft className="w-3.5 h-3.5 rotate-180" /> رجوع
                     </Link>
-                    <span className="font-black text-slate-800 dark:text-white text-xs">
+                    <span className="font-black text-foreground text-xs sm:text-sm truncate">
                         {isEditMode ? `تعديل فاتورة #${editInvoice!.id}` : 'فاتورة جديدة'}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                         <button
                             type="button"
                             onClick={refreshProductsCatalog}
                             disabled={isRefreshing}
-                            className="h-10 px-2.5 rounded-[12px] bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/20 text-slate-700 dark:text-white/80 font-bold flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                            className="h-9 px-2.5 rounded-control modern:rounded-none bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle text-foreground font-bold flex items-center gap-1.5 transition-colors active:scale-95 disabled:opacity-50"
                             title="تحديث المنتجات والمخزون"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshing ? 'animate-spin' : ''}`} />
-                            <span className="text-[11px] font-black">{productsList.length}</span>
+                            <span className="text-[11px] font-number font-black">{productsList.length}</span>
                         </button>
 
                         {!isEditMode && (
                             <button
                                 onClick={() => setShowHoldList(!showHoldList)}
-                                className="relative w-14 h-14 rounded-[18px] bg-gradient-to-br from-amber-500/25 via-amber-500/20 to-amber-600/25 border-2 border-amber-500/50 text-amber-800 dark:text-amber-200 font-black flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 shadow-md shrink-0 cursor-pointer"
+                                className="relative h-9 px-2.5 rounded-control modern:rounded-none bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-black flex items-center gap-1 transition-colors active:scale-95 shrink-0 cursor-pointer"
                                 title="الفواتير المعلقة"
                             >
-                                <Clock className="w-6 h-6 text-amber-600 dark:text-amber-300" />
-                                <span className="text-[10px] font-black leading-none">معلقة</span>
+                                <Clock className="w-3.5 h-3.5" />
+                                <span className="text-[11px] font-black leading-none">معلقة</span>
                                 {holdInvoices.length > 0 && (
-                                    <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-amber-500 text-white font-black text-xs flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-md animate-pulse">
+                                    <span className="min-w-[18px] h-[18px] px-1 rounded-full modern:rounded-none bg-amber-500 text-white font-number font-black text-[10px] flex items-center justify-center">
                                         {holdInvoices.length}
                                     </span>
                                 )}
@@ -227,17 +227,17 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
             </div>
 
             {/* Tabs Navigation */}
-            <div className="flex border-b border-black/5 dark:border-white/5 bg-white dark:bg-slate-900 shrink-0">
+            <div className="flex border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 bg-white/90 dark:bg-slate-900/90 modern:bg-transparent dark:modern:bg-transparent shrink-0">
                 <button
                     onClick={() => setActiveTab('products')}
-                    className={`flex-1 flex items-center justify-center gap-2 h-12 font-bold text-sm transition-all relative ${
+                    className={`flex-1 flex items-center justify-center gap-1.5 h-12 font-bold text-sm transition-all relative ${
                         activeTab === 'products' ? 'text-primary' : 'text-slate-400 dark:text-white/40'
                     }`}
                 >
-                    <Package className="w-4 h-4" />
+                    <Package className="w-4 h-4 shrink-0" />
                     <span>المنتجات</span>
                     {cart.length > 0 && (
-                        <span className="absolute top-2 left-1/2 -translate-x-1/2 translate-x-6 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-black flex items-center justify-center">
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full modern:rounded-none bg-primary text-primary-foreground text-[10px] font-number font-black inline-flex items-center justify-center shrink-0">
                             {cart.reduce((s, i) => s + (i.sale_type === 'unit_based' ? +i.quantity : 1), 0)}
                         </span>
                     )}
@@ -306,29 +306,29 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                 {/* Payment Tab */}
                 {activeTab === 'payment' && (
                     <div className="flex flex-col">
-                        <div className="px-3 py-3 border-b border-black/5 dark:border-white/5 bg-black/2 dark:bg-white/2">
-                            <div className="flex flex-col gap-2 p-3 rounded-[14px] bg-white dark:bg-slate-800 border border-black/5 dark:border-white/5">
-                                <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
-                                    <span className="text-xs font-bold text-slate-500 dark:text-white/40">الفاتورة</span>
-                                    <span className="text-lg font-black text-slate-800 dark:text-white">{total.toFixed(2)}</span>
+                        <div className="px-3 py-3 border-b border-slate-300/75 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                            <div className="flex flex-col gap-2 p-3.5 rounded-2xl modern:rounded-none bg-white/90 dark:bg-white/[0.05] modern:bg-transparent dark:modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15">
+                                <div className="flex items-center justify-between pb-2 border-b border-slate-300/75 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                                    <span className="text-xs font-bold text-muted-foreground">الفاتورة</span>
+                                    <span className="text-base font-number font-black text-foreground">{total.toFixed(2)}</span>
                                 </div>
                                 {debtPayment && (
-                                    <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
-                                        <span className="text-xs font-bold text-red-500">الدين السابق</span>
-                                        <span className="text-lg font-black text-red-600 dark:text-red-400">{originalDebt.toFixed(2)}</span>
+                                    <div className="flex items-center justify-between pb-2 border-b border-slate-300/75 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                                        <span className="text-xs font-bold text-rose-500">الدين السابق</span>
+                                        <span className="text-base font-number font-black text-rose-600 dark:text-rose-400">{originalDebt.toFixed(2)}</span>
                                     </div>
                                 )}
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm font-bold text-slate-600 dark:text-white/60">الإجمالي</span>
-                                    <span className="text-2xl font-black text-primary">{grandTotal.toFixed(2)}</span>
+                                    <span className="text-sm font-bold text-foreground">الإجمالي</span>
+                                    <span className="text-xl font-number font-black text-primary">{grandTotal.toFixed(2)}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">المدفوع</span>
-                                    <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">{totalPaid.toFixed(2)}</span>
+                                    <span className="text-lg font-number font-black text-emerald-600 dark:text-emerald-400">{totalPaid.toFixed(2)}</span>
                                 </div>
-                                <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5">
-                                    <span className="text-sm font-bold text-slate-600 dark:text-white/60">المتبقي</span>
-                                    <span className={`text-2xl font-black ${remaining > 0.01 ? 'text-red-500' : 'text-slate-400 dark:text-white/30'}`}>
+                                <div className="flex items-center justify-between pt-2 border-t border-slate-300/75 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10">
+                                    <span className="text-sm font-bold text-muted-foreground">المتبقي</span>
+                                    <span className={`text-xl font-number font-black ${remaining > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground/50'}`}>
                                         {remaining.toFixed(2)}
                                     </span>
                                 </div>
@@ -339,7 +339,7 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                             <div className="flex flex-col gap-3">
                                 {cart.length > 0 && (
                                     <div className="flex flex-col gap-2.5">
-                                        <label className="text-[10px] font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest">
+                                        <label className="text-[11px] font-bold text-muted-foreground">
                                             إضافة دفعة
                                         </label>
                                         <div className="grid grid-cols-2 gap-2">
@@ -347,10 +347,10 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                                 <button
                                                     key={m.id}
                                                     onClick={() => handleSelectPaymentMethod(String(m.id))}
-                                                    className={`h-16 rounded-[14px] font-bold text-sm transition-all border-2 ${
+                                                    className={`h-12 rounded-control modern:rounded-none font-bold text-sm transition-colors border ${
                                                         selMethod === String(m.id)
-                                                            ? 'bg-primary border-primary text-white'
-                                                            : 'bg-black/5 dark:bg-white/10 border-black/10 dark:border-white/20 text-slate-600 dark:text-white/70 hover:border-primary/40 active:scale-95'
+                                                            ? 'bg-primary border-primary text-primary-foreground'
+                                                            : 'bg-transparent border-slate-300/75 dark:border-white/[0.14] modern:border-borderSubtle text-foreground hover:border-primary/50 active:scale-95'
                                                     }`}
                                                 >
                                                     {m.name}
@@ -367,16 +367,16 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                                         remaining > 0 ? remaining : undefined
                                                     )
                                                 }
-                                                className="spatial-input flex-1 h-16 rounded-[14px] px-3 text-base font-black text-center cursor-pointer hover:border-primary/40 transition-all active:scale-95"
+                                                className="spatial-input flex-1 h-12 rounded-control modern:rounded-none px-3 font-number text-base font-black text-center cursor-pointer hover:border-primary/40 transition-colors active:scale-95"
                                             >
                                                 {selAmount || (remaining > 0 ? remaining.toFixed(2) : '0.00')}
                                             </button>
                                             <button
                                                 onClick={addPayment}
                                                 disabled={!selMethod || (selAmount ? +selAmount <= 0 : remaining <= 0)}
-                                                className="spatial-button flex items-center justify-center w-16 h-16 disabled:opacity-40 active:scale-95"
+                                                className="spatial-button flex items-center justify-center w-12 h-12 rounded-control modern:rounded-none disabled:opacity-40 active:scale-95"
                                             >
-                                                <Plus className="w-6 h-6" />
+                                                <Plus className="w-5 h-5" />
                                             </button>
                                         </div>
                                     </div>
@@ -387,29 +387,29 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                         الدفعات
                                     </label>
                                     {debtPayment && (
-                                        <div className="flex items-center gap-2 px-3 h-[72px] rounded-[14px] bg-red-500/10 border-2 border-red-500/20">
+                                        <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-2xl modern:rounded-none bg-rose-500/8 modern:bg-transparent border border-rose-500/30">
                                             <button
                                                 onClick={() =>
                                                     openPad('مبلغ سداد الدين', debtPayment.amount, v => {
                                                         setDebtPayment(prev => (prev ? { ...prev, amount: v } : null));
                                                     }, originalDebt)
                                                 }
-                                                className="w-10 h-10 rounded-[12px] bg-amber-500/20 text-amber-600 hover:bg-amber-500 hover:text-white flex items-center justify-center transition-all shrink-0 active:scale-95"
+                                                className="w-9 h-9 rounded-control modern:rounded-none bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-amber-500/35 hover:bg-amber-500/20 flex items-center justify-center transition-colors shrink-0 active:scale-95"
                                                 title="تعديل القيمة"
                                             >
                                                 <Edit className="w-4 h-4" />
                                             </button>
                                             <div className="flex flex-col min-w-0 flex-1">
-                                                <span className="font-bold text-red-600 dark:text-red-400 text-[10px] truncate">
+                                                <span className="font-bold text-rose-600 dark:text-rose-400 text-[10px] truncate">
                                                     سداد الدين — {debtPayment.method_name}
                                                 </span>
-                                                <span className="font-black text-slate-800 dark:text-white text-base truncate">
+                                                <span className="font-number font-black text-foreground text-base truncate">
                                                     {debtPayment.amount}
                                                 </span>
                                             </div>
                                             <button
                                                 onClick={() => setDebtPayment(null)}
-                                                className="w-10 h-10 rounded-[12px] bg-red-500 text-white hover:bg-red-600 flex items-center justify-center transition-all shrink-0 active:scale-95"
+                                                className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 active:scale-95"
                                                 title="حذف"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -417,16 +417,16 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                         </div>
                                     )}
                                     {payments.length === 0 && !debtPayment ? (
-                                        <div className="flex flex-col items-center justify-center py-8 text-slate-300 dark:text-white/20">
-                                            <CreditCard className="w-12 h-12 mb-2" />
-                                            <span className="font-bold text-sm">لا توجد دفعات</span>
-                                            <span className="text-xs mt-1">أضف دفعة من الأعلى</span>
+                                        <div className="flex flex-col items-center justify-center py-8 border border-dashed border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 rounded-2xl modern:rounded-none text-muted-foreground/60">
+                                            <CreditCard className="w-10 h-10 mb-2 opacity-60" />
+                                            <span className="font-bold text-xs">لا توجد دفعات</span>
+                                            <span className="text-[11px] mt-0.5">أضف دفعة من الأعلى</span>
                                         </div>
                                     ) : (
                                         payments.map((p, idx) => (
                                             <div
                                                 key={idx}
-                                                className="flex items-center gap-2 px-3 h-[72px] rounded-[14px] bg-emerald-500/10 border-2 border-emerald-500/20"
+                                                className="flex items-center gap-2.5 px-3.5 py-3 rounded-2xl modern:rounded-none bg-emerald-500/8 modern:bg-transparent border border-emerald-500/30"
                                             >
                                                 <button
                                                     onClick={() =>
@@ -437,16 +437,16 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                                             setPaymentManuallySet(true);
                                                         })
                                                     }
-                                                    className="w-10 h-10 rounded-[12px] bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-all shrink-0 active:scale-95"
+                                                    className="w-9 h-9 rounded-control modern:rounded-none bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/35 hover:bg-emerald-500/20 flex items-center justify-center transition-colors shrink-0 active:scale-95"
                                                     title="تعديل القيمة"
                                                 >
                                                     <Edit className="w-4 h-4" />
                                                 </button>
                                                 <div className="flex flex-col min-w-0 flex-1">
-                                                    <span className="font-bold text-emerald-600 dark:text-emerald-400 text-[10px] truncate">
+                                                    <span className="font-bold text-emerald-700 dark:text-emerald-400 text-[10px] truncate">
                                                         {p.method_name}
                                                     </span>
-                                                    <span className="font-black text-slate-800 dark:text-white text-base truncate">
+                                                    <span className="font-number font-black text-foreground text-base truncate">
                                                         {p.amount}
                                                     </span>
                                                 </div>
@@ -455,7 +455,7 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                                         setPayments(prev => prev.filter((_, i) => i !== idx));
                                                         setPaymentManuallySet(false);
                                                     }}
-                                                    className="w-10 h-10 rounded-[12px] bg-red-500 text-white hover:bg-red-600 flex items-center justify-center transition-all shrink-0 active:scale-95"
+                                                    className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 active:scale-95"
                                                     title="حذف"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
@@ -472,125 +472,101 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                 {/* Confirm Tab */}
                 {activeTab === 'confirm' && (
                     <div className="flex flex-col">
-                        <div className="px-3 py-3">
-                            <div className="flex flex-col gap-3">
-                                {/* Customer Info */}
-                                <div className="p-3 rounded-[14px] bg-white dark:bg-slate-800 border border-black/5 dark:border-white/5">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <User className="w-4 h-4 text-primary" />
-                                        <span className="text-xs font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest">
-                                            العميل
+                        <div className="px-3 py-3 flex flex-col gap-3">
+                            {/* Unified Confirm Summary Card (KPI strip + details) */}
+                            <div className="rounded-2xl modern:rounded-none bg-white/90 dark:bg-white/[0.05] modern:bg-transparent dark:modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 overflow-hidden">
+                                {/* Totals 3-col KPI strip */}
+                                <div className="grid grid-cols-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                                    <div className="p-3 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                                        <span className="block text-[10px] font-bold text-muted-foreground mb-1">الإجمالي</span>
+                                        <span className="font-number font-extrabold text-sm text-foreground modern:text-[#0270ab] dark:modern:text-[#2ab4f5] leading-none">
+                                            {grandTotal.toFixed(2)}
                                         </span>
                                     </div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-bold text-slate-800 dark:text-white">{selectedCustomerName}</span>
-                                        <span
-                                            className={`px-2 py-1 rounded-full text-xs font-bold ${
-                                                customerType === 'vip'
-                                                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                                            }`}
-                                        >
-                                            {customerType === 'vip' ? '⭐ VIP' : 'عادي'}
+                                    <div className="p-3 border-e border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                                        <span className="block text-[10px] font-bold text-muted-foreground mb-1">المدفوع</span>
+                                        <span className="font-number font-extrabold text-sm text-emerald-600 dark:text-emerald-400 leading-none">
+                                            {totalPaid.toFixed(2)}
                                         </span>
                                     </div>
-                                </div>
-
-                                {/* Cart Summary */}
-                                <div className="p-3 rounded-[14px] bg-white dark:bg-slate-800 border border-black/5 dark:border-white/5">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <ShoppingCart className="w-4 h-4 text-primary" />
-                                        <span className="text-xs font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest">
-                                            المنتجات
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-bold text-slate-800 dark:text-white">
-                                            {cart.reduce((s, i) => s + (i.sale_type === 'unit_based' ? +i.quantity : 1), 0)} قطعة
-                                        </span>
-                                        <span className="text-lg font-black text-primary">{total.toFixed(2)}</span>
-                                    </div>
-                                </div>
-
-                                {/* Payment Summary */}
-                                <div className="p-3 rounded-[14px] bg-white dark:bg-slate-800 border border-black/5 dark:border-white/5">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <CreditCard className="w-4 h-4 text-primary" />
-                                        <span className="text-xs font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest">
-                                            الدفع
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        {debtPayment && (
-                                            <div className="flex items-center justify-between text-sm">
-                                                <span className="text-red-600 dark:text-red-400 font-bold">سداد الدين</span>
-                                                <span className="font-black text-red-600 dark:text-red-400">{debtPayment.amount}</span>
-                                            </div>
-                                        )}
-                                        {payments.map((p, idx) => (
-                                            <div key={idx} className="flex items-center justify-between text-sm">
-                                                <span className="text-slate-600 dark:text-slate-400 font-bold">{p.method_name}</span>
-                                                <span className="font-black text-slate-800 dark:text-white">{p.amount}</span>
-                                            </div>
-                                        ))}
-                                        <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5">
-                                            <span className="font-bold text-slate-600 dark:text-white/60">المجموع</span>
-                                            <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                                                {totalPaid.toFixed(2)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Total Summary */}
-                                <div className="p-4 rounded-[14px] bg-gradient-to-br from-primary/10 to-primary/5 border-2 border-primary/20">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <span className="text-sm font-bold text-slate-600 dark:text-white/60">الإجمالي</span>
-                                        <span className="text-2xl font-black text-primary">{grandTotal.toFixed(2)}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-sm font-bold text-slate-600 dark:text-white/60">المتبقي</span>
-                                        <span className={`text-xl font-black ${remaining > 0.01 ? 'text-red-500' : 'text-emerald-500'}`}>
+                                    <div className="p-3">
+                                        <span className="block text-[10px] font-bold text-muted-foreground mb-1">المتبقي</span>
+                                        <span className={`font-number font-extrabold text-sm leading-none ${remaining > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground/60'}`}>
                                             {remaining.toFixed(2)}
                                         </span>
                                     </div>
                                 </div>
 
-                                {/* Notes */}
-                                <div>
-                                    <label className="text-xs font-bold text-slate-500 dark:text-white/50 uppercase tracking-widest mb-2 block">
-                                        ملاحظات
-                                    </label>
-                                    <textarea
-                                        value={notes}
-                                        onChange={e => setNotes(e.target.value)}
-                                        rows={3}
-                                        placeholder="ملاحظات على الفاتورة... (اختياري)"
-                                        className="w-full spatial-input rounded-[14px] px-3 py-2.5 text-xs font-bold resize-none"
-                                    />
-                                </div>
-
-                                {/* Warnings */}
-                                {isCashCustomer && remaining > 0.01 && (
-                                    <div className="px-3 py-2.5 rounded-[12px] bg-amber-500/10 border border-amber-500/20 flex items-start gap-2">
-                                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                                            ⚠️ زبون نقدي — يجب الدفع الكامل قبل التأكيد
+                                {/* Compact details list */}
+                                <div className="flex flex-col divide-y divide-slate-300/75 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10 px-4 text-xs">
+                                    <div className="flex items-center justify-between py-2.5 gap-2">
+                                        <span className="font-bold text-muted-foreground flex items-center gap-1.5">
+                                            <User className="w-3.5 h-3.5 text-primary" /> العميل
+                                        </span>
+                                        <span className="font-black text-foreground flex items-center gap-1.5">
+                                            {selectedCustomerName}
+                                            <span className="text-[10px] font-bold text-muted-foreground">
+                                                ({customerType === 'vip' ? 'VIP' : 'عادي'})
+                                            </span>
                                         </span>
                                     </div>
-                                )}
+                                    <div className="flex items-center justify-between py-2.5 gap-2">
+                                        <span className="font-bold text-muted-foreground flex items-center gap-1.5">
+                                            <ShoppingCart className="w-3.5 h-3.5 text-primary" /> المنتجات
+                                        </span>
+                                        <span className="font-number font-black text-foreground">
+                                            {cart.reduce((s, i) => s + (i.sale_type === 'unit_based' ? +i.quantity : 1), 0)} قطعة · {total.toFixed(2)}
+                                        </span>
+                                    </div>
+                                    {debtPayment && (
+                                        <div className="flex items-center justify-between py-2.5 gap-2">
+                                            <span className="font-bold text-rose-600 dark:text-rose-400">سداد الدين</span>
+                                            <span className="font-number font-black text-rose-600 dark:text-rose-400">{debtPayment.amount}</span>
+                                        </div>
+                                    )}
+                                    {payments.map((p, idx) => (
+                                        <div key={idx} className="flex items-center justify-between py-2.5 gap-2">
+                                            <span className="font-bold text-muted-foreground">{p.method_name}</span>
+                                            <span className="font-number font-black text-foreground">{p.amount}</span>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
+
+                            {/* Notes */}
+                            <div>
+                                <label className="text-[11px] font-bold text-muted-foreground mb-1.5 block">
+                                    ملاحظات
+                                </label>
+                                <textarea
+                                    value={notes}
+                                    onChange={e => setNotes(e.target.value)}
+                                    rows={2}
+                                    placeholder="ملاحظات على الفاتورة... (اختياري)"
+                                    className="w-full spatial-input rounded-control modern:rounded-none px-3 py-2 text-xs font-bold resize-none"
+                                />
+                            </div>
+
+                            {/* Warnings */}
+                            {isCashCustomer && remaining > 0.01 && (
+                                <div className="px-3 py-2.5 rounded-control modern:rounded-none bg-amber-500/10 border border-amber-500/30 flex items-start gap-2">
+                                    <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                        زبون نقدي — يجب الدفع الكامل قبل التأكيد
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="px-3 py-3 border-t border-black/5 dark:border-white/5 bg-white dark:bg-slate-900">
+                        <div className="px-3 py-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 bg-transparent">
                             <div className="flex flex-col gap-2">
                                 <button
                                     onClick={submit}
                                     disabled={processing || cart.length === 0 || (isCashCustomer && remaining > 0.01)}
-                                    className="spatial-button w-full flex items-center justify-center gap-2 h-14 text-lg font-black disabled:opacity-40 active:scale-95 transition-transform cursor-pointer"
+                                    className="spatial-button w-full flex items-center justify-center gap-2 h-12 rounded-control modern:rounded-none text-sm font-black disabled:opacity-40 active:scale-95 transition-transform cursor-pointer"
                                 >
-                                    {processing ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+                                    {processing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                                     <span>
                                         {processing
                                             ? 'جاري الحفظ والطباعة...'
@@ -603,9 +579,9 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                 {!isEditMode && cart.length > 0 && (
                                     <button
                                         onClick={holdCurrentInvoice}
-                                        className="w-full flex items-center justify-center gap-2.5 h-16 rounded-[16px] bg-gradient-to-br from-amber-500/25 via-amber-500/20 to-amber-600/25 hover:from-amber-500/35 border-2 border-amber-500/50 text-amber-800 dark:text-amber-200 font-black text-lg transition-all active:scale-95 shadow-md"
+                                        className="w-full flex items-center justify-center gap-2 h-11 rounded-control modern:rounded-none bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-bold text-xs transition-colors active:scale-95 cursor-pointer"
                                     >
-                                        <Pause className="w-6 h-6 text-amber-600 dark:text-amber-300" />
+                                        <Pause className="w-4 h-4" />
                                         <span>تعليق الفاتورة (حفظ مؤقت)</span>
                                     </button>
                                 )}
@@ -613,19 +589,19 @@ export const PosMobileView: React.FC<PosMobileViewProps> = ({
                                     {!isEditMode && cart.length > 0 && (
                                         <button
                                             onClick={clearForm}
-                                            className="flex flex-row items-center justify-center gap-1.5 h-12 rounded-[12px] bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-red-500 font-bold text-xs transition-all active:scale-95"
+                                            className="flex flex-row items-center justify-center gap-1.5 h-10 rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 bg-rose-500/5 dark:bg-rose-500/10 font-bold text-xs transition-colors active:scale-95 cursor-pointer"
                                         >
-                                            <Trash2 className="w-4 h-4" />
+                                            <Trash2 className="w-3.5 h-3.5" />
                                             <span>مسح</span>
                                         </button>
                                     )}
                                     <Link
                                         href={isEditMode ? `/invoices/${editInvoice!.id}` : '/invoices'}
-                                        className={`flex flex-row items-center justify-center gap-1.5 h-12 rounded-[12px] bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 border border-black/10 dark:border-white/20 text-slate-600 dark:text-white/70 font-bold text-xs transition-all ${
+                                        className={`flex flex-row items-center justify-center gap-1.5 h-10 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.14] modern:border-borderSubtle bg-transparent text-foreground hover:border-primary/50 hover:text-primary font-bold text-xs transition-colors ${
                                             !isEditMode && cart.length > 0 ? '' : 'col-span-2'
                                         }`}
                                     >
-                                        <X className="w-4 h-4" />
+                                        <X className="w-3.5 h-3.5" />
                                         <span>إلغاء</span>
                                     </Link>
                                 </div>

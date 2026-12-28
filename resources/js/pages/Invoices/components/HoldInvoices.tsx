@@ -34,22 +34,22 @@ export const HoldInvoices: React.FC<HoldInvoicesProps> = ({
             />
 
             {/* Drawer Panel with Slide Transition */}
-            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-card shadow-2xl border-l border-borderSubtle flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default">
+            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-white/95 dark:bg-[#1c202c] modal-surface-glow shadow-2xl border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default">
 
                 {/* Drawer Header */}
-                <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-borderSubtle flex items-center justify-between bg-surface-subtle shrink-0">
+                <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between bg-surface-subtle modern:bg-transparent shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-control bg-primary/15 text-primary border border-primary/25 flex items-center justify-center shrink-0">
-                            <Clock className="w-6 h-6" />
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-control modern:rounded-none bg-primary/15 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+                            <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
                         <div>
-                            <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
+                            <h2 className="text-base sm:text-2xl font-black text-foreground flex items-center gap-2">
                                 الفواتير المعلقة
-                                <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
+                                <span className="px-2 py-0.5 rounded-badge modern:rounded-none bg-primary text-primary-foreground font-number text-xs font-black">
                                     {holdInvoices.length}
                                 </span>
                             </h2>
-                            <p className="text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
+                            <p className="hidden sm:block text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
                                 الفواتير المحفوظة مؤقتاً للاسترجاع وإكمال البيع
                             </p>
                         </div>
@@ -57,13 +57,10 @@ export const HoldInvoices: React.FC<HoldInvoicesProps> = ({
                     <button
                         type="button"
                         onClick={() => setShowHoldList(false)}
-                        className={cn(
-                            buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                            'w-10 h-10 rounded-full cursor-pointer shrink-0'
-                        )}
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent text-muted-foreground hover:text-destructive hover:border-destructive/40 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                         title="إغلاق"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
                 </div>
 
@@ -81,12 +78,12 @@ export const HoldInvoices: React.FC<HoldInvoicesProps> = ({
                         holdInvoices.map(hold => (
                             <div
                                 key={hold.id}
-                                className="p-4 sm:p-5 rounded-card bg-surface-subtle border border-borderSubtle shadow-xs hover:border-primary/50 transition-all space-y-3.5"
+                                className="p-4 sm:p-5 rounded-2xl modern:rounded-none bg-white/85 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 shadow-xs modern:shadow-none hover:border-primary/50 transition-all space-y-3.5"
                             >
                                 {/* Top Row: Count Badge, Customer & Time */}
-                                <div className="flex items-center justify-between pb-3 border-b border-borderSubtle gap-2">
+                                <div className="flex items-center justify-between pb-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 gap-2">
                                     <div className="flex items-center gap-2.5 min-w-0">
-                                        <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-xs sm:text-sm shrink-0">
+                                        <span className="px-2.5 py-1 rounded-control modern:rounded-none bg-primary text-primary-foreground font-number font-black text-xs shrink-0">
                                             {hold.cart.length} منتجات
                                         </span>
                                         <span className="text-sm sm:text-base font-black text-foreground truncate">
@@ -94,7 +91,7 @@ export const HoldInvoices: React.FC<HoldInvoicesProps> = ({
                                         </span>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-card px-3 py-1 rounded-control border border-borderSubtle font-number shrink-0">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-transparent px-2 py-0.5 font-number shrink-0">
                                         <Clock className="w-3.5 h-3.5 text-primary" />
                                         <span>{new Date(hold.timestamp).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</span>
                                     </div>

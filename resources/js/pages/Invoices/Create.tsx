@@ -391,7 +391,7 @@ export default function InvoicesCreate({
                 {/* Desktop Layout */}
                 <div className="hidden lg:flex flex-row gap-0 -m-3 lg:-mx-6 lg:-mb-4 lg:mt-0 h-[calc(100dvh-95px)] overflow-hidden" dir="rtl">
                     {/* Catalog & Product Selector */}
-                    <div className="flex-1 flex flex-col overflow-hidden border-l border-borderSubtle bg-card/40">
+                    <div className="flex-1 flex flex-col overflow-hidden border-l border-borderSubtle bg-card/40 modern:bg-transparent dark:modern:bg-transparent">
                         {/* Top bar */}
                         <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-borderSubtle bg-surface-subtle/60 shrink-0">
                             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -540,7 +540,7 @@ export default function InvoicesCreate({
                     {/* Customer Bar & Cart */}
                     <div className="w-full lg:w-[560px] xl:w-[600px] flex flex-col overflow-hidden bg-surface-subtle/50 shrink-0">
                         {/* Customer bar */}
-                        <div className="flex flex-col border-b border-borderSubtle bg-card/60 shrink-0">
+                        <div className="flex flex-col border-b border-borderSubtle bg-card/60 modern:bg-transparent dark:modern:bg-transparent shrink-0">
                             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3">
                                 <div className="flex items-center gap-2 flex-1 min-w-[160px]">
                                     <div className="w-9 h-9 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
@@ -600,7 +600,7 @@ export default function InvoicesCreate({
                         </div>
 
                         {/* Cart Header */}
-                        <div className="flex items-center justify-between px-4 py-3 border-b border-borderSubtle bg-card/40 shrink-0">
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-borderSubtle bg-card/40 modern:bg-transparent dark:modern:bg-transparent shrink-0">
                             <div className="flex items-center gap-2">
                                 <ShoppingCart className="w-4 h-4 text-primary" />
                                 <span className="font-black text-foreground text-sm">عناصر الفاتورة</span>
@@ -630,7 +630,7 @@ export default function InvoicesCreate({
                         </div>
 
                         {/* Action Bar: Hold Invoice + Recent Invoices Quick Print */}
-                        <div className="px-3 sm:px-4 pb-3 border-t border-borderSubtle bg-card/40 shrink-0 pt-2.5">
+                        <div className="px-3 sm:px-4 pb-3 border-t border-borderSubtle bg-card/40 modern:bg-transparent dark:modern:bg-transparent shrink-0 pt-2.5">
                             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
                                 {!isEditMode && cart.length > 0 && (
                                     <button

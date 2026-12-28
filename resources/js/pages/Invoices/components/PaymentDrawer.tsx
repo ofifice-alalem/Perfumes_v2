@@ -82,46 +82,57 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
         <div className="fixed inset-0 z-[99999] flex flex-col justify-end bg-black/65 backdrop-blur-md animate-in fade-in duration-200">
             <div onClick={() => setShowPaymentDrawer(false)} className="absolute inset-0 cursor-pointer" />
 
-            <div className="relative z-10 w-full max-w-5xl mx-auto bg-card border-x border-t border-borderSubtle rounded-t-card shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-in slide-in-from-bottom duration-300">
+            <div className="relative z-10 w-full max-w-5xl mx-auto bg-white/95 dark:bg-[#1c202c] modal-surface-glow border-x border-t border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 rounded-t-card modern:rounded-none shadow-2xl overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-in slide-in-from-bottom duration-300">
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 sm:px-8 py-5 border-b border-borderSubtle bg-surface-subtle">
-                    <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-control bg-primary/15 text-primary flex items-center justify-center font-black shrink-0 shadow-xs border border-primary/25">
-                            <Wallet className="w-6 h-6" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-8 py-3.5 sm:py-5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent">
+                    <div className="flex items-center justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-control modern:rounded-none bg-primary/15 text-primary flex items-center justify-center font-black shrink-0 border border-primary/25">
+                                <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                                <h3 className="font-black text-foreground text-base sm:text-2xl truncate">إتمام عملية السداد والحساب</h3>
+                                <p className="text-xs sm:text-sm font-bold text-muted-foreground truncate">
+                                    العميل: <span className="text-primary font-black">{selectedCustomerName}</span> ({isCashCustomer ? 'زبون نقدي' : (customerType === 'vip' ? 'زبون VIP' : 'زبون آجل')})
+                                </p>
+                            </div>
                         </div>
-                        <div className="flex flex-col">
-                            <h3 className="font-black text-foreground text-xl sm:text-2xl">إتمام عملية السداد والحساب</h3>
-                            <p className="text-xs sm:text-sm font-bold text-muted-foreground">
-                                العميل: <span className="text-primary font-black text-sm sm:text-base">{selectedCustomerName}</span> ({isCashCustomer ? 'زبون نقدي' : (customerType === 'vip' ? 'زبون VIP' : 'زبون آجل')})
-                            </p>
-                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setShowPaymentDrawer(false)}
+                            title="إغلاق"
+                            className="sm:hidden w-9 h-9 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent text-muted-foreground hover:text-destructive hover:border-destructive/40 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 shrink-0">
                         {/* Auto Print Toggle inside Title Bar Header */}
                         {setAutoPrintNode && (
                             <button
                                 type="button"
                                 onClick={() => setAutoPrintNode(!autoPrintNode)}
                                 className={cn(
-                                    'h-12 sm:h-14 px-4 rounded-control border transition-all flex items-center justify-between gap-3.5 cursor-pointer shadow-xs active:scale-95 touch-manipulation',
+                                    'flex-1 sm:flex-none h-10 sm:h-11 px-3.5 rounded-control modern:rounded-none border transition-all flex items-center justify-between gap-3 cursor-pointer active:scale-95 touch-manipulation',
                                     autoPrintNode
-                                        ? 'bg-success/15 border-success/40 text-success-text'
-                                        : 'bg-card border-borderSubtle text-muted-foreground hover:border-primary/40'
+                                        ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-700 dark:text-emerald-400'
+                                        : 'bg-transparent border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle text-muted-foreground hover:border-primary/40'
                                 )}
                                 title="تفعيل أو إلغاء الطباعة التلقائية للفاتورة"
                             >
                                 <div className="flex items-center gap-2">
-                                    <Printer className={cn('w-5 h-5', autoPrintNode ? 'text-success' : 'text-muted-foreground')} />
+                                    <Printer className={cn('w-4 h-4', autoPrintNode ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground')} />
                                     <span className="text-xs sm:text-sm font-black whitespace-nowrap">طباعة تلقائية</span>
                                 </div>
                                 <div
                                     className={cn(
-                                        'w-11 h-6 rounded-full p-0.5 transition-all flex items-center shrink-0',
-                                        autoPrintNode ? 'bg-success justify-start' : 'bg-muted-foreground/35 justify-end'
+                                        'w-10 h-5 rounded-full modern:rounded-none p-0.5 transition-all flex items-center shrink-0',
+                                        autoPrintNode ? 'bg-emerald-500 justify-start' : 'bg-muted-foreground/35 justify-end'
                                     )}
                                 >
-                                    <div className="w-5 h-5 rounded-full bg-white shadow-xs transition-all duration-200" />
+                                    <div className="w-4 h-4 rounded-full modern:rounded-none bg-white shadow-xs transition-all duration-200" />
                                 </div>
                             </button>
                         )}
@@ -130,10 +141,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                             type="button"
                             onClick={() => setShowPaymentDrawer(false)}
                             title="إغلاق"
-                            className={cn(
-                                buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                                'w-10 h-10 rounded-full cursor-pointer shrink-0'
-                            )}
+                            className="hidden sm:flex w-10 h-10 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent text-muted-foreground hover:text-destructive hover:border-destructive/40 items-center justify-center cursor-pointer shrink-0 transition-colors"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -141,7 +149,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                 </div>
 
                 {/* Totals Summary Strip */}
-                <div className="px-6 sm:px-8 py-4 bg-surface-subtle border-b border-borderSubtle grid grid-cols-2 sm:flex sm:items-center justify-between gap-3 text-center sm:text-right">
+                <div className="px-4 sm:px-8 py-3.5 bg-surface-subtle modern:bg-transparent border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 grid grid-cols-2 sm:flex sm:items-center justify-between gap-3 text-center sm:text-right">
                     <div className="flex flex-col">
                         <span className="text-[10px] sm:text-xs font-black text-muted-foreground uppercase tracking-widest">إجمالي الفاتورة</span>
                         <span className="font-number text-base sm:text-lg font-black text-foreground">{formatMoney(total)} {CURRENCY_LABEL}</span>
@@ -271,21 +279,21 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                             </div>
                         ) : (
                             payments.map((p, idx) => (
-                                <div key={idx} className="flex items-center gap-3 px-4 py-3 rounded-card bg-success/10 border border-success/30 shadow-xs">
+                                <div key={idx} className="flex items-center gap-3 px-4 py-3 rounded-2xl modern:rounded-none bg-emerald-500/10 modern:bg-transparent border border-emerald-500/30 shadow-none">
                                     <button
                                         type="button"
                                         onClick={() => openPad(`تعديل مبلغ (${p.method_name})`, p.amount, v => {
                                             setPayments(prev => prev.map((pay, i) => i === idx ? { ...pay, amount: v } : pay));
                                             setPaymentManuallySet(true);
                                         })}
-                                        className="w-11 h-11 rounded-control bg-success/15 text-success hover:bg-success hover:text-success-foreground border border-success/30 flex items-center justify-center transition-all shrink-0 active:scale-95 cursor-pointer"
+                                        className="w-9 h-9 rounded-control modern:rounded-none bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/35 flex items-center justify-center transition-colors shrink-0 active:scale-95 cursor-pointer"
                                         title="تعديل القيمة"
                                     >
-                                        <Edit className="w-5 h-5" />
+                                        <Edit className="w-4 h-4" />
                                     </button>
                                     <div className="flex flex-col min-w-0 flex-1">
-                                        <span className="font-black text-success-text text-xs sm:text-sm truncate">{p.method_name}</span>
-                                        <span className="font-number font-black text-foreground text-lg sm:text-xl truncate">{formatMoney(p.amount)} {CURRENCY_LABEL}</span>
+                                        <span className="font-black text-emerald-700 dark:text-emerald-400 text-xs sm:text-sm truncate">{p.method_name}</span>
+                                        <span className="font-number font-black text-foreground text-base sm:text-lg truncate">{formatMoney(p.amount)} {CURRENCY_LABEL}</span>
                                     </div>
                                     <button
                                         type="button"
@@ -293,10 +301,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                                             setPayments(prev => prev.filter((_, i) => i !== idx));
                                             setPaymentManuallySet(true);
                                         }}
-                                        className={cn(
-                                            buttonVariants({ variant: 'destructive', size: 'icon' }),
-                                            'w-10 h-10 rounded-control shrink-0 cursor-pointer'
-                                        )}
+                                        className="w-9 h-9 inline-flex items-center justify-center rounded-control modern:rounded-none border border-rose-500/35 dark:border-rose-400/50 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/70 bg-rose-500/5 dark:bg-rose-500/10 transition-colors shrink-0 cursor-pointer active:scale-95"
                                         title="حذف"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -308,7 +313,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                 </div>
 
                 {/* Drawer Footer / Submit */}
-                <div className="px-6 sm:px-8 py-5 border-t border-borderSubtle bg-surface-subtle flex flex-col gap-3 shrink-0">
+                <div className="px-4 sm:px-8 py-3.5 sm:py-5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent flex flex-col gap-3 shrink-0">
 
                     {isCashCustomer && remaining > 0.01 && (
                         <div className="px-4 py-3 rounded-control bg-warning/15 border border-warning/30 text-warning font-black text-sm text-center font-number">

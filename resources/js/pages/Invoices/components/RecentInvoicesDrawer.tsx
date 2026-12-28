@@ -82,19 +82,19 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
             />
 
             {/* Drawer Content */}
-            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-card shadow-2xl border-l border-borderSubtle flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right">
+            <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-white/95 dark:bg-[#1c202c] modal-surface-glow shadow-2xl border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right">
                 {/* Header */}
-                <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-borderSubtle flex items-center justify-between bg-surface-subtle shrink-0">
+                <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between bg-surface-subtle modern:bg-transparent shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-control bg-info/15 text-info border border-info/30 flex items-center justify-center shrink-0">
-                            <History className="w-6 h-6" />
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-control modern:rounded-none bg-info/15 text-info border border-info/30 flex items-center justify-center shrink-0">
+                            <History className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
                         <div>
-                            <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
+                            <h2 className="text-base sm:text-2xl font-black text-foreground flex items-center gap-2">
                                 آخر 4 فواتير
-                                <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-black">POS</span>
+                                <span className="px-2 py-0.5 rounded-badge modern:rounded-none bg-primary text-primary-foreground text-xs font-black">POS</span>
                             </h2>
-                            <p className="text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
+                            <p className="hidden sm:block text-xs sm:text-sm text-muted-foreground font-bold mt-0.5">
                                 اضغط للمعاينة أو إرسال أمر الطباعة المباشرة
                             </p>
                         </div>
@@ -103,13 +103,10 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className={cn(
-                            buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                            'w-10 h-10 rounded-full cursor-pointer'
-                        )}
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/[0.12] modern:border-borderSubtle bg-transparent text-muted-foreground hover:text-destructive hover:border-destructive/40 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                         aria-label="إغلاق"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
                 </div>
 
@@ -124,12 +121,12 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
                         recentInvoices.map((inv) => (
                             <div
                                 key={inv.id}
-                                className="p-4 sm:p-5 rounded-card bg-surface-subtle border border-borderSubtle shadow-xs hover:border-primary/50 transition-all space-y-3.5"
+                                className="p-4 sm:p-5 rounded-2xl modern:rounded-none bg-white/85 dark:bg-white/[0.04] modern:bg-transparent dark:modern:bg-transparent border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 shadow-xs modern:shadow-none hover:border-primary/50 transition-all space-y-3.5"
                             >
                                 {/* Top Row: ID Badge & Customer */}
-                                <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
+                                <div className="flex items-center justify-between pb-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                                     <div className="flex items-center gap-2.5">
-                                        <span className="px-3 py-1 rounded-control bg-primary text-primary-foreground font-number font-black text-sm">
+                                        <span className="px-2.5 py-1 rounded-control modern:rounded-none bg-primary/10 text-primary border border-primary/25 font-number font-black text-xs sm:text-sm">
                                             #{inv.invoice_number || inv.id}
                                         </span>
                                         <span className="text-sm sm:text-base font-black text-foreground flex items-center gap-1.5">
@@ -189,10 +186,7 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
 
                                     <Link
                                         href={`/invoices/${inv.id}`}
-                                        className={cn(
-                                            buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }),
-                                            'w-full h-12 modern:h-12 rounded-control legacy:rounded-control cursor-pointer gap-2'
-                                        )}
+                                        className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-control modern:rounded-none border border-slate-300/75 dark:border-white/15 modern:border-borderSubtle bg-transparent text-foreground hover:border-primary/60 hover:text-primary hover:bg-primary/5 font-bold text-sm transition-colors cursor-pointer active:scale-95"
                                     >
                                         <Eye className="w-4 h-4 text-primary" />
                                         <span>تفاصيل الفاتورة</span>
@@ -204,7 +198,7 @@ export const RecentInvoicesDrawer: React.FC<RecentInvoicesDrawerProps> = ({
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 border-t border-borderSubtle bg-surface-subtle text-center text-xs text-muted-foreground font-bold shrink-0">
+                <div className="p-4 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 bg-surface-subtle modern:bg-transparent text-center text-xs text-muted-foreground font-bold shrink-0">
                     طباعة حرارية فائقة السرعة عبر محرك Node RAW Engine
                 </div>
             </div>
