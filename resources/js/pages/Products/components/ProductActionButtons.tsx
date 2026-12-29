@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pencil, Printer, QrCode, Trash2 } from 'lucide-react';
 import { DeleteModal } from '@/components/ui/DeleteModal';
-import { buttonVariants } from '@/components/ui/button';
+import { recordActionButtonClass } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 import { formatQuantity, formatQuantityUnitLabel } from '@/lib/formatters';
 import { Product } from '../types';
@@ -31,35 +31,33 @@ export const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
       : undefined;
 
   const isCard = layout === 'card';
-  const actionSize = 'dashboard-xs' as const;
 
   const qrButton = product.qrcode ? (
     <button
       type="button"
       onClick={() => onPrintQr(product)}
-      className={cn(
-        buttonVariants({ variant: 'dashboard-soft', size: actionSize }),
-        'cursor-pointer whitespace-nowrap',
-        isCard && 'w-full justify-center'
-      )}
+      className={recordActionButtonClass('neutral', layout, isCard ? 'w-full' : undefined)}
       title={`طباعة ملصق (${product.qrcode})`}
     >
-      <Printer className="w-3.5 h-3.5" />
+      <Printer className="w-3.5 h-3.5 shrink-0" />
       <span>ملصق</span>
     </button>
   ) : (
     <button
       type="button"
       onClick={() => onGenerateQr(product)}
-      className={cn(
-        buttonVariants({ variant: 'dashboard-warning', size: actionSize }),
-        'cursor-pointer whitespace-nowrap',
-        isCard && 'w-full justify-center'
+      className={recordActionButtonClass(
+        'neutral',
+        layout,
+        cn(
+          'text-amber-600 dark:text-amber-400 border-amber-500/30 hover:border-amber-500/60',
+          isCard && 'w-full'
+        )
       )}
       title="توليد رمز QR تلقائي للمنتج"
     >
-      <QrCode className="w-3.5 h-3.5" />
-      <span>توليد QR</span>
+      <QrCode className="w-3.5 h-3.5 shrink-0" />
+      <span>QR</span>
     </button>
   );
 
@@ -67,13 +65,9 @@ export const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
     <button
       type="button"
       onClick={() => onEdit(product)}
-      className={cn(
-        buttonVariants({ variant: 'dashboard-secondary', size: actionSize }),
-        'cursor-pointer whitespace-nowrap',
-        isCard && 'w-full justify-center'
-      )}
+      className={recordActionButtonClass('neutral', layout, isCard ? 'w-full' : undefined)}
     >
-      <Pencil className="w-3.5 h-3.5" />
+      <Pencil className="w-3.5 h-3.5 shrink-0" />
       <span>تعديل</span>
     </button>
   );
@@ -88,17 +82,13 @@ export const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
         'سيتم حذف هذا المنتج وبيانات تسعيره نهائياً من النظام (بشرط عدم ارتباطه بفواتير أو حركات سابقة).'
       }
       onConfirm={() => onDelete(product.id)}
-      wrapperClassName={isCard ? 'w-full' : undefined}
+      wrapperClassName={isCard ? 'w-full' : 'inline-flex'}
       trigger={
         <button
           type="button"
-          className={cn(
-            buttonVariants({ variant: 'dashboard-destructive-solid', size: actionSize }),
-            'cursor-pointer whitespace-nowrap shadow-sm',
-            isCard && 'w-full justify-center'
-          )}
+          className={recordActionButtonClass('destructive', layout, isCard ? 'w-full' : undefined)}
         >
-          <Trash2 className="w-3.5 h-3.5" />
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
           <span>حذف</span>
         </button>
       }
@@ -110,7 +100,7 @@ export const ProductActionButtons: React.FC<ProductActionButtonsProps> = ({
       className={cn(
         isCard
           ? 'grid grid-cols-3 gap-2 w-full'
-          : 'flex items-center justify-center gap-1.5'
+          : 'inline-flex items-center justify-center gap-1.5'
       )}
     >
       {qrButton}

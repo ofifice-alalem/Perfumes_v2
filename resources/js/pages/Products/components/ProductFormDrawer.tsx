@@ -7,7 +7,6 @@ import {
   X,
   Check,
   AlertTriangle,
-  Hash,
   Star,
   QrCode,
   Package,
@@ -171,19 +170,19 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
   };
 
   const sectionCardCls =
-    'rounded-card overflow-hidden flex flex-col shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:bg-card modern:border modern:border-borderSubtle';
+    'sidebar-section-glow rounded-card overflow-hidden flex flex-col shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border legacy:border-slate-300/75 dark:legacy:border-white/[0.12] modern:rounded-none modern:border modern:border-black/15 dark:modern:border-white/15 modern:shadow-none';
 
   const sectionHeaderCls =
-    'px-5 py-3.5 legacy:bg-black/[0.04] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center gap-3 select-none';
+    'px-4 py-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center gap-2.5 select-none';
 
-  const sectionBodyCls = 'p-5 flex flex-col gap-4';
+  const sectionBodyCls = 'p-4 flex flex-col gap-3.5';
 
   const optionTileCls = (selected: boolean) =>
     cn(
-      'border legacy:border-2 rounded-control transition-all active:scale-[0.98] cursor-pointer',
+      'border rounded-control modern:rounded-none transition-all active:scale-[0.98] cursor-pointer',
       selected
-        ? 'bg-primary text-primary-foreground border-primary shadow-md font-black'
-        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-surface-subtle modern:border-borderSubtle text-foreground hover:border-primary/50 font-bold'
+        ? 'bg-primary text-primary-foreground border-primary shadow-sm font-black'
+        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-slate-300/75 dark:legacy:border-white/15 modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 text-foreground hover:border-primary/50 font-bold'
     );
 
   return createPortal(
@@ -197,19 +196,19 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
       {/* Drawer Panel */}
       <div
         data-drawer-panel
-        className="relative w-full sm:w-[840px] md:w-[1000px] lg:w-[1140px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-300 cursor-default z-10"
+        className="modal-surface-glow relative w-full sm:w-[820px] md:w-[980px] lg:w-[1100px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-300 cursor-default z-10"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-6 py-5 modern:px-5 modern:py-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <span className="w-11 h-11 modern:w-10 modern:h-10 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-control modern:rounded-none bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
               {isEdit ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
             </span>
             <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl modern:text-lg font-black text-foreground truncate">
+              <h2 className="text-base sm:text-lg font-black text-foreground truncate">
                 {isEdit ? `تعديل: ${editingProduct.name}` : 'إضافة منتج جديد'}
               </h2>
-              <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5 truncate">
+              <p className="hidden sm:block text-xs font-bold text-muted-foreground mt-0.5 truncate">
                 {isEdit
                   ? 'تعديل التصنيف، الأسعار، والحد الأدنى للمخزون'
                   : 'أدخل بيانات المنتج الجديد والتسعير وحد التنبيه'}
@@ -220,20 +219,20 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
             type="button"
             onClick={onClose}
             disabled={form.processing}
-            className="w-10 h-10 legacy:rounded-full modern:rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 modern:bg-surface-subtle hover:bg-muted border legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0 disabled:opacity-50"
+            className="w-9 h-9 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0 disabled:opacity-50"
             aria-label="إغلاق"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 scrollbar-none">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 scrollbar-none">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-start">
             {/* Column 1: Basic Info + Category + QR */}
-            <div className="flex flex-col gap-5">
+            <div className="contents md:flex md:flex-col md:gap-5">
               {/* 1: Basic Info & Category */}
-              <div className={sectionCardCls}>
+              <div className={cn(sectionCardCls, 'order-1 md:order-none')}>
                 <div className={sectionHeaderCls}>
                   <span className="w-9 h-9 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
                     <Package className="w-4 h-4" />
@@ -389,7 +388,7 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
               </div>
 
               {/* 2: QR Code Section */}
-              <div className={sectionCardCls}>
+              <div className={cn(sectionCardCls, 'order-4 md:order-none')}>
                 <div className={sectionHeaderCls}>
                   <span className="w-9 h-9 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
                     <QrCode className="w-4 h-4" />
@@ -442,9 +441,9 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
             </div>
 
             {/* Column 2: Pricing & Stock Threshold */}
-            <div className="flex flex-col gap-5">
+            <div className="contents md:flex md:flex-col md:gap-5">
               {/* 3: Pricing */}
-              <div className={sectionCardCls}>
+              <div className={cn(sectionCardCls, 'order-2 md:order-none')}>
                 <div className={sectionHeaderCls}>
                   <span className="w-9 h-9 rounded-control bg-success/15 text-success border border-success/30 flex items-center justify-center shrink-0">
                     <CircleDollarSign className="w-4 h-4" />
@@ -495,53 +494,35 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
                   {selectedCat &&
                     form.data.selling_type === 'unit_priced' &&
                     !selectedCat.is_operational && (
-                      <div className="flex flex-col gap-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="flex flex-col gap-3.5">
+                        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                           {/* Unit Regular Price */}
-                          <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-black text-foreground">
-                                سعر {unitLabels[selectedCat.unit]} — عادي
-                              </label>
-                              <span className="text-[11px] font-bold text-muted-foreground">
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[11px] sm:text-xs font-black text-foreground">
+                              سعر {unitLabels[selectedCat.unit]} — عادي
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openPad(
+                                  `سعر ${unitLabels[selectedCat.unit]} — عادي`,
+                                  String(form.data.price_per_unit_regular || ''),
+                                  (v) =>
+                                    form.setData('price_per_unit_regular', toAsciiDigits(v))
+                                )
+                              }
+                              className={cn(
+                                'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3 flex items-center justify-between gap-1.5 text-start cursor-pointer transition-colors hover:border-primary/50',
+                                !form.data.price_per_unit_regular && 'text-muted-foreground/50'
+                              )}
+                            >
+                              <span className="font-number font-black text-sm sm:text-base tabular-nums truncate">
+                                {form.data.price_per_unit_regular || '0'}
+                              </span>
+                              <span className="text-[10px] font-bold text-muted-foreground shrink-0">
                                 {CURRENCY_LABEL}
                               </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                dir="ltr"
-                                value={form.data.price_per_unit_regular}
-                                onChange={(e) =>
-                                  form.setData(
-                                    'price_per_unit_regular',
-                                    toAsciiDigits(e.target.value)
-                                  )
-                                }
-                                placeholder="0"
-                                className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-black font-number"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openPad(
-                                    `سعر ${unitLabels[selectedCat.unit]} — عادي`,
-                                    String(form.data.price_per_unit_regular || ''),
-                                    (v) =>
-                                      form.setData('price_per_unit_regular', toAsciiDigits(v))
-                                  )
-                                }
-                                className={cn(
-                                  buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                                  'w-12 h-12 rounded-control shrink-0 cursor-pointer'
-                                )}
-                                title="لوحة الأرقام"
-                              >
-                                <Hash className="w-4 h-4" />
-                              </button>
-                            </div>
+                            </button>
                             {form.errors.price_per_unit_regular && (
                               <p className="text-xs text-destructive font-black">
                                 {form.errors.price_per_unit_regular}
@@ -550,46 +531,33 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
                           </div>
 
                           {/* Unit Min / VIP Price */}
-                          <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-black text-warning">
-                                سعر {unitLabels[selectedCat.unit]} — أقل سعر
-                              </label>
-                              <span className="text-[11px] font-bold text-warning/85">
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[11px] sm:text-xs font-black text-amber-600 dark:text-amber-400">
+                              سعر {unitLabels[selectedCat.unit]} — أقل سعر
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openPad(
+                                  `سعر ${unitLabels[selectedCat.unit]} — أقل سعر`,
+                                  String(form.data.price_per_unit_vip || ''),
+                                  (v) => form.setData('price_per_unit_vip', toAsciiDigits(v))
+                                )
+                              }
+                              className={cn(
+                                'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3 flex items-center justify-between gap-1.5 text-start cursor-pointer transition-colors border-amber-500/35 hover:border-amber-500/60',
+                                form.data.price_per_unit_vip
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-muted-foreground/50'
+                              )}
+                            >
+                              <span className="font-number font-black text-sm sm:text-base tabular-nums truncate">
+                                {form.data.price_per_unit_vip || '0'}
+                              </span>
+                              <span className="text-[10px] font-bold text-amber-600/75 dark:text-amber-400/75 shrink-0">
                                 {CURRENCY_LABEL}
                               </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                dir="ltr"
-                                value={form.data.price_per_unit_vip}
-                                onChange={(e) =>
-                                  form.setData('price_per_unit_vip', toAsciiDigits(e.target.value))
-                                }
-                                placeholder="0"
-                                className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-black font-number"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openPad(
-                                    `سعر ${unitLabels[selectedCat.unit]} — أقل سعر`,
-                                    String(form.data.price_per_unit_vip || ''),
-                                    (v) => form.setData('price_per_unit_vip', toAsciiDigits(v))
-                                  )
-                                }
-                                className={cn(
-                                  buttonVariants({ variant: 'dashboard-warning', size: 'icon' }),
-                                  'w-12 h-12 rounded-control shrink-0 cursor-pointer'
-                                )}
-                                title="لوحة الأرقام"
-                              >
-                                <Hash className="w-4 h-4" />
-                              </button>
-                            </div>
+                            </button>
                             {form.errors.price_per_unit_vip && (
                               <p className="text-xs text-destructive font-black">
                                 {form.errors.price_per_unit_vip}
@@ -599,137 +567,90 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
                         </div>
 
                         {isOriginalPerfume && (
-                          <div className="flex flex-col gap-4 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                            <div className="flex flex-col gap-1.5">
-                              <label className="text-xs font-black text-foreground">
+                          <div className="flex flex-col gap-3.5 pt-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                            <div className="flex flex-col gap-1">
+                              <label className="text-[11px] sm:text-xs font-black text-foreground">
                                 حجم العبوة الأصلية (مليلتر)
                               </label>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="number"
-                                  step="any"
-                                  min="0.01"
-                                  dir="ltr"
-                                  value={form.data.bottle_volume}
-                                  onChange={(e) =>
-                                    form.setData('bottle_volume', toAsciiDigits(e.target.value))
-                                  }
-                                  placeholder="100"
-                                  className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-black font-number"
-                                />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openPad(
+                                    'حجم العبوة الأصلية (مليلتر)',
+                                    String(form.data.bottle_volume || ''),
+                                    (v) => form.setData('bottle_volume', toAsciiDigits(v))
+                                  )
+                                }
+                                className={cn(
+                                  'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3 flex items-center justify-between gap-1.5 text-start cursor-pointer transition-colors hover:border-primary/50',
+                                  !form.data.bottle_volume && 'text-muted-foreground/50'
+                                )}
+                              >
+                                <span className="font-number font-black text-sm sm:text-base tabular-nums truncate">
+                                  {form.data.bottle_volume || '100'}
+                                </span>
+                                <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                                  ملي
+                                </span>
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[11px] sm:text-xs font-black text-foreground">
+                                  العبوة كاملة — عادي
+                                </label>
                                 <button
                                   type="button"
                                   onClick={() =>
                                     openPad(
-                                      'حجم العبوة الأصلية (مليلتر)',
-                                      String(form.data.bottle_volume || ''),
-                                      (v) => form.setData('bottle_volume', toAsciiDigits(v))
+                                      'سعر العبوة كاملة — عادي',
+                                      String(form.data.full_bottle_regular || ''),
+                                      (v) =>
+                                        form.setData('full_bottle_regular', toAsciiDigits(v))
                                     )
                                   }
                                   className={cn(
-                                    buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                                    'w-12 h-12 rounded-control shrink-0 cursor-pointer'
+                                    'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3 flex items-center justify-between gap-1.5 text-start cursor-pointer transition-colors hover:border-primary/50',
+                                    !form.data.full_bottle_regular && 'text-muted-foreground/50'
                                   )}
-                                  title="لوحة الأرقام"
                                 >
-                                  <Hash className="w-4 h-4" />
+                                  <span className="font-number font-black text-sm sm:text-base tabular-nums truncate">
+                                    {form.data.full_bottle_regular || '0'}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                                    {CURRENCY_LABEL}
+                                  </span>
                                 </button>
                               </div>
-                            </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                              <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between">
-                                  <label className="text-xs font-black text-foreground">
-                                    سعر العبوة كاملة — عادي
-                                  </label>
-                                  <span className="text-[11px] font-bold text-muted-foreground">
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[11px] sm:text-xs font-black text-amber-600 dark:text-amber-400">
+                                  العبوة كاملة — أقل سعر
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openPad(
+                                      'سعر العبوة كاملة — أقل سعر',
+                                      String(form.data.full_bottle_vip || ''),
+                                      (v) => form.setData('full_bottle_vip', toAsciiDigits(v))
+                                    )
+                                  }
+                                  className={cn(
+                                    'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3 flex items-center justify-between gap-1.5 text-start cursor-pointer transition-colors border-amber-500/35 hover:border-amber-500/60',
+                                    form.data.full_bottle_vip
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-muted-foreground/50'
+                                  )}
+                                >
+                                  <span className="font-number font-black text-sm sm:text-base tabular-nums truncate">
+                                    {form.data.full_bottle_vip || '0'}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-amber-600/75 dark:text-amber-400/75 shrink-0">
                                     {CURRENCY_LABEL}
                                   </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="number"
-                                    step="any"
-                                    min="0"
-                                    dir="ltr"
-                                    value={form.data.full_bottle_regular}
-                                    onChange={(e) =>
-                                      form.setData(
-                                        'full_bottle_regular',
-                                        toAsciiDigits(e.target.value)
-                                      )
-                                    }
-                                    placeholder="0"
-                                    className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-black font-number"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openPad(
-                                        'سعر العبوة كاملة — عادي',
-                                        String(form.data.full_bottle_regular || ''),
-                                        (v) =>
-                                          form.setData('full_bottle_regular', toAsciiDigits(v))
-                                      )
-                                    }
-                                    className={cn(
-                                      buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                                      'w-12 h-12 rounded-control shrink-0 cursor-pointer'
-                                    )}
-                                    title="لوحة الأرقام"
-                                  >
-                                    <Hash className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between">
-                                  <label className="text-xs font-black text-warning">
-                                    سعر العبوة كاملة — أقل سعر
-                                  </label>
-                                  <span className="text-[11px] font-bold text-warning/85">
-                                    {CURRENCY_LABEL}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="number"
-                                    step="any"
-                                    min="0"
-                                    dir="ltr"
-                                    value={form.data.full_bottle_vip}
-                                    onChange={(e) =>
-                                      form.setData(
-                                        'full_bottle_vip',
-                                        toAsciiDigits(e.target.value)
-                                      )
-                                    }
-                                    placeholder="0"
-                                    className="spatial-input flex-1 min-w-0 h-12 rounded-control px-3.5 text-lg font-black font-number"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openPad(
-                                        'سعر العبوة كاملة — أقل سعر',
-                                        String(form.data.full_bottle_vip || ''),
-                                        (v) => form.setData('full_bottle_vip', toAsciiDigits(v))
-                                      )
-                                    }
-                                    className={cn(
-                                      buttonVariants({
-                                        variant: 'dashboard-warning',
-                                        size: 'icon',
-                                      }),
-                                      'w-12 h-12 rounded-control shrink-0 cursor-pointer'
-                                    )}
-                                    title="لوحة الأرقام"
-                                  >
-                                    <Hash className="w-4 h-4" />
-                                  </button>
-                                </div>
+                                </button>
                                 {form.errors.full_bottle_vip && (
                                   <p className="text-xs text-destructive font-black">
                                     {form.errors.full_bottle_vip}
@@ -751,50 +672,44 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
               </div>
 
               {/* 4: Min Stock Threshold */}
-              <div className={sectionCardCls}>
+              <div className={cn(sectionCardCls, 'order-3 md:order-none')}>
                 <div className={sectionHeaderCls}>
-                  <span className="w-9 h-9 rounded-control bg-warning/15 text-warning border border-warning/30 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-control modern:rounded-none bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-4 h-4" />
                   </span>
-                  <h4 className="text-base modern:text-sm font-black text-foreground">
+                  <h4 className="text-sm sm:text-base font-black text-foreground">
                     إدارة المخزون والتنبيهات
                   </h4>
                 </div>
 
                 <div className={sectionBodyCls}>
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs sm:text-sm font-black text-foreground">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-black text-foreground">
                       حد تنبيه نقصان المخزون
                     </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        dir="ltr"
-                        value={form.data.min_stock}
-                        onChange={(e) => form.setData('min_stock', toAsciiDigits(e.target.value))}
-                        placeholder="0"
-                        className="spatial-input flex-1 min-w-0 h-12 rounded-control px-4 text-lg font-black font-number"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openPad(
-                            'حد تنبيه نقصان المخزون',
-                            String(form.data.min_stock || ''),
-                            (v) => form.setData('min_stock', toAsciiDigits(v))
-                          )
-                        }
-                        className={cn(
-                          buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-                          'w-12 h-12 rounded-control shrink-0 cursor-pointer'
-                        )}
-                        title="لوحة الأرقام"
-                      >
-                        <Hash className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPad(
+                          'حد تنبيه نقصان المخزون',
+                          String(form.data.min_stock || ''),
+                          (v) => form.setData('min_stock', toAsciiDigits(v))
+                        )
+                      }
+                      className={cn(
+                        'spatial-input w-full h-10 sm:h-11 rounded-lg modern:rounded-none px-3.5 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors hover:border-primary/50',
+                        !form.data.min_stock && 'text-muted-foreground/50'
+                      )}
+                    >
+                      <span className="font-number font-black text-sm sm:text-base tabular-nums">
+                        {form.data.min_stock || '0'}
+                      </span>
+                      {selectedCat && (
+                        <span className="text-[11px] font-bold text-muted-foreground">
+                          {unitLabels[selectedCat.unit]}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -803,22 +718,22 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle legacy:bg-black/[0.03] dark:legacy:bg-white/[0.03] modern:bg-surface-subtle flex items-center gap-3 shrink-0">
+        <div className="px-5 py-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={handleSubmit}
             disabled={form.processing || isDuplicateName}
             className={cn(
               buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'flex-1 cursor-pointer disabled:opacity-50'
+              'flex-[2] justify-center !h-10 !text-sm gap-1.5 modern:rounded-none modern:shadow-none cursor-pointer disabled:opacity-50'
             )}
           >
-            <Check className="w-5 h-5" />
+            <Check className="w-4 h-4" />
             {form.processing
               ? 'جاري الحفظ...'
               : isEdit
-                ? 'تحديث بيانات المنتج'
-                : 'إضافة المنتج إلى النظام'}
+                ? 'حفظ التعديلات'
+                : 'إضافة المنتج'}
           </button>
           <button
             type="button"
@@ -826,7 +741,7 @@ export const ProductFormDrawer: React.FC<ProductFormDrawerProps> = ({
             disabled={form.processing}
             className={cn(
               buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-              'cursor-pointer disabled:opacity-50'
+              'flex-1 sm:flex-none sm:w-32 justify-center !h-10 !text-sm modern:rounded-none modern:shadow-none cursor-pointer disabled:opacity-50'
             )}
           >
             إلغاء

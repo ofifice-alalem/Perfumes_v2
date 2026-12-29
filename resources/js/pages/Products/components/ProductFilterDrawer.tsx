@@ -74,17 +74,17 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
       (selectedDraftCat.unit === 'ml' && !selectedDraftCat.is_operational));
 
   const sectionCardCls =
-    'p-5 rounded-card shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-4';
+    'sidebar-section-glow p-4 sm:p-5 rounded-card shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border legacy:border-slate-300/75 dark:legacy:border-white/[0.12] modern:rounded-none modern:border modern:border-black/15 dark:modern:border-white/15 modern:shadow-none flex flex-col gap-3.5';
 
   const sectionHeaderCls =
-    'text-base modern:text-sm font-black flex items-center gap-3 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle pb-3 select-none';
+    'text-sm sm:text-base font-black flex items-center gap-2.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 pb-2.5 select-none';
 
   const optionBtnCls = (active: boolean) =>
     cn(
-      'flex items-center justify-between px-4 h-13 modern:h-11 rounded-control font-black text-sm sm:text-base modern:text-sm transition-all active:scale-[0.98] border legacy:border-2 cursor-pointer select-none touch-manipulation',
+      'flex items-center justify-between px-3.5 h-10 rounded-control modern:rounded-none font-bold text-xs sm:text-sm transition-all active:scale-[0.98] border cursor-pointer select-none touch-manipulation',
       active
-        ? 'bg-primary text-primary-foreground border-primary shadow-md'
-        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-card modern:border-borderSubtle text-foreground hover:border-primary/50 hover:bg-primary/5'
+        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-slate-300/75 dark:legacy:border-white/15 modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 text-foreground hover:border-primary/50 hover:bg-primary/5'
     );
 
   return createPortal(
@@ -95,19 +95,19 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
       />
       <div
         data-drawer-panel
-        className="relative w-full sm:w-[600px] md:w-[660px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col z-10 border-l legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle animate-in slide-in-from-right duration-300 overflow-hidden cursor-default"
+        className="modal-surface-glow relative w-full sm:w-[560px] md:w-[620px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col z-10 border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 animate-in slide-in-from-right duration-300 overflow-hidden cursor-default"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-borderSubtle select-none shrink-0 bg-transparent modern:bg-surface-subtle">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 text-primary border border-primary/25 flex items-center justify-center shrink-0">
-              <SlidersHorizontal className="w-6 h-6 modern:w-5 modern:h-5" />
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 select-none shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-control modern:rounded-none bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="font-black text-foreground text-xl modern:text-lg">
-                تصفية المنتجات المتقدمة
+            <div className="min-w-0">
+              <h2 className="font-black text-foreground text-base sm:text-lg truncate">
+                تصفية المنتجات
               </h2>
-              <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+              <p className="hidden sm:block text-xs font-bold text-muted-foreground mt-0.5">
                 حدد خيارات البحث والتصنيف وفئة التسعير وحالة المخزون
               </p>
             </div>
@@ -115,10 +115,10 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 legacy:rounded-full modern:rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 modern:bg-surface-subtle hover:bg-muted border legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center justify-center text-muted-foreground hover:text-foreground transition-all active:scale-90 cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 flex items-center justify-center text-muted-foreground hover:text-foreground transition-all active:scale-90 cursor-pointer shrink-0"
             aria-label="إغلاق"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -294,7 +294,7 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-5 sm:p-6 border-t border-borderSubtle bg-transparent modern:bg-surface-subtle flex items-center gap-3 select-none shrink-0">
+        <div className="px-5 py-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center gap-2.5 select-none shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -303,11 +303,11 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
             }}
             className={cn(
               buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'flex-1 cursor-pointer'
+              'flex-[2] justify-center !h-10 !text-sm gap-1.5 modern:rounded-none modern:shadow-none cursor-pointer'
             )}
           >
-            <Check className="w-5 h-5" />
-            تطبيق الفلتر وعرض النتائج
+            <Check className="w-4 h-4" />
+            تطبيق الفلتر
           </button>
           {hasDraftFilter && (
             <button
@@ -320,10 +320,10 @@ export const ProductFilterDrawer: React.FC<ProductFilterDrawerProps> = ({
               }}
               className={cn(
                 buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
-                'shrink-0 cursor-pointer'
+                'flex-1 justify-center !h-10 !text-sm gap-1.5 modern:rounded-none modern:shadow-none cursor-pointer'
               )}
             >
-              <X className="w-5 h-5" /> مسح الكل
+              <X className="w-4 h-4" /> مسح الكل
             </button>
           )}
         </div>

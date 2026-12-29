@@ -738,30 +738,30 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
             {/* نافذة المودال وفق نظام التصميم */}
             <div
                 data-drawer-panel
-                className="relative z-10 w-full max-w-4xl spatial-drawer rounded-card shadow-2xl border legacy:border-black/15 dark:legacy:border-white/15 modern:border-borderSubtle flex flex-col max-h-[92vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
+                className="modal-surface-glow relative z-10 w-full max-w-4xl spatial-drawer rounded-2xl modern:rounded-none shadow-2xl border border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 flex flex-col max-h-[92vh] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
             >
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-borderSubtle bg-transparent modern:bg-surface-subtle shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-control bg-primary/15 text-primary flex items-center justify-center border border-primary/25 shrink-0">
-                            <QrCode className="w-5 h-5" />
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-control modern:rounded-none bg-primary/12 text-primary flex items-center justify-center border border-primary/25 shrink-0">
+                            <QrCode className="w-4 h-4 sm:w-5 sm:h-5" />
                         </div>
-                        <div>
-                            <h3 className="font-black text-foreground text-base">
-                                {isBulk ? 'طباعة جماعية لملصقات الباركود والـ QR' : 'طباعة ملصق الباركود والـ QR'}
+                        <div className="min-w-0">
+                            <h3 className="font-black text-foreground text-sm sm:text-base truncate">
+                                {isBulk ? 'طباعة جماعية للملصقات' : 'طباعة ملصق QR'}
                             </h3>
-                            <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xs font-bold text-muted-foreground truncate max-w-[200px] sm:max-w-[320px]">
-                                    {isBulk ? `طباعة دفعة واحدة لـ ${items.length} منتج في نتائج البحث` : activeProduct.name}
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-[11px] sm:text-xs font-bold text-muted-foreground truncate max-w-[160px] sm:max-w-[300px]">
+                                    {isBulk ? `${items.length} منتج في نتائج البحث` : activeProduct.name}
                                 </span>
                                 {isBulk ? (
-                                    <span className="font-number text-[11px] font-black px-2 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25">
+                                    <span className="font-number text-[10px] font-bold px-1.5 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground">
                                         {items.length} عنصر
                                     </span>
                                 ) : (
                                     activeProduct.qrcode && (
-                                        <span className="font-number text-[11px] font-bold px-2 py-0.5 rounded-badge bg-surface-subtle border border-borderSubtle text-foreground">
+                                        <span className="font-number text-[10px] font-bold px-1.5 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground">
                                             {activeProduct.qrcode}
                                         </span>
                                     )
@@ -772,7 +772,7 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-9 h-9 rounded-control bg-surface-subtle hover:bg-destructive/15 hover:text-destructive border border-borderSubtle text-muted-foreground transition-colors flex items-center justify-center cursor-pointer"
+                        className="w-8 h-8 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 hover:bg-destructive/15 hover:text-destructive text-muted-foreground transition-colors flex items-center justify-center cursor-pointer shrink-0"
                         title="إغلاق"
                         aria-label="إغلاق"
                     >
@@ -1496,20 +1496,20 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                 </div>
 
                 {/* Footer زر الطباعة */}
-                <div className="p-4 border-t border-borderSubtle bg-transparent modern:bg-surface-subtle shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
                         {nodePrintMsg ? (
                             <span className={nodePrintMsg.success ? 'text-success font-black' : 'text-destructive font-black'}>
                                 {nodePrintMsg.text}
                             </span>
                         ) : (
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 w-full sm:w-auto">
                                 <Printer className="w-4 h-4 text-primary shrink-0" />
-                                <span className="text-[11px] font-bold text-muted-foreground">الطابعة:</span>
+                                <span className="text-[11px] font-bold text-muted-foreground shrink-0">الطابعة:</span>
                                 <select
                                     value={selectedPrinter}
                                     onChange={e => handleSelectPrinter(e.target.value)}
-                                    className="spatial-input rounded-control px-2.5 py-1 text-xs font-black text-foreground"
+                                    className="spatial-input rounded-lg modern:rounded-none px-2.5 py-1.5 text-xs font-black text-foreground flex-1 sm:flex-none min-w-0"
                                 >
                                     {printersList.length > 0 ? (
                                         printersList.map(p => (
@@ -1528,8 +1528,8 @@ export function QrModal({ product, productsList, onClose }: QrModalProps) {
                             onClick={handleNodePrint}
                             disabled={printingNode}
                             className={cn(
-                                buttonVariants({ variant: 'dashboard-success-solid', size: 'dashboard-sm' }),
-                                'flex-1 sm:flex-initial cursor-pointer whitespace-nowrap'
+                                buttonVariants({ variant: 'dashboard-success-solid', size: 'dashboard' }),
+                                'w-full sm:w-auto justify-center !h-10 !px-5 !text-sm gap-1.5 modern:rounded-none modern:shadow-none cursor-pointer whitespace-nowrap'
                             )}
                         >
                             <Printer className="w-4 h-4 shrink-0" />

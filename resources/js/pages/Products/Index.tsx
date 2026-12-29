@@ -264,37 +264,49 @@ export default function ProductsIndex({
 
         {/* Unified Page Header & Action Toolbar */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 modern:w-11 modern:h-11 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                <Package className="w-6 h-6 modern:w-5 modern:h-5" />
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-control bg-primary/12 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-xl sm:text-2xl font-black text-foreground">
                     دليل المنتجات والكتالوج
                   </h1>
-                  <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs">
+                  <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground font-number font-bold text-xs tabular-nums">
                     {products.total} منتج
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+                <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5">
                   إدارة الأصناف، التسعير، الباركود والطباعة الحرارية، والاستيراد والتصدير
                 </p>
               </div>
             </div>
 
             {/* Unified Action Buttons Bar */}
-            <div className="flex items-center flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className={cn(
+                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                  'col-span-2 sm:col-span-1 sm:order-last cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3.5 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+                )}
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>إضافة منتج</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowImportModal(true)}
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <FileUp className="w-4 h-4" />
+                <FileUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>استيراد Excel</span>
               </button>
 
@@ -303,11 +315,11 @@ export default function ProductsIndex({
                 onClick={handleExportExcel}
                 disabled={exportingExcel}
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap disabled:opacity-50'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none disabled:opacity-50'
                 )}
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>{exportingExcel ? 'جاري التصدير...' : 'تصدير Excel'}</span>
               </button>
 
@@ -316,8 +328,8 @@ export default function ProductsIndex({
                 onClick={handleBulkPrint}
                 disabled={loadingBulkPrint}
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap disabled:opacity-50'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none disabled:opacity-50'
                 )}
                 title={
                   hasActiveFilter
@@ -325,7 +337,7 @@ export default function ProductsIndex({
                     : 'طباعة ملصقات جميع المنتجات في الكتالوج'
                 }
               >
-                <Printer className="w-4 h-4" />
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>
                   {loadingBulkPrint
                     ? 'جاري التجهيز...'
@@ -341,141 +353,127 @@ export default function ProductsIndex({
                   onClick={handleGenerateAll}
                   disabled={generatingAll}
                   className={cn(
-                    buttonVariants({ variant: 'dashboard-warning', size: 'dashboard-sm' }),
-                    'cursor-pointer whitespace-nowrap disabled:opacity-50'
+                    buttonVariants({ variant: 'dashboard-warning', size: 'dashboard' }),
+                    'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none disabled:opacity-50'
                   )}
                 >
-                  <RefreshCw className={cn('w-4 h-4', generatingAll && 'animate-spin')} />
+                  <RefreshCw className={cn('w-3.5 h-3.5 sm:w-4 sm:h-4', generatingAll && 'animate-spin')} />
                   <span>{generatingAll ? 'جاري التوليد...' : `توليد QR (${missingQrCount})`}</span>
                 </button>
               )}
+            </div>
+          </div>
+        </SpatialCard>
 
+        {/* Filter Bar & Active Chips (flat, no redundant wrapper card) */}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => setShowCreate(true)}
+                onClick={() => setFilterDrawerOpen(true)}
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap'
+                  buttonVariants({
+                    variant: hasActiveFilter ? 'dashboard-soft' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  'cursor-pointer !h-9 sm:!h-10 !px-3.5 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>إضافة منتج</span>
+                <SlidersHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>بحث وتصفية</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md modern:rounded-none bg-primary text-primary-foreground font-number text-[11px] font-black leading-none">
+                    {activeFilterCount}
+                  </span>
+                )}
               </button>
-            </div>
-          </div>
-        </SpatialCard>
 
-        {/* Filter Bar & Active Chips */}
-        <SpatialCard hideHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5 flex-wrap">
+              {hasActiveFilter && (
                 <button
                   type="button"
-                  onClick={() => setFilterDrawerOpen(true)}
+                  onClick={clearAllFilters}
                   className={cn(
-                    buttonVariants({
-                      variant: hasActiveFilter ? 'dashboard-soft' : 'dashboard-secondary',
-                      size: 'dashboard-sm',
-                    }),
-                    'cursor-pointer'
+                    buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard' }),
+                    'cursor-pointer !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                   )}
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
-                  <span>بحث وتصفية المنتجات</span>
-                  {activeFilterCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-badge bg-primary text-primary-foreground font-number text-xs font-black">
-                      {activeFilterCount}
-                    </span>
-                  )}
+                  <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <span>إعادة تعيين</span>
                 </button>
-
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    onClick={clearAllFilters}
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-destructive', size: 'dashboard-sm' }),
-                      'cursor-pointer'
-                    )}
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>إعادة تعيين</span>
-                  </button>
-                )}
-              </div>
-
-              <span className="text-xs sm:text-sm font-bold text-muted-foreground font-number">
-                عرض {productItems.length} من أصل {products.total} منتج
-              </span>
+              )}
             </div>
 
-            {hasActiveFilter && (
-              <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-borderSubtle">
-                {searchKeywords.map((kw) => (
-                  <span
-                    key={kw}
-                    onClick={() => removeSingleKeyword(kw)}
-                    className={cn(
-                      chipCls,
-                      'bg-primary/15 text-primary border-primary/25 hover:bg-destructive/15 hover:text-destructive hover:border-destructive/30'
-                    )}
-                  >
-                    <Search className="w-3 h-3" />
-                    <span>{kw}</span>
-                    <X className="w-3 h-3" />
-                  </span>
-                ))}
-
-                {filterCat && (
-                  <span
-                    onClick={() => applyFiltersToServer(null, null, searchKeywords, lowStockOnly)}
-                    className={cn(
-                      chipCls,
-                      'bg-primary/15 text-primary border-primary/25 hover:bg-destructive/15 hover:text-destructive hover:border-destructive/30'
-                    )}
-                  >
-                    <Tag className="w-3 h-3" />
-                    <span>{categories.find((c) => c.id === filterCat)?.name}</span>
-                    <X className="w-3 h-3" />
-                  </span>
-                )}
-
-                {filterTier && (
-                  <span
-                    onClick={() =>
-                      applyFiltersToServer(filterCat, null, searchKeywords, lowStockOnly)
-                    }
-                    className={cn(
-                      chipCls,
-                      'bg-success/15 text-success border-success/25 hover:bg-destructive/15 hover:text-destructive hover:border-destructive/30'
-                    )}
-                  >
-                    <Layers className="w-3 h-3" />
-                    <span>تير: {tiers.find((t) => t.id === filterTier)?.name}</span>
-                    <X className="w-3 h-3" />
-                  </span>
-                )}
-
-                {lowStockOnly && (
-                  <span
-                    onClick={() =>
-                      applyFiltersToServer(filterCat, filterTier, searchKeywords, false)
-                    }
-                    className={cn(
-                      chipCls,
-                      'bg-warning/15 text-warning border-warning/25 hover:bg-destructive/15 hover:text-destructive hover:border-destructive/30'
-                    )}
-                  >
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>نواقص المخزون</span>
-                    <X className="w-3 h-3" />
-                  </span>
-                )}
-              </div>
-            )}
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground font-number tabular-nums">
+              عرض {productItems.length} من أصل {products.total}
+            </span>
           </div>
-        </SpatialCard>
+
+          {hasActiveFilter && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {searchKeywords.map((kw) => (
+                <span
+                  key={kw}
+                  onClick={() => removeSingleKeyword(kw)}
+                  className={cn(
+                    chipCls,
+                    'modern:rounded-none bg-primary/12 text-primary border-primary/25 hover:bg-destructive/12 hover:text-destructive hover:border-destructive/30'
+                  )}
+                >
+                  <Search className="w-3 h-3" />
+                  <span>{kw}</span>
+                  <X className="w-3 h-3" />
+                </span>
+              ))}
+
+              {filterCat && (
+                <span
+                  onClick={() => applyFiltersToServer(null, null, searchKeywords, lowStockOnly)}
+                  className={cn(
+                    chipCls,
+                    'modern:rounded-none bg-primary/12 text-primary border-primary/25 hover:bg-destructive/12 hover:text-destructive hover:border-destructive/30'
+                  )}
+                >
+                  <Tag className="w-3 h-3" />
+                  <span>{categories.find((c) => c.id === filterCat)?.name}</span>
+                  <X className="w-3 h-3" />
+                </span>
+              )}
+
+              {filterTier && (
+                <span
+                  onClick={() =>
+                    applyFiltersToServer(filterCat, null, searchKeywords, lowStockOnly)
+                  }
+                  className={cn(
+                    chipCls,
+                    'modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-foreground border-black/15 dark:border-white/15 hover:bg-destructive/12 hover:text-destructive hover:border-destructive/30'
+                  )}
+                >
+                  <Layers className="w-3 h-3" />
+                  <span>تير: {tiers.find((t) => t.id === filterTier)?.name}</span>
+                  <X className="w-3 h-3" />
+                </span>
+              )}
+
+              {lowStockOnly && (
+                <span
+                  onClick={() =>
+                    applyFiltersToServer(filterCat, filterTier, searchKeywords, false)
+                  }
+                  className={cn(
+                    chipCls,
+                    'modern:rounded-none bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25 hover:bg-destructive/12 hover:text-destructive hover:border-destructive/30'
+                  )}
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>نواقص المخزون</span>
+                  <X className="w-3 h-3" />
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
       {/* Desktop Products Table */}
       <div className="hidden lg:block">
@@ -496,25 +494,21 @@ export default function ProductsIndex({
               minWidthClass="min-w-full"
               headerRow={
                 <>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center w-12">#</th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-start">المنتج والتصنيف</th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
+                  <th className="px-3 py-3 text-center w-12">#</th>
+                  <th className="px-3.5 py-3 text-start">المنتج والتصنيف</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
                     <span>السعر العادي</span>
-                    <span className="mx-1.5 text-muted-foreground/50">|</span>
-                    <span className="text-warning">أقل سعر</span>
+                    <span className="mx-1.5 text-muted-foreground/40">|</span>
+                    <span className="text-amber-600 dark:text-amber-400">أقل سعر</span>
                   </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
-                    حجم العبوة
-                  </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
+                  <th className="px-3 py-3 text-center whitespace-nowrap">حجم العبوة</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
                     <span>سعر العبوة</span>
-                    <span className="mx-1.5 text-muted-foreground/50">|</span>
-                    <span className="text-warning">أقل للعبوة</span>
+                    <span className="mx-1.5 text-muted-foreground/40">|</span>
+                    <span className="text-amber-600 dark:text-amber-400">أقل للعبوة</span>
                   </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center whitespace-nowrap">
-                    الرصيد
-                  </th>
-                  <th className="p-3.5 modern:px-3 modern:py-3 text-center">الإجراءات</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">الرصيد</th>
+                  <th className="px-3 py-3 text-center w-px whitespace-nowrap">الإجراءات</th>
                 </>
               }
             >
@@ -528,53 +522,59 @@ export default function ProductsIndex({
                   : '';
 
                 const splitBoxCls =
-                  'inline-flex items-stretch rounded-control overflow-hidden border legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-xs';
+                  'inline-flex items-stretch rounded-lg modern:rounded-none overflow-hidden border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15';
                 const splitDividerCls =
-                  'w-px legacy:bg-black/15 dark:legacy:bg-white/20 modern:bg-borderSubtle self-stretch';
+                  'w-px bg-slate-300/75 dark:bg-white/15 modern:bg-black/15 dark:modern:bg-white/15 self-stretch';
 
                 return (
                   <tr
                     key={product.id}
-                    className="hover:bg-primary/5 transition-colors border-b border-borderSubtle last:border-none"
+                    className="hover:bg-primary/[0.03] transition-colors border-b border-slate-300/65 dark:border-white/[0.08] modern:border-black/10 dark:modern:border-white/10 last:border-none"
                   >
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center font-number font-black text-sm text-muted-foreground">
+                    <td className="px-3 py-3 text-center font-number font-bold text-xs text-muted-foreground tabular-nums">
                       {rowNum}
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5">
+                    <td className="px-3.5 py-3">
                       <div className="flex flex-col gap-0.5">
-                        <span className="font-black text-foreground text-base">
+                        <span className="font-black text-foreground text-[15px] leading-snug">
                           {product.name}
                         </span>
                         {product.category && (
-                          <span className="text-xs font-bold text-muted-foreground">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             {product.category.name}
                           </span>
                         )}
                       </div>
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 text-center whitespace-nowrap">
                       {product.selling_type === 'tier_based' ? (
-                        <span className="inline-flex items-center px-3.5 py-1.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-black text-sm">
-                          تير: {product.price_tier?.name ?? 'غير محدد'}
-                        </span>
+                        <div className="inline-flex items-stretch rounded-lg modern:rounded-none overflow-hidden border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15 bg-black/[0.02] dark:bg-white/[0.03]">
+                          <span className="px-2.5 py-1.5 text-xs font-bold text-muted-foreground flex items-center leading-none">
+                            تير
+                          </span>
+                          <span className="w-px bg-slate-300/75 dark:bg-white/15 modern:bg-black/15 dark:modern:bg-white/15 self-stretch" />
+                          <span className="px-3 py-1.5 font-extrabold text-sm text-foreground/85 flex items-center leading-none">
+                            {product.price_tier?.name ?? 'غير محدد'}
+                          </span>
+                        </div>
                       ) : product.category?.is_operational ? (
-                        <span className="inline-flex items-center px-3 py-1 rounded-badge bg-surface-subtle border border-borderSubtle text-muted-foreground font-black text-sm">
+                        <span className="inline-flex items-center px-3 py-1 rounded-lg modern:rounded-none bg-black/[0.04] dark:bg-white/[0.06] border border-slate-300/60 dark:border-white/10 text-muted-foreground font-bold text-xs">
                           تشغيلي
                         </span>
                       ) : (
                         <div className={splitBoxCls}>
-                          <span className="px-3 py-1.5 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle font-number font-black text-base text-foreground flex items-center gap-1">
+                          <span className="px-3 py-1.5 bg-black/[0.02] dark:bg-white/[0.03] modern:bg-transparent font-number font-extrabold text-sm text-foreground flex items-baseline gap-1 tabular-nums">
                             <span>{fmt(product.product_price?.price_per_unit_regular)}</span>
-                            <span className="text-[11px] font-bold text-muted-foreground">
+                            <span className="text-[10px] font-semibold text-muted-foreground">
                               {CURRENCY_LABEL}
                             </span>
                           </span>
                           <span className={splitDividerCls} />
-                          <span className="px-3 py-1.5 bg-warning/10 font-number font-black text-base text-warning flex items-center gap-1">
+                          <span className="px-3 py-1.5 bg-amber-500/[0.06] dark:bg-amber-400/[0.08] font-number font-extrabold text-sm text-amber-600 dark:text-amber-400 flex items-baseline gap-1 tabular-nums">
                             <span>{fmt(product.product_price?.price_per_unit_vip)}</span>
-                            <span className="text-[11px] font-bold text-warning/85">
+                            <span className="text-[10px] font-semibold text-amber-600/75 dark:text-amber-400/75">
                               {CURRENCY_LABEL}
                             </span>
                           </span>
@@ -582,62 +582,63 @@ export default function ProductsIndex({
                       )}
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 text-center whitespace-nowrap font-number tabular-nums">
                       {product.original_perfume_detail ? (
-                        <span className="font-number font-black text-lg text-foreground tracking-tight">
-                          {formatQuantity(product.original_perfume_detail.bottle_volume)}{' '}
-                          <span className="text-xs font-bold text-muted-foreground">ملي</span>
-                        </span>
+                        <>
+                          <span className="font-bold text-sm text-foreground">
+                            {formatQuantity(product.original_perfume_detail.bottle_volume)}
+                          </span>{' '}
+                          <span className="text-[11px] font-semibold text-muted-foreground">ملي</span>
+                        </>
                       ) : (
-                        <span className="text-base font-bold text-muted-foreground/45">—</span>
+                        <span className="text-muted-foreground/40">—</span>
                       )}
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 text-center whitespace-nowrap">
                       {product.original_perfume_detail ? (
                         <div className={splitBoxCls}>
-                          <span className="px-3 py-1.5 legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle font-number font-black text-base text-foreground flex items-center gap-1">
+                          <span className="px-3 py-1.5 bg-black/[0.02] dark:bg-white/[0.03] modern:bg-transparent font-number font-extrabold text-sm text-foreground flex items-baseline gap-1 tabular-nums">
                             <span>{fmt(product.product_price?.full_bottle_regular)}</span>
-                            <span className="text-[11px] font-bold text-muted-foreground">
+                            <span className="text-[10px] font-semibold text-muted-foreground">
                               {CURRENCY_LABEL}
                             </span>
                           </span>
                           <span className={splitDividerCls} />
-                          <span className="px-3 py-1.5 bg-warning/10 font-number font-black text-base text-warning flex items-center gap-1">
+                          <span className="px-3 py-1.5 bg-amber-500/[0.06] dark:bg-amber-400/[0.08] font-number font-extrabold text-sm text-amber-600 dark:text-amber-400 flex items-baseline gap-1 tabular-nums">
                             <span>{fmt(product.product_price?.full_bottle_vip)}</span>
-                            <span className="text-[11px] font-bold text-warning/85">
+                            <span className="text-[10px] font-semibold text-amber-600/75 dark:text-amber-400/75">
                               {CURRENCY_LABEL}
                             </span>
                           </span>
                         </div>
                       ) : (
-                        <span className="text-base font-bold text-muted-foreground/45">—</span>
+                        <span className="text-muted-foreground/40">—</span>
                       )}
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 text-center whitespace-nowrap">
                       <div className="inline-flex flex-col items-center gap-1">
                         <div
                           className={cn(
-                            'flex items-center gap-1 font-number text-lg font-black tracking-tight',
-                            isLow ? 'text-destructive' : 'text-foreground'
+                            'flex items-baseline gap-1 font-number text-[15px] font-black tabular-nums leading-none',
+                            isLow ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
                           )}
                         >
-                          {isLow && <AlertTriangle className="w-4 h-4 text-destructive" />}
                           <span>{formatQuantity(product.stock)}</span>
-                          <span className="text-xs font-bold text-muted-foreground">
+                          <span className="text-[11px] font-semibold text-muted-foreground">
                             {unitText}
                           </span>
                         </div>
                         {isLow && (
-                          <span className="px-2 py-0.5 rounded-badge bg-destructive/15 text-destructive border border-destructive/25 text-[11px] font-black">
+                          <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-rose-500/[0.09] text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold leading-none">
                             مخزون منخفض
                           </span>
                         )}
                       </div>
                     </td>
 
-                    <td className="p-3.5 modern:px-3 modern:py-3.5 text-center">
+                    <td className="px-3 py-3 text-center whitespace-nowrap">
                       <ProductActionButtons
                         product={product}
                         onEdit={setEditingProduct}
@@ -678,108 +679,126 @@ export default function ProductsIndex({
               const unitText = product.category ? unitLabels[product.category.unit] || '' : '';
 
               return (
-                <SpatialCard key={product.id} hideHeader>
-                  <div className="flex flex-col gap-3.5">
-                    {/* Top Row: Name + Category + Stock */}
-                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-borderSubtle">
-                      <div className="min-w-0">
-                        <h3 className="text-base font-black text-foreground truncate">
-                          {product.name}
-                        </h3>
-                        {product.category && (
-                          <span className="text-sm font-bold text-muted-foreground block mt-0.5">
-                            {product.category.name}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-left shrink-0">
-                        <div
-                          className={cn(
-                            'text-base font-number font-black flex items-center justify-end gap-1',
-                            isLow ? 'text-destructive' : 'text-foreground'
-                          )}
-                        >
-                          {isLow && <AlertTriangle className="w-3.5 h-3.5" />}
-                          <span>{formatQuantity(product.stock)}</span>
-                          <span className="text-xs font-bold text-muted-foreground">
-                            {unitText}
-                          </span>
-                        </div>
-                        {isLow && (
-                          <span className="inline-block mt-0.5 text-[10px] font-black text-destructive">
-                            مخزون منخفض
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Pricing Info */}
-                    <div className="p-3.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2.5">
-                      {product.selling_type === 'tier_based' ? (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-bold text-muted-foreground">نوع التسعير:</span>
-                          <span className="px-3 py-1 rounded-badge bg-primary/15 text-primary border border-primary/25 font-black text-sm">
-                            تير: {product.price_tier?.name ?? 'غير محدد'}
-                          </span>
-                        </div>
-                      ) : product.category?.is_operational ? (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-bold text-muted-foreground">النوع:</span>
-                          <span className="font-black text-foreground">صنف تشغيلي داخلي</span>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="grid grid-cols-2 gap-3 font-number">
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-xs text-muted-foreground font-bold">
-                                السعر العادي
-                              </span>
-                              <span className="font-black text-foreground text-lg">
-                                {fmt(product.product_price?.price_per_unit_regular)}{' '}
-                                {CURRENCY_LABEL}
-                              </span>
-                            </div>
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-xs text-warning font-bold">أقل سعر</span>
-                              <span className="font-black text-warning text-lg">
-                                {fmt(product.product_price?.price_per_unit_vip)} {CURRENCY_LABEL}
-                              </span>
-                            </div>
-                          </div>
-
-                          {product.original_perfume_detail && (
-                            <div className="pt-2.5 border-t border-borderSubtle grid grid-cols-3 gap-2 font-number">
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-xs text-muted-foreground font-bold">
-                                  حجم العبوة
-                                </span>
-                                <span className="font-black text-foreground text-base">
-                                  {formatQuantity(product.original_perfume_detail.bottle_volume)}{' '}
-                                  ملي
-                                </span>
-                              </div>
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-xs text-muted-foreground font-bold">
-                                  سعر العبوة
-                                </span>
-                                <span className="font-black text-foreground text-base">
-                                  {fmt(product.product_price?.full_bottle_regular)} {CURRENCY_LABEL}
-                                </span>
-                              </div>
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-xs text-warning font-bold">أقل للعبوة</span>
-                                <span className="font-black text-warning text-base">
-                                  {fmt(product.product_price?.full_bottle_vip)} {CURRENCY_LABEL}
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        </>
+                <div
+                  key={product.id}
+                  className={cn(
+                    'rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] dark:shadow-none overflow-hidden flex flex-col',
+                    'modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 modern:shadow-none',
+                    isLow && 'border-s-[3px] border-s-destructive'
+                  )}
+                >
+                  {/* Top Row: Name + Category + Stock */}
+                  <div className="px-4 py-3.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-black text-foreground truncate">
+                        {product.name}
+                      </h3>
+                      {product.category && (
+                        <span className="text-xs font-bold text-muted-foreground block mt-0.5">
+                          {product.category.name}
+                        </span>
                       )}
                     </div>
 
-                    {/* Unified 3-Button Action Grid */}
+                    <div className="text-end shrink-0 flex flex-col items-end gap-1">
+                      <div
+                        className={cn(
+                          'text-sm font-number font-black flex items-baseline justify-end gap-1 tabular-nums leading-none',
+                          isLow ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
+                        )}
+                      >
+                        <span>{formatQuantity(product.stock)}</span>
+                        <span className="text-[10px] font-bold text-muted-foreground">
+                          {unitText}
+                        </span>
+                      </div>
+                      {isLow && (
+                        <span className="px-1.5 py-0.5 rounded-md modern:rounded-none bg-rose-500/[0.09] text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold leading-none">
+                          مخزون منخفض
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Flush Pricing Info (zero nested border box) */}
+                  {product.selling_type === 'tier_based' ? (
+                    <div className="px-4 py-3 flex items-center justify-between text-xs">
+                      <span className="font-bold text-muted-foreground">نوع التسعير</span>
+                      <div className="inline-flex items-stretch rounded-md modern:rounded-none overflow-hidden border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15 bg-black/[0.02] dark:bg-white/[0.03]">
+                        <span className="px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                          تير
+                        </span>
+                        <span className="w-px bg-slate-300/75 dark:bg-white/15 modern:bg-black/15 dark:modern:bg-white/15 self-stretch" />
+                        <span className="px-2.5 py-0.5 font-extrabold text-xs text-foreground/85">
+                          {product.price_tier?.name ?? 'غير محدد'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : product.category?.is_operational ? (
+                    <div className="px-4 py-3 flex items-center justify-between text-xs">
+                      <span className="font-bold text-muted-foreground">النوع</span>
+                      <span className="font-bold text-foreground">صنف تشغيلي داخلي</span>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-300/65 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10">
+                      <div className="grid grid-cols-2 divide-x divide-x-reverse divide-slate-300/65 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10">
+                        <div className="px-4 py-2.5">
+                          <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                            السعر العادي
+                          </span>
+                          <span className="font-number font-extrabold text-foreground text-sm tabular-nums">
+                            {fmt(product.product_price?.price_per_unit_regular)}{' '}
+                            <span className="text-[10px] font-semibold text-muted-foreground">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="px-4 py-2.5">
+                          <span className="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-0.5">
+                            أقل سعر
+                          </span>
+                          <span className="font-number font-extrabold text-amber-600 dark:text-amber-400 text-sm tabular-nums">
+                            {fmt(product.product_price?.price_per_unit_vip)}{' '}
+                            <span className="text-[10px] font-semibold text-amber-600/75 dark:text-amber-400/75">
+                              {CURRENCY_LABEL}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {product.original_perfume_detail && (
+                        <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-300/65 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10">
+                          <div className="px-3 py-2.5">
+                            <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                              العبوة
+                            </span>
+                            <span className="font-number font-bold text-foreground text-xs tabular-nums">
+                              {formatQuantity(product.original_perfume_detail.bottle_volume)} ملي
+                            </span>
+                          </div>
+                          <div className="px-3 py-2.5">
+                            <span className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                              سعر العبوة
+                            </span>
+                            <span className="font-number font-bold text-foreground text-xs tabular-nums">
+                              {fmt(product.product_price?.full_bottle_regular)} {CURRENCY_LABEL}
+                            </span>
+                          </div>
+                          <div className="px-3 py-2.5">
+                            <span className="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-0.5">
+                              أقل للعبوة
+                            </span>
+                            <span className="font-number font-bold text-amber-600 dark:text-amber-400 text-xs tabular-nums">
+                              {fmt(product.product_price?.full_bottle_vip)} {CURRENCY_LABEL}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Actions */}
+                  <div className="px-4 py-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 mt-auto">
                     <ProductActionButtons
                       product={product}
                       onEdit={setEditingProduct}
@@ -789,7 +808,7 @@ export default function ProductsIndex({
                       layout="card"
                     />
                   </div>
-                </SpatialCard>
+                </div>
               );
             })
           )}
