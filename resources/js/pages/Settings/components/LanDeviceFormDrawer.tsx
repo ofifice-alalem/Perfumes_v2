@@ -121,19 +121,19 @@ export const LanDeviceFormDrawer: React.FC<LanDeviceFormDrawerProps> = ({
   };
 
   const sectionCardCls =
-    'rounded-card overflow-hidden flex flex-col shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:bg-card modern:border modern:border-borderSubtle';
+    'sidebar-section-glow rounded-card overflow-hidden flex flex-col shadow-sm legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border legacy:border-slate-300/75 dark:legacy:border-white/[0.12] modern:rounded-none modern:border modern:border-black/15 dark:modern:border-white/15 modern:shadow-none';
 
   const sectionHeaderCls =
-    'px-5 py-3.5 legacy:bg-black/[0.04] dark:legacy:bg-white/[0.04] modern:bg-surface-subtle border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center gap-3 select-none';
+    'px-4 py-3 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center gap-2.5 select-none';
 
-  const sectionBodyCls = 'p-5 flex flex-col gap-4';
+  const sectionBodyCls = 'p-4 flex flex-col gap-3.5';
 
   const optionTileCls = (selected: boolean) =>
     cn(
-      'border legacy:border-2 rounded-control transition-all active:scale-[0.98] cursor-pointer px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm',
+      'border rounded-control modern:rounded-none transition-all active:scale-[0.98] cursor-pointer px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm',
       selected
-        ? 'bg-primary text-primary-foreground border-primary shadow-md font-black'
-        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-black/10 dark:legacy:border-white/15 modern:bg-surface-subtle modern:border-borderSubtle text-foreground hover:border-primary/50 font-bold'
+        ? 'bg-primary text-primary-foreground border-primary shadow-sm font-black'
+        : 'legacy:bg-white/80 dark:legacy:bg-white/[0.06] legacy:border-slate-300/75 dark:legacy:border-white/15 modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 text-foreground hover:border-primary/50 font-bold'
     );
 
   return createPortal(
@@ -147,19 +147,19 @@ export const LanDeviceFormDrawer: React.FC<LanDeviceFormDrawerProps> = ({
       {/* Drawer Panel */}
       <div
         data-drawer-panel
-        className="relative w-full sm:w-[600px] md:w-[680px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-300 cursor-default z-10"
+        className="modal-surface-glow relative w-full sm:w-[580px] md:w-[640px] max-w-[95vw] h-full spatial-drawer shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-300 cursor-default z-10"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-6 py-5 modern:px-5 modern:py-4 border-b legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <span className="w-11 h-11 modern:w-10 modern:h-10 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-control modern:rounded-none bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
               {isEdit ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
             </span>
             <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl modern:text-lg font-black text-foreground truncate">
+              <h2 className="text-base sm:text-lg font-black text-foreground truncate">
                 {isEdit ? `تعديل: ${editingDevice.device_name}` : 'إضافة جهاز شبكة محلية'}
               </h2>
-              <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5 truncate">
+              <p className="hidden sm:block text-xs font-bold text-muted-foreground mt-0.5 truncate">
                 {isEdit
                   ? 'تحديث اسم الجهاز، عنوان الـ IP، الحالة، والأدوار المصرح بها'
                   : 'تسجيل جهاز كاشير أو نقطة عمل على الشبكة المحلية (LAN)'}
@@ -170,10 +170,10 @@ export const LanDeviceFormDrawer: React.FC<LanDeviceFormDrawerProps> = ({
             type="button"
             onClick={onClose}
             disabled={form.processing}
-            className="w-10 h-10 legacy:rounded-full modern:rounded-control legacy:bg-black/5 dark:legacy:bg-white/10 modern:bg-surface-subtle hover:bg-muted border legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0 disabled:opacity-50"
+            className="w-9 h-9 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0 disabled:opacity-50"
             aria-label="إغلاق"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -343,22 +343,22 @@ export const LanDeviceFormDrawer: React.FC<LanDeviceFormDrawerProps> = ({
         </form>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle legacy:bg-black/[0.03] dark:legacy:bg-white/[0.03] modern:bg-surface-subtle flex items-center gap-3 shrink-0">
+        <div className="px-5 py-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => handleSubmit()}
             disabled={form.processing}
             className={cn(
               buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-              'flex-1 cursor-pointer disabled:opacity-50'
+              'flex-[2] justify-center !h-10 !text-sm gap-1.5 modern:rounded-none modern:shadow-none cursor-pointer disabled:opacity-50'
             )}
           >
-            <Check className="w-5 h-5" />
+            <Check className="w-4 h-4" />
             {form.processing
               ? 'جاري الحفظ...'
               : isEdit
-                ? 'تحديث بيانات الجهاز'
-                : 'إضافة الجهاز إلى الشبكة'}
+                ? 'حفظ التعديلات'
+                : 'إضافة الجهاز'}
           </button>
           <button
             type="button"
@@ -366,7 +366,7 @@ export const LanDeviceFormDrawer: React.FC<LanDeviceFormDrawerProps> = ({
             disabled={form.processing}
             className={cn(
               buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-              'cursor-pointer disabled:opacity-50'
+              'flex-1 sm:flex-none sm:w-32 justify-center !h-10 !text-sm modern:rounded-none modern:shadow-none cursor-pointer disabled:opacity-50'
             )}
           >
             إلغاء

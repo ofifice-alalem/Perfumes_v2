@@ -81,27 +81,27 @@ export const RoleDevicesDrawer: React.FC<RoleDevicesDrawerProps> = ({
         onClick={onClose}
       />
 
-      {/* Drawer Content — matching RecentInvoicesDrawer */}
-      <div className="relative w-full sm:w-[540px] md:w-[620px] max-w-[98vw] h-full bg-card shadow-2xl border-l border-borderSubtle flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right">
+      {/* Drawer Content */}
+      <div className="modal-surface-glow relative w-full sm:w-[540px] md:w-[600px] max-w-[98vw] h-full spatial-drawer shadow-2xl border-l border-slate-300/75 dark:border-white/[0.12] modern:border-black/15 dark:modern:border-white/15 flex flex-col z-10 transition-transform duration-300 animate-in slide-in-from-right">
         {/* Header */}
-        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-borderSubtle flex items-center justify-between gap-3 bg-surface-subtle shrink-0">
+        <div className="px-5 py-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={cn(
-                'w-12 h-12 rounded-control border flex items-center justify-center shrink-0',
+                'w-10 h-10 rounded-control modern:rounded-none border flex items-center justify-center shrink-0',
                 meta.iconCls
               )}
             >
-              <RoleIcon className="w-6 h-6" />
+              <RoleIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-lg font-black text-foreground flex items-center gap-2 flex-wrap">
                 <span className="truncate">{meta.shortLabel}</span>
-                <span className="px-2.5 py-0.5 rounded-badge bg-primary text-primary-foreground text-xs font-black font-number shrink-0">
+                <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground text-xs font-bold font-number tabular-nums shrink-0">
                   {activeCount} / {matchingDevices.length}
                 </span>
               </h2>
-              <p className="text-xs sm:text-sm text-muted-foreground font-bold mt-0.5 truncate">
+              <p className="hidden sm:block text-xs text-muted-foreground font-bold mt-0.5 truncate">
                 الأجهزة المصرح لها بالدخول بصلاحية «{meta.shortLabel}»
               </p>
             </div>
@@ -110,13 +110,10 @@ export const RoleDevicesDrawer: React.FC<RoleDevicesDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className={cn(
-              buttonVariants({ variant: 'dashboard-soft', size: 'icon' }),
-              'w-10 h-10 rounded-full cursor-pointer shrink-0'
-            )}
+            className="w-9 h-9 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.1] modern:border-black/15 dark:modern:border-white/15 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all cursor-pointer shrink-0"
             aria-label="إغلاق"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -254,10 +251,10 @@ export const RoleDevicesDrawer: React.FC<RoleDevicesDrawerProps> = ({
           )}
         </div>
 
-        {/* Footer — matching RecentInvoicesDrawer */}
-        <div className="p-4 border-t border-borderSubtle bg-surface-subtle flex items-center justify-between gap-3 shrink-0">
-          <span className="text-xs text-muted-foreground font-bold">
-            السعة الحالية: <span className="font-number text-foreground font-black">{activeDevicesCount} / {lanMaxDevices}</span> جهاز مفعّل
+        {/* Footer */}
+        <div className="px-5 py-3.5 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-muted-foreground font-bold tabular-nums">
+            السعة: <span className="font-number text-foreground font-black">{activeDevicesCount} / {lanMaxDevices}</span>
           </span>
           <button
             type="button"
@@ -266,8 +263,8 @@ export const RoleDevicesDrawer: React.FC<RoleDevicesDrawerProps> = ({
               onAddDevice();
             }}
             className={cn(
-              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
-              'cursor-pointer whitespace-nowrap'
+              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+              'cursor-pointer whitespace-nowrap !h-9 sm:!h-10 !px-4 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
             )}
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />

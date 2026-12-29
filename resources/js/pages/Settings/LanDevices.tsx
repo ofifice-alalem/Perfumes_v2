@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { DashboardDataTable } from '@/components/dashboard';
+import { DashboardDataTable, recordActionButtonClass } from '@/components/dashboard';
 import { AdminFlashAlert } from '@/components/admin';
 import { DeleteModal } from '@/components/ui/DeleteModal';
 import { buttonVariants } from '@/components/ui/button';
@@ -156,7 +156,6 @@ export default function LanDevicesSettings({
 
   const renderActions = (device: LanDeviceItem, layout: 'table' | 'card') => {
     const isCard = layout === 'card';
-    const actionSize = 'dashboard-xs' as const;
     const toggleDisabled =
       togglingId === device.id ||
       (!device.is_active && (!lanEnabled || activeDevicesCount >= lanMaxDevices));
@@ -166,7 +165,7 @@ export default function LanDevicesSettings({
         className={cn(
           isCard
             ? 'grid grid-cols-3 gap-2 w-full'
-            : 'flex items-center justify-center gap-1.5'
+            : 'inline-flex items-center justify-center gap-1.5'
         )}
       >
         <button
@@ -182,29 +181,28 @@ export default function LanDevicesSettings({
                   ? 'تعطيل الجهاز مؤقتاً دون حذفه'
                   : 'تفعيل الجهاز على الشبكة'
           }
-          className={cn(
-            buttonVariants({
-              variant: device.is_active ? 'dashboard-warning' : 'dashboard-soft',
-              size: actionSize,
-            }),
-            'cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed',
-            isCard && 'w-full justify-center'
+          className={recordActionButtonClass(
+            'neutral',
+            layout,
+            cn(
+              device.is_active
+                ? 'text-amber-600 dark:text-amber-400 border-amber-500/30 hover:border-amber-500/60'
+                : 'text-primary border-primary/30 hover:border-primary/60',
+              'disabled:opacity-45 disabled:cursor-not-allowed',
+              isCard && 'w-full'
+            )
           )}
         >
-          <Power className="w-3.5 h-3.5" />
+          <Power className="w-3.5 h-3.5 shrink-0" />
           <span>{device.is_active ? 'تعطيل' : 'تفعيل'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setEditingDevice(device)}
-          className={cn(
-            buttonVariants({ variant: 'dashboard-secondary', size: actionSize }),
-            'cursor-pointer whitespace-nowrap',
-            isCard && 'w-full justify-center'
-          )}
+          className={recordActionButtonClass('neutral', layout, isCard ? 'w-full' : undefined)}
         >
-          <Pencil className="w-3.5 h-3.5" />
+          <Pencil className="w-3.5 h-3.5 shrink-0" />
           <span>تعديل</span>
         </button>
 
@@ -214,17 +212,13 @@ export default function LanDevicesSettings({
           badge={device.ip_address}
           description="سيتم حذف هذا الجهاز من قائمة أجهزة الشبكة المحلية المصرح بها نهائياً ولن يتمكن من الدخول عبر الشبكة الداخلية حتى إعادة تسجيله."
           onConfirm={() => handleDelete(device.id)}
-          wrapperClassName={isCard ? 'w-full' : undefined}
+          wrapperClassName={isCard ? 'w-full' : 'inline-flex'}
           trigger={
             <button
               type="button"
-              className={cn(
-                buttonVariants({ variant: 'dashboard-destructive-solid', size: actionSize }),
-                'cursor-pointer whitespace-nowrap shadow-sm',
-                isCard && 'w-full justify-center'
-              )}
+              className={recordActionButtonClass('destructive', layout, isCard ? 'w-full' : undefined)}
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>حذف</span>
             </button>
           }
@@ -260,64 +254,58 @@ export default function LanDevicesSettings({
           </div>
         )}
 
-        {/* Unified Top Header — matching Reports/Sales.tsx */}
+        {/* Unified Top Header */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <Link
                 href="/settings"
                 title="العودة إلى الإعدادات"
                 aria-label="العودة إلى الإعدادات"
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'flex-1 lg:flex-none lg:w-9 lg:px-0 !h-9 sm:!h-10 !text-xs sm:!text-sm gap-1.5 justify-center modern:rounded-none modern:shadow-none shrink-0'
                 )}
               >
-                <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span className="lg:hidden">رجوع</span>
               </Link>
-              <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                <Network className="w-6 h-6 modern:w-5 modern:h-5" />
+              <div className="hidden sm:flex w-10 h-10 rounded-control modern:rounded-none bg-primary/12 border border-primary/25 text-primary items-center justify-center shrink-0">
+                <Network className="w-5 h-5" />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground truncate">
-                    أجهزة الشبكة المحلية (LAN)
+              <div className="min-w-0 flex-[2] lg:flex-none">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-lg sm:text-2xl font-black text-foreground truncate">
+                    أجهزة الشبكة المحلية
                   </h1>
-                  <span
-                    className={cn(
-                      'px-2.5 py-0.5 rounded-badge border font-number font-black text-xs',
-                      activeDevicesCount >= lanMaxDevices && lanMaxDevices > 0
-                        ? 'bg-warning/15 text-warning border-warning/25'
-                        : 'bg-primary/15 text-primary border-primary/25'
-                    )}
-                  >
+                  <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground font-number font-bold text-xs tabular-nums">
                     {activeDevicesCount} / {lanMaxDevices} مفعّل
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5 truncate">
+                <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5 truncate">
                   إدارة عناوين الـ IP لأجهزة الكاشير ونقاط العمل والأدوار المصرح بها — تعمل 100% أوفلاين
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center flex-wrap gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
               <Link
                 href="/settings/subscription"
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Cloud className="w-4 h-4" />
-                <span>الاشتراك السحابي</span>
+                <Cloud className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>الاشتراك</span>
               </Link>
 
               <button
                 type="button"
                 onClick={() => setShowCreate(true)}
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
-                  'cursor-pointer whitespace-nowrap'
+                  buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                  'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3.5 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -386,50 +374,38 @@ export default function LanDevicesSettings({
                 </div>
               </div>
 
-              {/* 2-Column Highlighted Accent Cards (matching Sales Paid vs Due) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-                <div className="p-4 rounded-control bg-success/[0.04] dark:bg-success/[0.06] border-2 border-success/60 dark:border-success/70 shadow-sm">
-                  <div className="flex items-center justify-between mb-2 gap-2">
-                    <span className="text-sm font-black text-success">الأجهزة المفعّلة حالياً</span>
-                    <span className="text-sm font-black bg-success text-success-foreground px-3 py-0.5 rounded-badge font-number shadow-sm">
+              {/* 2-Column Clean Quota Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10 border-y border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 mb-5">
+                <div className="py-3.5 sm:pe-5">
+                  <div className="flex items-center justify-between mb-1.5 gap-2">
+                    <span className="text-xs font-bold text-muted-foreground">الأجهزة المفعّلة حالياً</span>
+                    <span className="text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-md modern:rounded-none font-number tabular-nums">
                       {usagePct}%
                     </span>
                   </div>
-                  <div className="text-xl sm:text-2xl font-black text-foreground font-number">
+                  <div className="text-xl sm:text-2xl font-black text-foreground font-number tabular-nums">
                     {activeDevicesCount}{' '}
                     <span className="text-xs font-bold text-muted-foreground">جهاز متصل</span>
                   </div>
                 </div>
 
-                <div
-                  className={cn(
-                    'p-4 rounded-control border-2 shadow-sm',
-                    remainingSlots > 0
-                      ? 'bg-primary/[0.04] dark:bg-primary/[0.06] border-primary/60 dark:border-primary/70'
-                      : 'bg-warning/[0.04] dark:bg-warning/[0.06] border-warning/60 dark:border-warning/70'
-                  )}
-                >
-                  <div className="flex items-center justify-between mb-2 gap-2">
-                    <span
-                      className={cn(
-                        'text-sm font-black',
-                        remainingSlots > 0 ? 'text-primary' : 'text-warning'
-                      )}
-                    >
+                <div className="py-3.5 sm:ps-5">
+                  <div className="flex items-center justify-between mb-1.5 gap-2">
+                    <span className="text-xs font-bold text-muted-foreground">
                       المقاعد المتاحة للتفعيل
                     </span>
                     <span
                       className={cn(
-                        'text-xs font-black px-3 py-0.5 rounded-badge shadow-sm',
+                        'text-[11px] font-bold px-2 py-0.5 rounded-md modern:rounded-none',
                         remainingSlots > 0
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-warning text-warning-foreground'
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
                       )}
                     >
                       {remainingSlots > 0 ? 'متاح' : 'مكتمل'}
                     </span>
                   </div>
-                  <div className="text-xl sm:text-2xl font-black text-foreground font-number">
+                  <div className="text-xl sm:text-2xl font-black text-foreground font-number tabular-nums">
                     {remainingSlots}{' '}
                     <span className="text-xs font-bold text-muted-foreground">
                       {remainingSlots > 0 ? 'مقعد فارغ' : '— عطّل جهازاً للتبديل'}
@@ -439,29 +415,29 @@ export default function LanDevicesSettings({
               </div>
 
               {/* Bottom 3-Column Quick Insights Strip */}
-              <div className="grid grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                  <span className="text-xs font-bold text-muted-foreground block mb-1">
+              <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10 pt-1">
+                <div className="pe-2 sm:pe-3 text-center">
+                  <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                     إجمالي المسجّل
                   </span>
-                  <span className="text-lg font-black text-foreground font-number">
+                  <span className="text-base sm:text-lg font-black text-foreground font-number tabular-nums">
                     {devices.length}
                   </span>
                 </div>
-                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                  <span className="text-xs font-bold text-muted-foreground block mb-1">
+                <div className="px-2 sm:px-3 text-center">
+                  <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                     معطّلة (محفوظة)
                   </span>
-                  <span className="text-lg font-black text-foreground font-number">
+                  <span className="text-base sm:text-lg font-black text-foreground font-number tabular-nums">
                     {inactiveDevicesCount}
                   </span>
                 </div>
-                <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                  <span className="text-xs font-bold text-muted-foreground block mb-1">
+                <div className="ps-2 sm:ps-3 text-center">
+                  <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                     الجهاز الرئيسي
                   </span>
-                  <span className="text-xs sm:text-sm font-black text-success">
-                    localhost يعمل دائماً
+                  <span className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+                    localhost يعمل
                   </span>
                 </div>
               </div>
@@ -825,75 +801,81 @@ export default function LanDevicesSettings({
             filteredDevices.map((device) => {
               const slotNumber = devices.findIndex((d) => d.id === device.id) + 1;
               return (
-                <SpatialCard key={device.id} hideHeader>
-                  <div className="flex flex-col gap-3.5">
-                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-borderSubtle">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-9 h-9 rounded-control bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs flex items-center justify-center shrink-0">
-                          #{slotNumber}
+                <div
+                  key={device.id}
+                  className={cn(
+                    'rounded-2xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.12] shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] dark:shadow-none overflow-hidden flex flex-col',
+                    'modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 modern:shadow-none'
+                  )}
+                >
+                  <div className="px-4 py-3.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-lg modern:rounded-none bg-black/[0.05] dark:bg-white/[0.08] text-muted-foreground font-number font-bold text-xs flex items-center justify-center shrink-0">
+                        #{slotNumber}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-black text-foreground truncate">
+                          {device.device_name}
+                        </h3>
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-xs font-bold text-muted-foreground mt-0.5"
+                        >
+                          {device.ip_address}
                         </span>
-                        <div className="min-w-0">
-                          <h3 className="text-base font-black text-foreground truncate">
-                            {device.device_name}
-                          </h3>
-                          <span
-                            dir="ltr"
-                            className="inline-block font-mono text-xs font-bold text-muted-foreground mt-0.5"
-                          >
-                            {device.ip_address}
-                          </span>
-                        </div>
                       </div>
+                    </div>
 
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md modern:rounded-none border text-[11px] font-bold shrink-0',
+                        device.is_active
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                          : 'bg-black/[0.05] dark:bg-white/[0.08] text-muted-foreground border-slate-300/60 dark:border-white/10'
+                      )}
+                    >
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge border text-xs font-black shrink-0',
-                          device.is_active
-                            ? 'bg-success/15 text-success border-success/25'
-                            : 'bg-surface-subtle text-muted-foreground border-borderSubtle'
+                          'w-1.5 h-1.5 rounded-full',
+                          device.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
                         )}
-                      >
-                        <span
-                          className={cn(
-                            'w-1.5 h-1.5 rounded-full',
-                            device.is_active ? 'bg-success' : 'bg-muted-foreground'
-                          )}
-                        />
-                        <span>{device.is_active ? 'مفعّل' : 'معطّل'}</span>
-                      </span>
-                    </div>
+                      />
+                      <span>{device.is_active ? 'مفعّل' : 'معطّل'}</span>
+                    </span>
+                  </div>
 
-                    <div className="p-3.5 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle flex flex-col gap-2">
-                      <span className="text-xs font-bold text-muted-foreground">
-                        الأدوار المصرح بها
-                      </span>
-                      {device.roles.length > 0 ? (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {device.roles.map((role) => {
-                            const rMeta = getRoleMeta(role.name);
-                            return (
-                              <button
-                                key={role.id}
-                                type="button"
-                                onClick={() => setSelectedRoleForDrawer(role)}
-                                className={cn(
-                                  'px-2.5 py-0.5 rounded-badge border text-xs font-black cursor-pointer',
-                                  rMeta.badgeCls
-                                )}
-                              >
-                                {rMeta.shortLabel}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <span className="text-sm font-black text-foreground">جميع الأدوار</span>
-                      )}
-                    </div>
+                  <div className="px-4 py-3 flex flex-col gap-1.5">
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      الأدوار المصرح بها
+                    </span>
+                    {device.roles.length > 0 ? (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {device.roles.map((role) => {
+                          const rMeta = getRoleMeta(role.name);
+                          return (
+                            <button
+                              key={role.id}
+                              type="button"
+                              onClick={() => setSelectedRoleForDrawer(role)}
+                              className={cn(
+                                'px-2 py-0.5 rounded-md modern:rounded-none border text-xs font-bold cursor-pointer',
+                                rMeta.badgeCls
+                              )}
+                            >
+                              {rMeta.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-xs font-bold text-foreground">جميع الأدوار</span>
+                    )}
+                  </div>
 
+                  <div className="px-4 py-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 mt-auto">
                     {renderActions(device, 'card')}
                   </div>
-                </SpatialCard>
+                </div>
               );
             })
           )}

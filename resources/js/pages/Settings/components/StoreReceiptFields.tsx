@@ -50,7 +50,7 @@ export function StoreReceiptFields({
                         <label className="text-xs sm:text-sm font-black text-foreground">
                             شعار المحل الحراري (Receipt Logo)
                         </label>
-                        <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-control bg-surface-subtle border border-borderSubtle">
+                        <div className="flex flex-col sm:flex-row items-center gap-4 p-3.5 sm:p-4 rounded-xl modern:rounded-none bg-black/[0.02] dark:bg-white/[0.03] modern:bg-transparent border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15">
                             <div className="w-20 h-20 rounded-control bg-white p-2 border border-borderSubtle flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                                 <img
                                     src={previewLogo}

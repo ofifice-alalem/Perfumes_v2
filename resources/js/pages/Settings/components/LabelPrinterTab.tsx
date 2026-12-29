@@ -95,18 +95,23 @@ export function LabelPrinterTab({
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3">
                 <button
                     type="button"
                     onClick={onBack}
-                    className={cn(buttonVariants({ variant: 'dashboard-soft', size: 'dashboard' }), 'cursor-pointer gap-2')}
+                    className={cn(
+                        buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                        'flex-1 lg:flex-none lg:w-9 lg:px-0 !h-9 sm:!h-10 !text-xs sm:!text-sm gap-1.5 justify-center modern:rounded-none modern:shadow-none cursor-pointer shrink-0'
+                    )}
                 >
-                    <ChevronRight className="w-4 h-4" />
-                    العودة لإعدادات النظام
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                    <span className="lg:hidden">رجوع</span>
                 </button>
-                <div className="text-right">
-                    <h2 className="text-xl sm:text-2xl font-black text-foreground">استوديو طباعة الملصقات والباركود</h2>
-                    <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
+                <div className="text-right min-w-0 flex-[2] lg:flex-none">
+                    <h2 className="text-lg sm:text-xl font-black text-foreground truncate">
+                        استوديو طباعة الملصقات
+                    </h2>
+                    <p className="hidden sm:block text-xs sm:text-sm font-semibold text-muted-foreground">
                         تصميم ومعاينة ملصقات المنتجات (EAN-13 / QR / كلاسيك) وضبط الطابعة والمقاسات بالمليمتر
                     </p>
                 </div>
@@ -585,7 +590,7 @@ export function LabelPrinterTab({
                             disabled={processing}
                             className={cn(
                                 buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                                'cursor-pointer gap-2 px-8'
+                                'w-full sm:w-auto justify-center !h-10 !px-6 !text-sm gap-2 modern:rounded-none modern:shadow-none cursor-pointer'
                             )}
                         >
                             {processing ? (

@@ -103,29 +103,31 @@ export function ThemeSelectorView({ initialTheme, onBack }: ThemeSelectorViewPro
   return (
     <div className="flex flex-col gap-6 animate-in fade-in">
       {/* Sub-page Header */}
-      <div className="dashboard-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-control bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shrink-0">
-            <Palette className="w-6 h-6" />
+      <div className="dashboard-card p-4 sm:p-5 modern:rounded-none modern:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={handleCancelAndBack}
+            className={cn(
+              buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+              'flex-1 lg:flex-none lg:w-9 lg:px-0 !h-9 sm:!h-10 !text-xs sm:!text-sm gap-1.5 justify-center modern:rounded-none modern:shadow-none shrink-0'
+            )}
+          >
+            <ArrowRight className="w-4 h-4 shrink-0" />
+            <span className="lg:hidden">رجوع</span>
+          </button>
+          <div className="hidden sm:flex w-10 h-10 rounded-control modern:rounded-none bg-primary/12 text-primary border border-primary/25 items-center justify-center shrink-0">
+            <Palette className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-black text-foreground">
+          <div className="min-w-0 flex-[2] lg:flex-none">
+            <h2 className="text-lg sm:text-xl font-black text-foreground truncate">
               اختيار الثيم والتصميم العام
             </h2>
-            <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+            <p className="hidden sm:block text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
               اختر بين التصميم الأول القديم والتصميم الجديد، ثم اضغط حفظ لاعتماده على مستوى المنظومة
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={handleCancelAndBack}
-          className={cn(buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }))}
-        >
-          <ArrowRight className="w-4 h-4" />
-          <span>العودة لكاردات الإعدادات</span>
-        </button>
       </div>
 
       {/* Theme Options Grid */}
@@ -244,30 +246,30 @@ export function ThemeSelectorView({ initialTheme, onBack }: ThemeSelectorViewPro
           )}
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <Link
-            href="/"
-            className={cn(
-              buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-              'flex-1 sm:flex-none justify-center'
-            )}
-          >
-            <LayoutDashboard className="w-4 h-4 text-primary" />
-            <span>معاينة لوحة التحكم</span>
-          </Link>
-
+        <div className="flex items-center gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             disabled={isSaving}
             onClick={handleSaveTheme}
             className={cn(
-              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
-              'flex-1 sm:flex-none justify-center'
+              buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+              'flex-[2] sm:flex-none justify-center !h-10 !px-5 !text-sm gap-1.5 modern:rounded-none modern:shadow-none'
             )}
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'جارٍ الحفظ...' : 'حفظ واعتماد التصميم'}</span>
+            <span>{isSaving ? 'جارٍ الحفظ...' : 'حفظ التصميم'}</span>
           </button>
+
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+              'flex-1 sm:flex-none justify-center !h-10 !px-4 !text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+            )}
+          >
+            <LayoutDashboard className="w-4 h-4 text-primary" />
+            <span>معاينة</span>
+          </Link>
         </div>
       </div>
     </div>

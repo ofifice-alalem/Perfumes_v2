@@ -255,33 +255,34 @@ export default function SubscriptionSettings({
       <div className="flex flex-col gap-5 modern:gap-4 pb-16 lg:pb-6" dir="rtl">
         <AdminFlashAlert flash={props.flash} />
 
-        {/* Unified Top Header — matching Reports/Sales.tsx */}
+        {/* Unified Top Header */}
         <SpatialCard hideHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <Link
                 href="/settings"
                 title="العودة إلى الإعدادات"
                 aria-label="العودة إلى الإعدادات"
                 className={cn(
-                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                  'modern:h-10 modern:w-10 modern:px-0 shrink-0'
+                  buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                  'flex-1 lg:flex-none lg:w-9 lg:px-0 !h-9 sm:!h-10 !text-xs sm:!text-sm gap-1.5 justify-center modern:rounded-none modern:shadow-none shrink-0'
                 )}
               >
-                <ArrowRight className="w-5 h-5 modern:w-4 modern:h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span className="lg:hidden">رجوع</span>
               </Link>
-              <div className="w-12 h-12 modern:w-10 modern:h-10 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                <Cloud className="w-6 h-6 modern:w-5 modern:h-5" />
+              <div className="hidden sm:flex w-10 h-10 rounded-control modern:rounded-none bg-primary/12 border border-primary/25 text-primary items-center justify-center shrink-0">
+                <Cloud className="w-5 h-5" />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground truncate">
+              <div className="min-w-0 flex-[2] lg:flex-none">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-lg sm:text-2xl font-black text-foreground truncate">
                     {isActivated ? 'إدارة الاشتراك السحابي' : 'تفعيل الاشتراك السحابي'}
                   </h1>
                   {isActivated && (
                     <span
                       className={cn(
-                        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge border text-xs font-black',
+                        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md modern:rounded-none border text-[11px] font-bold',
                         badge.badgeCls
                       )}
                     >
@@ -290,7 +291,7 @@ export default function SubscriptionSettings({
                     </span>
                   )}
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5 truncate">
+                <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5 truncate">
                   {isActivated
                     ? 'بيانات العميل، حالة الباقة، الوصول الخارجي عبر الإنترنت، وسعة الشبكة المحلية'
                     : 'ربط منظومة متجرك بنظام الاشتراكات السحابي بخطوات بسيطة'}
@@ -298,46 +299,44 @@ export default function SubscriptionSettings({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {isActivated && (
-                <>
-                  <Link
-                    href="/settings/lan-devices"
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-soft', size: 'dashboard-sm' }),
-                      'cursor-pointer whitespace-nowrap'
-                    )}
-                  >
-                    <Network className="w-4 h-4" />
-                    <span>أجهزة الشبكة المحلية</span>
-                  </Link>
+            {isActivated && (
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  href="/settings/lan-devices"
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                    'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+                  )}
+                >
+                  <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <span>أجهزة LAN</span>
+                </Link>
 
-                  <Link
-                    href="/invoices/create"
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard-sm' }),
-                      'cursor-pointer whitespace-nowrap'
-                    )}
-                  >
-                    <ShoppingCart className="w-4 h-4" />
-                    <span>نقطة البيع</span>
-                  </Link>
+                <Link
+                  href="/invoices/create"
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                    'cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
+                  )}
+                >
+                  <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <span>نقطة البيع</span>
+                </Link>
 
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => runAction('sync', '/settings/subscription/sync')}
-                    className={cn(
-                      buttonVariants({ variant: 'dashboard-primary', size: 'dashboard-sm' }),
-                      'cursor-pointer whitespace-nowrap disabled:opacity-50'
-                    )}
-                  >
-                    <RefreshCw className={cn('w-4 h-4', busyAction === 'sync' && 'animate-spin')} />
-                    <span>{busyAction === 'sync' ? 'جاري التحديث...' : 'تحديث الباقة الآن'}</span>
-                  </button>
-                </>
-              )}
-            </div>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runAction('sync', '/settings/subscription/sync')}
+                  className={cn(
+                    buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
+                    'col-span-2 sm:col-span-1 cursor-pointer whitespace-nowrap justify-center !h-9 sm:!h-10 !px-3.5 !text-xs sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none disabled:opacity-50'
+                  )}
+                >
+                  <RefreshCw className={cn('w-3.5 h-3.5 sm:w-4 sm:h-4', busyAction === 'sync' && 'animate-spin')} />
+                  <span>{busyAction === 'sync' ? 'جاري التحديث...' : 'تحديث الباقة'}</span>
+                </button>
+              </div>
+            )}
           </div>
         </SpatialCard>
 
@@ -493,41 +492,22 @@ export default function SubscriptionSettings({
                     )}
                   </div>
 
-                  {/* 2-Column Highlighted Accent Cards: WAN vs LAN (matching Sales Paid vs Due) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-                    <div
-                      className={cn(
-                        'p-4 rounded-control border-2 shadow-sm',
-                        wanOperational
-                          ? 'bg-success/[0.04] dark:bg-success/[0.06] border-success/60 dark:border-success/70'
-                          : subscription?.status === 'suspended' || subscription?.status === 'expired'
-                            ? 'bg-destructive/[0.04] dark:bg-destructive/[0.06] border-destructive/60 dark:border-destructive/70'
-                            : 'bg-warning/[0.04] dark:bg-warning/[0.06] border-warning/60 dark:border-warning/70'
-                      )}
-                    >
-                      <div className="flex items-center justify-between mb-2 gap-2">
-                        <span
-                          className={cn(
-                            'text-sm font-black',
-                            wanOperational
-                              ? 'text-success'
-                              : subscription?.status === 'suspended' ||
-                                  subscription?.status === 'expired'
-                                ? 'text-destructive'
-                                : 'text-warning'
-                          )}
-                        >
+                  {/* 2-Column Clean Status Strip: WAN vs LAN */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10 border-y border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 mb-5">
+                    <div className="py-3.5 sm:pe-5">
+                      <div className="flex items-center justify-between mb-1.5 gap-2">
+                        <span className="text-xs font-bold text-muted-foreground">
                           الوصول عبر الإنترنت (WAN)
                         </span>
                         <span
                           className={cn(
-                            'text-xs font-black px-3 py-0.5 rounded-badge shadow-sm',
+                            'text-[11px] font-bold px-2 py-0.5 rounded-md modern:rounded-none',
                             wanOperational
-                              ? 'bg-success text-success-foreground'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
                               : subscription?.status === 'suspended' ||
                                   subscription?.status === 'expired'
-                                ? 'bg-destructive text-destructive-foreground'
-                                : 'bg-warning text-warning-foreground'
+                                ? 'bg-destructive/12 text-destructive'
+                                : 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
                           )}
                         >
                           {wanOperational
@@ -539,37 +519,25 @@ export default function SubscriptionSettings({
                                 : 'غير مشمول'}
                         </span>
                       </div>
-                      <div className="text-lg sm:text-xl font-black text-foreground">
+                      <div className="text-base sm:text-lg font-black text-foreground">
                         {wanOperational ? 'يعمل بشكل طبيعي' : 'محجوب حالياً'}
                       </div>
-                      <p className="text-xs font-bold text-muted-foreground mt-1 font-number">
+                      <p className="text-xs font-bold text-muted-foreground mt-0.5 font-number tabular-nums">
                         دورية التحقق: كل {subscription?.check_interval_minutes ?? 60} دقيقة
                       </p>
                     </div>
 
-                    <div
-                      className={cn(
-                        'p-4 rounded-control border-2 shadow-sm',
-                        subscription?.lan_enabled
-                          ? 'bg-primary/[0.04] dark:bg-primary/[0.06] border-primary/60 dark:border-primary/70'
-                          : 'bg-warning/[0.04] dark:bg-warning/[0.06] border-warning/60 dark:border-warning/70'
-                      )}
-                    >
-                      <div className="flex items-center justify-between mb-2 gap-2">
-                        <span
-                          className={cn(
-                            'text-sm font-black',
-                            subscription?.lan_enabled ? 'text-primary' : 'text-warning'
-                          )}
-                        >
+                    <div className="py-3.5 sm:ps-5">
+                      <div className="flex items-center justify-between mb-1.5 gap-2">
+                        <span className="text-xs font-bold text-muted-foreground">
                           الشبكة المحلية (LAN)
                         </span>
                         <span
                           className={cn(
-                            'text-xs font-black px-3 py-0.5 rounded-badge font-number shadow-sm',
+                            'text-[11px] font-bold px-2 py-0.5 rounded-md modern:rounded-none font-number tabular-nums',
                             subscription?.lan_enabled
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-warning text-warning-foreground'
+                              ? 'bg-primary/10 text-primary'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
                           )}
                         >
                           {subscription?.lan_enabled
@@ -577,36 +545,29 @@ export default function SubscriptionSettings({
                             : 'معطّلة'}
                         </span>
                       </div>
-                      <div className="text-lg sm:text-xl font-black text-foreground">
+                      <div className="text-base sm:text-lg font-black text-foreground">
                         {subscription?.lan_enabled
                           ? `حتى ${lanMaxCount} جهاز إضافي`
                           : 'الجهاز الرئيسي فقط'}
                       </div>
-                      <p className="text-xs font-bold text-muted-foreground mt-1">
+                      <p className="text-xs font-bold text-muted-foreground mt-0.5">
                         تعمل 100% أوفلاين دون الحاجة للإنترنت
                       </p>
                     </div>
                   </div>
 
                   {/* AI Assistant Subscription Status */}
-                  <div
-                    className={cn(
-                      'p-4 rounded-control border-2 shadow-sm mb-5',
-                      subscription?.ai_assistant_enabled && subscription?.status === 'active'
-                        ? 'bg-primary/[0.04] dark:bg-primary/[0.06] border-primary/60 dark:border-primary/70'
-                        : 'bg-muted/30 border-borderSubtle'
-                    )}
-                  >
+                  <div className="pb-4 mb-4 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-black text-foreground">
+                      <span className="text-xs sm:text-sm font-black text-foreground">
                         المساعد الذكي (AI Assistant)
                       </span>
                       <span
                         className={cn(
-                          'text-xs font-black px-3 py-0.5 rounded-badge font-number shadow-sm',
+                          'text-[11px] font-bold px-2 py-0.5 rounded-md modern:rounded-none',
                           subscription?.ai_assistant_enabled && subscription?.status === 'active'
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-warning text-warning-foreground'
+                            ? 'bg-primary/10 text-primary'
+                            : 'bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground'
                         )}
                       >
                         {subscription?.ai_assistant_enabled && subscription?.status === 'active'
@@ -614,7 +575,7 @@ export default function SubscriptionSettings({
                           : 'غير مفعّل'}
                       </span>
                     </div>
-                    <p className="text-xs font-bold text-muted-foreground font-number">
+                    <p className="text-xs font-bold text-muted-foreground font-number tabular-nums">
                       {subscription?.ai_assistant_expires_at
                         ? `تاريخ انتهاء اشتراك المساعد: ${formatDateOnly(subscription.ai_assistant_expires_at)}`
                         : 'لا يوجد تاريخ صلاحية محدد للمساعد الذكي'}
@@ -622,28 +583,28 @@ export default function SubscriptionSettings({
                   </div>
 
                   {/* Bottom 3-Column Quick Insights Strip */}
-                  <div className="grid grid-cols-3 gap-3 pt-4 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle">
-                    <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                      <span className="text-xs font-bold text-muted-foreground block mb-1">
+                  <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10 pt-1">
+                    <div className="pe-2 sm:pe-3 text-center">
+                      <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                         بداية الاشتراك
                       </span>
-                      <span className="text-sm sm:text-base font-black text-foreground font-number">
+                      <span className="text-xs sm:text-sm font-black text-foreground font-number tabular-nums">
                         {formatDateOnly(subscription?.starts_at)}
                       </span>
                     </div>
-                    <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                      <span className="text-xs font-bold text-muted-foreground block mb-1">
+                    <div className="px-2 sm:px-3 text-center">
+                      <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                         تاريخ الانتهاء
                       </span>
-                      <span className="text-sm sm:text-base font-black text-foreground font-number">
+                      <span className="text-xs sm:text-sm font-black text-foreground font-number tabular-nums">
                         {subscription?.expires_at ? formatDateOnly(subscription.expires_at) : 'محلي'}
                       </span>
                     </div>
-                    <div className="p-3.5 rounded-control legacy:bg-white/75 dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20 modern:border-borderSubtle shadow-sm text-center">
-                      <span className="text-xs font-bold text-muted-foreground block mb-1">
+                    <div className="ps-2 sm:ps-3 text-center">
+                      <span className="text-[11px] font-bold text-muted-foreground block mb-1">
                         آخر مزامنة
                       </span>
-                      <span className="text-xs sm:text-sm font-black text-foreground font-number">
+                      <span className="text-[11px] sm:text-xs font-black text-foreground font-number tabular-nums">
                         {formatDateTime(subscription?.last_checked_at)}
                       </span>
                     </div>

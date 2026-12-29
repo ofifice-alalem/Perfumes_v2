@@ -42,10 +42,10 @@ type ActiveSection = 'grid' | 'theme' | 'receipt' | 'node_receipt' | 'label_prin
 type AccentTone = 'primary' | 'success' | 'warning' | 'info';
 
 const ACCENT_CLASSES: Record<AccentTone, string> = {
-    primary: 'bg-primary/15 text-primary border-primary/25',
-    success: 'bg-success/15 text-success border-success/25',
-    warning: 'bg-warning/15 text-warning border-warning/25',
-    info: 'bg-info/15 text-info border-info/25',
+    primary: 'bg-primary/[0.08] text-primary border-primary/20',
+    success: 'bg-black/[0.04] dark:bg-white/[0.06] text-foreground/80 border-slate-300/75 dark:border-white/15',
+    warning: 'bg-amber-500/[0.08] text-amber-600 dark:text-amber-400 border-amber-500/20',
+    info: 'bg-black/[0.04] dark:bg-white/[0.06] text-foreground/80 border-slate-300/75 dark:border-white/15',
 };
 
 interface SettingCardItem {
@@ -462,55 +462,55 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
                 <AdminFlashAlert flash={flash} />
 
                 <SpatialCard hideHeader>
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-12 h-12 modern:w-11 modern:h-11 rounded-control bg-primary/15 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                                <Settings className="w-6 h-6 modern:w-5 modern:h-5" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-control modern:rounded-none bg-primary/12 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                                <Settings className="w-5 h-5" />
                             </div>
                             <div className="min-w-0">
-                                <div className="flex items-center gap-2.5 flex-wrap">
-                                    <h1 className="text-xl sm:text-2xl modern:text-xl font-black text-foreground">
-                                        إعدادات النظام وتخصيص الفاتورة
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl font-black text-foreground">
+                                        إعدادات النظام
                                     </h1>
-                                    <span className="px-2.5 py-0.5 rounded-badge bg-primary/15 text-primary border border-primary/25 font-number font-black text-xs">
+                                    <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-black/[0.06] dark:bg-white/[0.1] text-muted-foreground font-number font-bold text-xs tabular-nums">
                                         {settingCards.length} أقسام
                                     </span>
                                 </div>
-                                <p className="text-xs sm:text-sm font-bold text-muted-foreground mt-0.5">
+                                <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5">
                                     مركز التحكم الموحد لهوية المتجر، الطباعة الحرارية، الملصقات، والمظهر العام
                                 </p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-2 rounded-control legacy:bg-black/[0.03] dark:legacy:bg-white/[0.05] modern:bg-surface-subtle border border-borderSubtle px-3.5 py-2 text-xs sm:text-sm font-bold text-foreground shrink-0">
-                            <span className="h-2 w-2 rounded-full bg-primary" />
+                        <div className="flex items-center gap-2 rounded-lg modern:rounded-none bg-black/[0.03] dark:bg-white/[0.04] modern:bg-transparent border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15 px-3 py-1.5 text-xs font-bold text-foreground shrink-0 w-fit">
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                             <span>{data.store_name || 'متجر العطور'}</span>
                         </div>
                     </div>
                 </SpatialCard>
 
                 {activeSection === 'grid' && (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3.5 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
                         {settingCards.map((card) => {
                             const cardInner = (
                                 <>
-                                    <div className="flex flex-col gap-4">
+                                    <div className="flex flex-col gap-3.5">
                                         <div className="flex items-start justify-between gap-3">
                                             <div
                                                 className={cn(
-                                                    'w-12 h-12 rounded-control border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105',
+                                                    'w-10 h-10 rounded-lg modern:rounded-none border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105',
                                                     ACCENT_CLASSES[card.accent]
                                                 )}
                                             >
                                                 {card.icon}
                                             </div>
                                             {card.badge && (
-                                                <span className="px-2.5 py-0.5 rounded-badge legacy:bg-black/[0.04] dark:legacy:bg-white/[0.08] modern:bg-surface-subtle border border-borderSubtle text-[11px] font-bold text-muted-foreground">
+                                                <span className="px-2 py-0.5 rounded-md modern:rounded-none bg-black/[0.04] dark:bg-white/[0.07] text-[11px] font-bold text-muted-foreground">
                                                     {card.badge}
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="flex flex-col gap-1.5 text-right">
-                                            <h3 className="text-lg font-black text-foreground group-hover:text-primary transition-colors">
+                                        <div className="flex flex-col gap-1 text-right">
+                                            <h3 className="text-base font-black text-foreground group-hover:text-primary transition-colors">
                                                 {card.title}
                                             </h3>
                                             <p className="text-xs sm:text-sm font-bold text-muted-foreground leading-relaxed">
@@ -519,21 +519,21 @@ export default function SettingsIndex({ settings, products = [] }: Props) {
                                         </div>
                                     </div>
 
-                                    <div className="pt-3 border-t legacy:border-black/10 dark:legacy:border-white/10 modern:border-borderSubtle flex items-center justify-between">
-                                        <span className="text-xs font-black text-muted-foreground group-hover:text-primary transition-colors">
+                                    <div className="pt-3 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10 flex items-center justify-between">
+                                        <span className="text-xs font-bold text-muted-foreground group-hover:text-primary transition-colors">
                                             فتح القسم
                                         </span>
-                                        <span className="w-8 h-8 legacy:rounded-full modern:rounded-control bg-surface-subtle border border-borderSubtle text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center transition-all group-hover:-translate-x-0.5">
-                                            <ChevronLeft className="w-4 h-4" />
+                                        <span className="w-7 h-7 rounded-full modern:rounded-none border border-slate-300/75 dark:border-white/15 modern:border-black/15 dark:modern:border-white/15 text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center transition-all group-hover:-translate-x-0.5">
+                                            <ChevronLeft className="w-3.5 h-3.5" />
                                         </span>
                                     </div>
                                 </>
                             );
 
                             const cardClass = cn(
-                                'group rounded-card p-5 sm:p-6 transition-all duration-200 flex flex-col justify-between gap-5 cursor-pointer active:scale-[0.99] shadow-sm hover:shadow-lg h-full text-right',
-                                'legacy:bg-white/85 dark:legacy:bg-white/[0.05] legacy:border-2 legacy:border-black/15 dark:legacy:border-white/20',
-                                'modern:bg-card modern:border modern:border-borderSubtle hover:border-primary/50'
+                                'group rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-4 cursor-pointer active:scale-[0.99] h-full text-right',
+                                'bg-white/90 dark:bg-white/[0.05] border border-slate-300/75 dark:border-white/[0.12] shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] dark:shadow-none hover:border-primary/40',
+                                'modern:rounded-none modern:bg-transparent dark:modern:bg-transparent modern:border-black/15 dark:modern:border-white/15 modern:shadow-none modern:hover:border-primary/50'
                             );
 
                             if (card.href) {
