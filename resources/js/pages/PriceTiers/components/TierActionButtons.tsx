@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
 import { DeleteModal } from '@/components/ui/DeleteModal';
+import { recordActionButtonClass } from '@/components/dashboard';
 import { cn } from '@/lib/utils';
 
 export interface SizeRecord {
@@ -44,11 +44,7 @@ export function TierActionButtons({
 }: TierActionButtonsProps) {
   const [deleting, setDeleting] = useState(false);
   const isCard = layout === 'card';
-  const sizeVariant = isCard ? 'dashboard' : 'dashboard-sm';
-
-  const desktopActionCls =
-    'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:bg-surface-elevated modern:shadow-sm';
-
+  const btnLayout = isCard ? 'card' : 'table';
   const productsCount = tier.products_count ?? 0;
 
   function handleDelete() {
@@ -64,24 +60,24 @@ export function TierActionButtons({
     <div
       className={cn(
         'inline-flex items-center',
-        isCard ? 'gap-2.5 w-full flex' : 'gap-2 modern:gap-1.5'
+        isCard ? 'gap-2 w-full flex' : 'gap-2 justify-end'
       )}
     >
       <button
         type="button"
         onClick={() => onEdit(tier)}
-        className={cn(
-          buttonVariants({ variant: 'dashboard-soft', size: sizeVariant }),
-          !isCard &&
-            cn(
-              desktopActionCls,
-              'modern:border-primary/30 modern:text-primary modern:hover:bg-primary modern:hover:text-primary-foreground modern:hover:border-primary'
-            ),
-          isCard && 'flex-1 justify-center modern:h-10 modern:text-sm'
+        aria-label="تعديل التير"
+        title="تعديل"
+        className={recordActionButtonClass(
+          'neutral',
+          btnLayout,
+          !isCard
+            ? '!w-9 !h-9 !p-0 rounded-lg modern:!rounded-none sm:!w-auto sm:!h-8 sm:!px-3 sm:rounded-control'
+            : undefined
         )}
       >
-        <Pencil className="w-4 h-4" />
-        <span>تعديل</span>
+        <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+        <span className={cn(!isCard && 'hidden sm:inline')}>تعديل</span>
       </button>
 
       <DeleteModal
@@ -94,20 +90,25 @@ export function TierActionButtons({
             : 'هل أنت متأكد من رغبتك في حذف هذا التير وجميع أسعاره نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'
         }
         onConfirm={handleDelete}
-        wrapperClassName={isCard ? 'flex-1' : undefined}
+        wrapperClassName={isCard ? 'flex-1' : 'inline-flex'}
         trigger={
           <button
             type="button"
             disabled={deleting}
-            className={cn(
-              buttonVariants({ variant: 'dashboard-destructive-solid', size: sizeVariant }),
-              !isCard &&
-                'legacy:h-12 legacy:px-5 legacy:text-base legacy:shadow-md modern:h-9 modern:px-3.5 modern:gap-1.5 modern:text-sm modern:font-bold modern:rounded-control modern:shadow-sm',
-              isCard && 'w-full justify-center modern:h-10 modern:text-sm modern:shadow-sm'
+            aria-label="حذف التير"
+            title="حذف"
+            className={recordActionButtonClass(
+              'destructive',
+              btnLayout,
+              isCard
+                ? 'w-full'
+                : '!w-9 !h-9 !p-0 rounded-lg modern:!rounded-none sm:!w-auto sm:!h-8 sm:!px-3 sm:rounded-control'
             )}
           >
-            <Trash2 className="w-4 h-4" />
-            <span>{deleting ? 'جاري الحذف...' : 'حذف'}</span>
+            <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className={cn(!isCard && 'hidden sm:inline')}>
+              {deleting ? 'جاري الحذف...' : 'حذف'}
+            </span>
           </button>
         }
       />

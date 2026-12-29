@@ -75,19 +75,19 @@ export default function PriceTiersIndex({
   return (
     <>
       <AppShell pageTitle="التيرات والأسعار">
-        <div className="flex flex-col gap-6 modern:gap-4 pb-32 lg:pb-8 select-none dir-rtl">
+        <div className="flex flex-col gap-4 sm:gap-5 modern:gap-4 pb-32 lg:pb-8 select-none dir-rtl">
           {/* Page Header */}
           <SpatialCard hideHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0 modern:w-10 modern:h-10">
-                  <Tags className="w-6 h-6 modern:w-5 modern:h-5" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-control bg-primary/12 text-primary border border-primary/25 flex items-center justify-center shrink-0">
+                  <Tags className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
+                  <h1 className="text-xl sm:text-2xl font-black text-foreground">
                     التيرات والأسعار
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  <p className="hidden sm:block text-sm font-bold text-muted-foreground mt-0.5">
                     مستويات جودة العطور الزيتية مع السعر العادي وأقل سعر مسموح به ({CURRENCY_LABEL})
                   </p>
                 </div>
@@ -98,10 +98,10 @@ export default function PriceTiersIndex({
                 onClick={openCreate}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>إضافة تير جديد</span>
               </button>
             </div>
@@ -117,19 +117,19 @@ export default function PriceTiersIndex({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="البحث باسم التير أو الوصف..."
-                className="spatial-input h-14 modern:h-11 rounded-control px-4 pl-10 text-base modern:text-sm font-bold w-full"
+                className="spatial-input h-9 sm:h-10 rounded-control modern:rounded-none px-4 pl-10 text-xs sm:text-sm font-bold w-full"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-badge bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-badge modern:rounded-none bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               )}
             </div>
           </div>
@@ -137,8 +137,9 @@ export default function PriceTiersIndex({
           {/* Tiers Cards */}
           {filteredTiers.length === 0 ? (
             <SpatialCard
+              headerDot={false}
               title={`التيرات (${filteredTiers.length})`}
-              icon={<Tags className="w-5 h-5 text-primary" />}
+              icon={<Tags className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
             >
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
                 <div className="w-16 h-16 rounded-card bg-surface-subtle border border-borderSubtle flex items-center justify-center text-muted-foreground">
@@ -156,50 +157,49 @@ export default function PriceTiersIndex({
 
                 return (
                   <SpatialCard key={tier.id} hideHeader>
-                    <div className="flex flex-col gap-4">
-                      {/* Tier Card Header */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-borderSubtle">
-                        <div className="flex items-center gap-3 min-w-0 flex-wrap">
-                          <div className="inline-flex items-stretch rounded-control bg-primary text-primary-foreground shadow-sm overflow-hidden border border-primary/80 shrink-0">
-                            <span className="px-4 py-1.5 font-black text-lg modern:text-base flex items-center">
+                    <div className="flex flex-col">
+                      {/* Tier Card Header: single clean RTL row on mobile & desktop */}
+                      <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                        <div className="min-w-0 flex flex-col gap-0.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="font-black text-xl text-primary leading-tight shrink-0">
                               {tier.name}
                             </span>
-                            <span className="w-px bg-primary-foreground/35 self-stretch" />
-                            <span className="px-3.5 py-1.5 bg-primary-foreground/10 font-number font-black text-sm modern:text-xs flex items-center whitespace-nowrap">
+                            <span className="w-px h-4 bg-slate-300 dark:bg-white/20 shrink-0" />
+                            <span className="font-number text-xs sm:text-sm font-bold text-foreground/80 whitespace-nowrap tabular-nums">
                               {count} منتج
                             </span>
                           </div>
 
                           {tier.description && tier.description.trim() !== tier.name.trim() && (
-                            <span className="text-sm sm:text-base modern:text-sm font-bold text-muted-foreground truncate">
+                            <span className="text-xs font-bold text-muted-foreground truncate">
                               {tier.description}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center shrink-0">
                           <TierActionButtons tier={tier} onEdit={openEdit} layout="header" />
                         </div>
                       </div>
 
-                      {/* Tier Prices Table / Mobile Cards */}
+                      {/* Tier Prices Table / Mobile Flush Ledger */}
                       {sizes.length === 0 ? (
-                        <div className="py-8 text-center font-bold text-muted-foreground text-sm">
+                        <div className="py-10 text-center font-bold text-muted-foreground text-sm">
                           أضف أحجاماً أولاً من صفحة الأحجام والتقسيم
                         </div>
                       ) : (
                         <>
-                          <div className="hidden lg:block">
+                          {/* Desktop Table: aligned tabular columns */}
+                          <div className="hidden lg:block pt-2">
                             <DashboardDataTable
                               minWidthClass="min-w-full"
                               headerRow={
                                 <>
-                                  <th className="p-4 modern:px-4 modern:py-3 text-start">الحجم</th>
-                                  <th className="p-4 modern:px-4 modern:py-3 text-center">القيمة</th>
-                                  <th className="p-4 modern:px-4 modern:py-3 text-center">
-                                    السعر العادي
-                                  </th>
-                                  <th className="p-4 modern:px-4 modern:py-3 text-center text-warning">
+                                  <th className="px-4 py-3 text-start w-1/3">الحجم</th>
+                                  <th className="px-4 py-3 text-start">القيمة</th>
+                                  <th className="px-4 py-3 text-end">السعر العادي</th>
+                                  <th className="px-4 py-3 text-end text-amber-600 dark:text-amber-400">
                                     أقل سعر
                                   </th>
                                 </>
@@ -213,35 +213,35 @@ export default function PriceTiersIndex({
                                 const vipFormatted = formatOptionalMoney(existing?.price_vip);
 
                                 return (
-                                  <tr key={size.id} className="hover:bg-primary/5 transition-colors">
-                                    <td className="p-4 modern:px-4 modern:py-3 font-black text-foreground modern:text-base">
+                                  <tr key={size.id} className="hover:bg-primary/[0.03] transition-colors">
+                                    <td className="px-4 py-3.5 font-black text-foreground text-[15px]">
                                       {size.label}
                                     </td>
-                                    <td className="p-4 modern:px-4 modern:py-3 text-center font-number font-bold text-muted-foreground whitespace-nowrap">
+                                    <td className="px-4 py-3.5 font-number font-semibold text-muted-foreground text-sm whitespace-nowrap tabular-nums">
                                       {formatQuantity(size.value)} ملي
                                     </td>
-                                    <td className="p-4 modern:px-4 modern:py-3 text-center font-number font-black text-foreground whitespace-nowrap">
+                                    <td className="px-4 py-3.5 text-end font-number font-extrabold text-foreground text-[15px] whitespace-nowrap tabular-nums">
                                       {regFormatted ? (
                                         <>
                                           {regFormatted}{' '}
-                                          <span className="text-xs font-bold text-muted-foreground">
+                                          <span className="text-xs font-semibold text-muted-foreground">
                                             {CURRENCY_LABEL}
                                           </span>
                                         </>
                                       ) : (
-                                        <span className="text-muted-foreground/50">—</span>
+                                        <span className="text-muted-foreground/40">—</span>
                                       )}
                                     </td>
-                                    <td className="p-4 modern:px-4 modern:py-3 text-center font-number font-black text-warning whitespace-nowrap">
+                                    <td className="px-4 py-3.5 text-end font-number font-extrabold text-amber-600 dark:text-amber-400 text-[15px] whitespace-nowrap tabular-nums">
                                       {vipFormatted ? (
                                         <>
                                           {vipFormatted}{' '}
-                                          <span className="text-xs font-bold text-warning/80">
+                                          <span className="text-xs font-semibold text-amber-600/75 dark:text-amber-400/75">
                                             {CURRENCY_LABEL}
                                           </span>
                                         </>
                                       ) : (
-                                        <span className="text-muted-foreground/50">—</span>
+                                        <span className="text-muted-foreground/40">—</span>
                                       )}
                                     </td>
                                   </tr>
@@ -250,8 +250,18 @@ export default function PriceTiersIndex({
                             </DashboardDataTable>
                           </div>
 
-                          {/* Mobile Size Price Rows */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:hidden">
+                          {/* Mobile Flush 4-Column Ledger (zero nested border box) */}
+                          <div className="lg:hidden pt-1 divide-y divide-slate-300/65 dark:divide-white/[0.08] modern:divide-black/10 dark:modern:divide-white/10">
+                            {/* Column Labels */}
+                            <div className="grid grid-cols-[1fr_4rem_4.5rem_4.5rem] items-center gap-2 py-2.5 text-[11px] font-bold text-muted-foreground">
+                              <span className="text-start">الحجم</span>
+                              <span className="text-center">القيمة</span>
+                              <span className="text-end">العادي</span>
+                              <span className="text-end text-amber-600 dark:text-amber-400">
+                                أقل سعر
+                              </span>
+                            </div>
+
                             {sizes.map((size) => {
                               const existing = tier.tier_prices.find(
                                 (p) => p.size_id === size.id
@@ -262,27 +272,30 @@ export default function PriceTiersIndex({
                               return (
                                 <div
                                   key={size.id}
-                                  className="p-3.5 rounded-control bg-surface-subtle border border-borderSubtle flex flex-col gap-2"
+                                  className="grid grid-cols-[1fr_4rem_4.5rem_4.5rem] items-center gap-2 py-3.5"
                                 >
-                                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-borderSubtle">
-                                    <span className="font-black text-foreground text-base">
-                                      {size.label}
-                                    </span>
-                                    <span className="font-number text-xs font-bold text-muted-foreground">
-                                      {formatQuantity(size.value)} ملي
-                                    </span>
+                                  <span className="font-black text-foreground text-sm leading-none truncate">
+                                    {size.label}
+                                  </span>
+
+                                  <span className="text-center font-number text-xs font-bold text-muted-foreground whitespace-nowrap tabular-nums">
+                                    {formatQuantity(size.value)} ملي
+                                  </span>
+
+                                  <div className="text-end font-number font-extrabold text-foreground text-[15px] leading-none tabular-nums">
+                                    {regFormatted ?? (
+                                      <span className="text-muted-foreground/40 font-normal">
+                                        —
+                                      </span>
+                                    )}
                                   </div>
-                                  <div className="flex items-center justify-between text-xs font-bold">
-                                    <span className="text-muted-foreground">السعر العادي</span>
-                                    <span className="font-number font-black text-foreground text-sm">
-                                      {regFormatted ? `${regFormatted} ${CURRENCY_LABEL}` : '—'}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center justify-between text-xs font-bold">
-                                    <span className="text-warning">أقل سعر</span>
-                                    <span className="font-number font-black text-warning text-sm">
-                                      {vipFormatted ? `${vipFormatted} ${CURRENCY_LABEL}` : '—'}
-                                    </span>
+
+                                  <div className="text-end font-number font-extrabold text-amber-600 dark:text-amber-400 text-[15px] leading-none tabular-nums">
+                                    {vipFormatted ?? (
+                                      <span className="text-muted-foreground/40 font-normal">
+                                        —
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               );
@@ -291,18 +304,18 @@ export default function PriceTiersIndex({
                         </>
                       )}
 
-                      {/* Edit Prices Trigger */}
-                      <div className="flex justify-end pt-1">
+                      {/* Edit Prices Footer */}
+                      <div className="flex justify-end pt-4 mt-1 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
                         <button
                           type="button"
                           onClick={() => openPricesDrawer(tier)}
                           className={cn(
                             buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                            'w-full sm:w-auto justify-center'
+                            'w-full sm:w-auto justify-center !h-10 !px-5 !text-sm gap-2 modern:rounded-none modern:shadow-none'
                           )}
                         >
                           <Pencil className="w-4 h-4" />
-                          <span>تعديل الأسعار بالأرقام</span>
+                          <span>تعديل الأسعار</span>
                         </button>
                       </div>
                     </div>
