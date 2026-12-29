@@ -98,7 +98,7 @@ export function CategoryDrawer({
       {/* Drawer Panel */}
       <div
         data-drawer-panel
-        className="relative w-full max-w-lg h-full spatial-drawer shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
+        className="modal-surface-glow relative w-full max-w-lg h-full spatial-drawer shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10 cursor-default"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-4 px-6 py-5 modern:px-5 modern:py-4 border-b border-borderSubtle shrink-0">
@@ -223,27 +223,16 @@ export function CategoryDrawer({
           </div>
 
           {/* Drawer Footer */}
-          <div className="flex items-center gap-3 mt-auto pt-4 border-t border-borderSubtle">
-            <button
-              type="button"
-              onClick={onClose}
-              className={cn(
-                buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
-                'flex-1 justify-center'
-              )}
-            >
-              إلغاء
-            </button>
-
+          <div className="flex items-center gap-2.5 mt-auto pt-4 border-t border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
             <button
               type="submit"
               disabled={form.processing}
               className={cn(
                 buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                'flex-1 justify-center'
+                'flex-[2] justify-center !h-10 !text-sm gap-1.5 modern:rounded-none modern:shadow-none'
               )}
             >
-              <Check className="w-5 h-5 modern:w-4 modern:h-4" />
+              <Check className="w-4 h-4" />
               <span>
                 {form.processing
                   ? 'جاري الحفظ...'
@@ -251,6 +240,17 @@ export function CategoryDrawer({
                     ? 'تعديل التصنيف'
                     : 'حفظ التصنيف'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className={cn(
+                buttonVariants({ variant: 'dashboard-secondary', size: 'dashboard' }),
+                'flex-1 justify-center !h-10 !text-sm modern:rounded-none modern:shadow-none'
+              )}
+            >
+              إلغاء
             </button>
           </div>
         </form>

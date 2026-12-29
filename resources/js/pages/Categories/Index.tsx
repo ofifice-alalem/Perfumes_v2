@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SpatialCard } from '@/components/ui/SpatialComponents';
-import { DashboardDataTable } from '@/components/dashboard';
-import { AdminKpiCard, AdminFlashAlert } from '@/components/admin';
+import { DashboardDataTable, MobileRecordCard } from '@/components/dashboard';
+import { AdminFlashAlert } from '@/components/admin';
 import { buttonVariants } from '@/components/ui/button';
 import { matchesSearchText } from '@/lib/textUtils';
 import { cn } from '@/lib/utils';
-import { Plus, Tag, Layers, Search, X, FolderOpen } from 'lucide-react';
+import { Plus, Layers, Search, X, FolderOpen } from 'lucide-react';
 import {
   getUnitMeta,
   type CategoryRecord,
@@ -71,7 +71,7 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                   <h1 className="text-2xl sm:text-3xl modern:text-2xl font-black text-foreground">
                     إدارة التصنيفات
                   </h1>
-                  <p className="text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
+                  <p className="hidden sm:block text-sm sm:text-base modern:text-[15px] font-bold text-muted-foreground mt-0.5">
                     تحديد تصنيفات المنتجات ووحدات القياس والنواحي التشغيلية
                   </p>
                 </div>
@@ -82,10 +82,10 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                 onClick={openCreate}
                 className={cn(
                   buttonVariants({ variant: 'dashboard-primary', size: 'dashboard' }),
-                  'w-full sm:w-auto justify-center'
+                  'w-full sm:w-auto justify-center !h-9 !px-3.5 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm gap-1.5 modern:rounded-none modern:shadow-none'
                 )}
               >
-                <Plus className="w-5 h-5 modern:w-4 modern:h-4 stroke-[2.5]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>إضافة تصنيف جديد</span>
               </button>
             </div>
@@ -93,33 +93,66 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
 
           <AdminFlashAlert flash={flash} />
 
-          {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 modern:gap-3">
-            <AdminKpiCard
-              title="إجمالي التصنيفات"
-              value={categories.length}
-              icon={<Layers className="w-5 h-5 text-primary" />}
-              subtitle="كافة التصنيفات المعتمدة بالنظام"
-            />
-            <AdminKpiCard
-              title="التصنيفات التشغيلية"
-              value={operationalCount}
-              icon={<Tag className="w-5 h-5 text-success" />}
-              highlightColor="text-success"
-              subtitle="مواد تشغيلية تستهلك داخلياً"
-            />
-            <AdminKpiCard
-              title="التصنيفات القياسية"
-              value={standardCount}
-              icon={<Tag className="w-5 h-5 text-info" />}
-              highlightColor="text-info"
-              subtitle="منتجات جاهزة للبيع المباشر"
-            />
-          </div>
+          {/* Editorial KPI Summary Card */}
+          <SpatialCard hideHeader>
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-slate-300/75 dark:divide-white/[0.1] modern:divide-black/10 dark:modern:divide-white/10">
+                <div className="col-span-2 sm:col-span-1 pb-3 sm:pb-0 sm:pe-5 flex items-center justify-between sm:flex-col sm:items-start sm:justify-start gap-2 sm:gap-1">
+                  <span className="text-xs font-bold text-muted-foreground">
+                    إجمالي التصنيفات
+                  </span>
+                  <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
+                    {categories.length}
+                  </span>
+                </div>
+
+                <div className="pt-3 sm:pt-0 pe-3 sm:px-5 flex flex-col gap-1 border-e sm:border-e-0 border-slate-300/75 dark:border-white/[0.1] modern:border-black/10 dark:modern:border-white/10">
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                    <span className="text-[11px] sm:text-xs font-bold text-muted-foreground truncate">
+                      القياسية
+                    </span>
+                    {categories.length > 0 && (
+                      <span className="font-number text-[10px] sm:text-xs font-black text-foreground bg-black/[0.06] dark:bg-white/[0.1] px-1.5 py-0.5 rounded-md modern:rounded-none">
+                        {Math.round((standardCount / categories.length) * 100)}%
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
+                    {standardCount}
+                  </span>
+                </div>
+
+                <div className="pt-3 sm:pt-0 ps-3 sm:ps-5 flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                    <span className="text-[11px] sm:text-xs font-bold text-muted-foreground truncate">
+                      التشغيلية
+                    </span>
+                    {categories.length > 0 && (
+                      <span className="font-number text-[10px] sm:text-xs font-black text-foreground bg-black/[0.06] dark:bg-white/[0.1] px-1.5 py-0.5 rounded-md modern:rounded-none">
+                        {Math.round((operationalCount / categories.length) * 100)}%
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-number font-black text-foreground leading-none">
+                    {operationalCount}
+                  </span>
+                </div>
+              </div>
+
+              {categories.length > 0 && (
+                <div className="w-full h-2 rounded-full modern:rounded-none bg-slate-200 dark:bg-white/[0.1] overflow-hidden flex">
+                  <div
+                    className="h-full bg-slate-800 dark:bg-white/90 modern:bg-primary transition-all duration-500"
+                    style={{ width: `${(standardCount / categories.length) * 100}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          </SpatialCard>
 
           {/* Tabs & Quick Search Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 modern:gap-3">
-            <div className="flex flex-wrap gap-2.5 modern:gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-3 sm:flex gap-2">
               <button
                 type="button"
                 onClick={() => setTypeFilter('all')}
@@ -128,24 +161,10 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                     variant: typeFilter === 'all' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
                 الكل ({categories.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('operational')}
-                className={cn(
-                  buttonVariants({
-                    variant:
-                      typeFilter === 'operational' ? 'dashboard-primary' : 'dashboard-secondary',
-                    size: 'dashboard',
-                  }),
-                  'font-number'
-                )}
-              >
-                التشغيلية ({operationalCount})
               </button>
               <button
                 type="button"
@@ -156,10 +175,24 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                       typeFilter === 'standard' ? 'dashboard-primary' : 'dashboard-secondary',
                     size: 'dashboard',
                   }),
-                  'font-number'
+                  '!h-9 !px-2 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
                 )}
               >
                 القياسية ({standardCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('operational')}
+                className={cn(
+                  buttonVariants({
+                    variant:
+                      typeFilter === 'operational' ? 'dashboard-primary' : 'dashboard-secondary',
+                    size: 'dashboard',
+                  }),
+                  '!h-9 !px-2 !text-xs sm:!h-10 sm:!px-4 sm:!text-sm font-number justify-center modern:rounded-none modern:shadow-none'
+                )}
+              >
+                التشغيلية ({operationalCount})
               </button>
             </div>
 
@@ -169,27 +202,28 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="البحث باسم التصنيف أو الوحدة..."
-                className="spatial-input h-14 modern:h-11 rounded-control px-4 pl-10 text-base modern:text-sm font-bold w-full"
+                className="spatial-input h-9 sm:h-10 rounded-control modern:rounded-none px-4 pl-10 text-xs sm:text-sm font-bold w-full"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-badge bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-badge modern:rounded-none bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               )}
             </div>
           </div>
 
           {/* Categories Table / Cards */}
           <SpatialCard
+            headerDot={false}
             title={`قائمة التصنيفات (${filteredCategories.length})`}
-            icon={<Layers className="w-5 h-5 text-primary" />}
+            icon={<Layers className="w-5 h-5 modern:w-4 modern:h-4 text-primary" />}
           >
             {filteredCategories.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
@@ -272,69 +306,40 @@ export default function CategoriesIndex({ categories = [], flash }: Props) {
                   </DashboardDataTable>
                 </div>
 
-                {/* Mobile Cards */}
-                <div className="flex flex-col gap-4 lg:hidden">
+                {/* Mobile Cards: powered by shared MobileRecordCard */}
+                <div className="flex flex-col gap-3.5 py-1 lg:hidden">
                   {filteredCategories.map((cat) => {
                     const unitMeta = getUnitMeta(cat.unit);
                     const count = cat.products_count ?? 0;
 
                     return (
-                      <div
+                      <MobileRecordCard
                         key={cat.id}
-                        className="p-4 sm:p-5 rounded-card legacy:bg-black/[0.03] dark:legacy:bg-white/[0.04] legacy:border-2 legacy:border-black/10 dark:legacy:border-white/10 modern:bg-surface-subtle modern:border modern:border-borderSubtle flex flex-col gap-3.5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={cn(
-                                'w-11 h-11 rounded-control flex items-center justify-center font-number font-black text-sm uppercase shrink-0',
-                                unitMeta.iconBoxClass
-                              )}
-                            >
-                              {cat.unit}
-                            </span>
-                            <div className="min-w-0">
-                              <span className="block font-black text-foreground text-lg truncate">
-                                {cat.name}
-                              </span>
-                              <span className="font-number text-xs font-bold text-muted-foreground">
-                                تصنيف #{cat.id}
-                              </span>
-                            </div>
-                          </div>
-
-                          {cat.is_operational ? (
-                            <span className="px-2.5 py-1 rounded-badge bg-success/15 text-success border border-success/30 font-black text-xs shrink-0">
-                              تشغيلي
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-badge bg-card text-muted-foreground border border-borderSubtle font-bold text-xs shrink-0">
-                              قياسي
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3 py-2.5 border-y border-borderSubtle">
-                          <span
-                            className={cn(
-                              'px-2.5 py-0.5 rounded-badge font-black text-xs',
-                              unitMeta.badgeClass
-                            )}
-                          >
-                            {unitMeta.label} ({cat.unit})
-                          </span>
-                          <span className="font-number text-sm font-black text-foreground">
-                            {count}{' '}
-                            <span className="text-xs font-bold text-muted-foreground">منتج</span>
-                          </span>
-                        </div>
-
-                        <CategoryActionButtons
-                          category={cat}
-                          onEdit={openEdit}
-                          layout="card"
-                        />
-                      </div>
+                        title={cat.name}
+                        statusLabel={cat.is_operational ? 'تشغيلي' : 'قياسي'}
+                        subtitle={<span>#{cat.id}</span>}
+                        metrics={[
+                          {
+                            label: 'وحدة القياس',
+                            value: `${unitMeta.label} (${cat.unit})`,
+                            tone: 'default',
+                            isCurrency: false,
+                          },
+                          {
+                            label: 'المنتجات المرتبطة',
+                            value: `${count} منتج`,
+                            tone: 'default',
+                            isCurrency: false,
+                          },
+                        ]}
+                        actions={
+                          <CategoryActionButtons
+                            category={cat}
+                            onEdit={openEdit}
+                            layout="card"
+                          />
+                        }
+                      />
                     );
                   })}
                 </div>
